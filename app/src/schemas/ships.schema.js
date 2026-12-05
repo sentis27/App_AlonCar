@@ -41,6 +41,7 @@ export const ShipSchema = z
     billing_budget_number: z.string().nullable().optional(),
     billing_total_snapshot_usd: z.coerce.number().nullable().optional(),
     billing_layout_meta: z.any().optional(),
+    na_fields: z.record(z.string(), z.any()).optional(),
     created_at: z.string().optional(),
   })
   .passthrough()
@@ -49,6 +50,7 @@ export const ShipStaySchema = z
   .object({
     id: z.string().uuid().optional(),
     ship_id: z.string().uuid('ship_id debe ser un UUID válido'),
+    ship_visit_id: z.string().uuid().nullable().optional(),
     location: z.string().trim().min(1, 'La ubicación de estadía es obligatoria'),
     start_date: z.string().trim().min(1, 'La fecha de inicio es obligatoria'),
     end_date: z.string().nullable().optional(),
@@ -69,6 +71,7 @@ export const OwnerSchema = z
     email_secundario: z.string().nullable().optional(),
     notes: z.string().nullable().optional(),
     is_active: z.boolean().optional(),
+    na_fields: z.record(z.string(), z.any()).optional(),
     created_at: z.string().optional(),
     updated_at: z.string().optional(),
   })
@@ -78,11 +81,13 @@ export const ShipDocumentSchema = z
   .object({
     id: z.string().uuid().optional(),
     ship_id: z.string().uuid('ship_id debe ser un UUID válido'),
+    ship_visit_id: z.string().uuid().nullable().optional(),
     doc_type: z.string().trim().min(1),
     title: z.string().trim().min(1),
     file_name: z.string().trim().min(1),
     file_url: z.string().trim().min(1),
     file_size_bytes: z.coerce.number().min(0).optional(),
+    notes: z.string().nullable().optional(),
     uploaded_by: z.string().nullable().optional(),
     created_at: z.string().optional(),
   })

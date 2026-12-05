@@ -8,6 +8,7 @@ export const WorkOrderSchema = z
   .object({
     id: z.string().uuid().optional(),
     ship_id: z.string().uuid('ship_id debe ser un UUID válido'),
+    ship_visit_id: z.string().uuid().nullable().optional(),
     ot_number: z.string().trim().nullable().optional(),
     title: z.string().trim().min(1, 'El título de la OT es obligatorio'),
     description: z.string().nullable().optional(),

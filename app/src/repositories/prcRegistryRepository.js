@@ -52,8 +52,13 @@ export function createPrcRegistryRepository({ client = defaultClient } = {}) {
       if (!check.success) return { data: null, error: check.error }
 
       const v = check.data
+      const cleanName = String(v.contractor_name || '').trim()
+      if (!v.is_contractor_pending && !cleanName) {
+        return { data: null, error: 'El nombre del contratista es obligatorio salvo excepción controlada pendiente.' }
+      }
+
       const rpcParams = {
-        p_contractor_name: String(v.contractor_name || '').trim(),
+        p_contractor_name: cleanName || null,
         p_contractor_worker_id: v.contractor_worker_id || null,
         p_ship_id: v.ship_id || null,
         p_work_order_id: v.work_order_id || null,
@@ -68,6 +73,7 @@ export function createPrcRegistryRepository({ client = defaultClient } = {}) {
         p_source_module: v.source_module || 'TERCEROS_PRC',
         p_observations: v.observations || null,
         p_created_by: v.created_by || null,
+        p_allow_blank_contractor: Boolean(v.is_contractor_pending),
       }
       const { data, error } = await client.rpc('issue_contractor_prc', rpcParams)
       if (error) return { data: null, error: handleSupabaseError(error) }

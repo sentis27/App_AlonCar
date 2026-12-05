@@ -2,39 +2,16 @@
  * index.js — Punto único de validación de contratos Zod para AlonCar ERP.
  */
 import { z } from 'zod'
-import { WorkerSchema, WorkerUpdateSchema } from './workers.schema.js'
-import { RateCardSchema } from './rateCards.schema.js'
-import { WorkOrderSchema } from './workOrders.schema.js'
+import { WorkerSchema } from './workers.schema.js'
 import { LaborLogSchema } from './laborLogs.schema.js'
 import { SystemSettingSchema } from './systemSettings.schema.js'
 import { OrganizationRoleSchema } from './organizationRoles.schema.js'
-import { MacroVariableSchema } from './macroVariables.schema.js'
-import { OtTemplateSchema } from './otTemplates.schema.js'
-import { SystemPromptSchema, AiProcessingLogSchema } from './aiGovernance.schema.js'
-import { ShipSchema, ShipStaySchema, OwnerSchema, ShipDocumentSchema, ContactSchema } from './ships.schema.js'
-import { PurchaseOrderSchema, SupplierSchema, PurchaseDocumentSchema } from './purchases.schema.js'
-import { ThirdPartyServiceSchema, ThirdPartyVoucherHistorySchema } from './thirdParty.schema.js'
-import {
-  PRC_STATUSES, PRC_SOURCE_MODULES, PRC_MIN_NUMBER, PRC_BUSINESS_RULE_NOTICE, ContractorPrcRegistrySchema,
-} from './prcRegistry.schema.js'
-import {
-  CONTRACTOR_CC_SCOPES, CONTRACTOR_CC_DIRECTIONS, CONTRACTOR_CC_CATEGORIES, CONTRACTOR_CC_PAYMENT_METHODS,
-  CONTRACTOR_CC_INVOICE_STATUSES, CONTRACTOR_CC_SOURCES, CONTRACTOR_CLOSURE_STATUSES,
-  ContractorCcMovementSchema, ContractorSettlementClosureSchema,
-} from './contractorCc.schema.js'
-import {
-  CC_PRICING_MODES, CC_CANCELLATION_MODES, CC_ENTRY_SOURCES, CC_PAYMENT_TYPES, CC_SOURCE_MODULES,
-  ThirdPartyCcAccountSchema, ThirdPartyCcRateHistorySchema, ThirdPartyCcEntrySchema, ThirdPartyCcPaymentSchema,
-} from './thirdPartyCc.schema.js'
-import { WorkItemSchema } from './workItems.schema.js'
-import {
-  MaterialSchema, InventoryTransactionSchema, GasCylinderMovementSchema, MaterialRubroSchema,
-  StockAdjustmentSchema, StockAuditSchema, STOCK_ADJUSTMENT_REASONS, MATERIAL_CONDITIONS,
-} from './panol.schema.js'
-import { DataRequirementSchema, ComplianceAlertSchema, WorkerPermissionRequestSchema } from './complianceAlerts.schema.js'
+import { PurchaseOrderSchema } from './purchases.schema.js'
+import { ContractorPrcRegistrySchema } from './prcRegistry.schema.js'
+import { ContractorCcMovementSchema, ContractorSettlementClosureSchema } from './contractorCc.schema.js'
 import { AuditLogSchema } from './auditLogs.schema.js'
-import { ProfileSchema, PROFILE_ROLES } from './profiles.schema.js'
-import { COST_CONTROL_REVIEW_TYPES, COST_CONTROL_EXCLUDED_OTS_KEY, DEFAULT_EXCLUDED_COST_CONTROL_OTS, CostControlReviewSchema, buildMaterialExceptionReviewKey, buildLaborOnlyApprovalReviewKey } from './costControl.schema.js'
+import { CostControlReviewSchema } from './costControl.schema.js'
+import { ShipVisitSchema, ShipVisitPaymentSchema } from './shipVisits.schema.js'
 
 const TRAP_KEYS_REGISTRY = new WeakMap()
 
@@ -49,7 +26,6 @@ export function registerTrapKeys(schema, keys = [], hint = '') {
   return schema
 }
 
-// Registrar esquemas existentes que ya usan .superRefine
 registerTrapKeys(WorkerSchema, ['first_name', 'last_name'], 'Usar "name" (GEMINI.md §3).')
 registerTrapKeys(LaborLogSchema, ['profile_id'], 'Usar "worker_id" apuntando a workers(id).')
 registerTrapKeys(SystemSettingSchema, ['id'], 'Usar PK "key" (GEMINI.md §3).')
@@ -60,6 +36,8 @@ registerTrapKeys(CostControlReviewSchema, ['notes', 'entity_id'], 'Usar "reason"
 registerTrapKeys(ContractorPrcRegistrySchema, ['notes', 'numero_prc', 'prc_code'], 'Usar "observations" y "prc_number" en contractor_prc_registry.')
 registerTrapKeys(ContractorCcMovementSchema, ['notes', 'monto', 'importe'], 'Usar "observations" y "amount_ars" en contractor_cc_movements.')
 registerTrapKeys(ContractorSettlementClosureSchema, ['notes', 'monto'], 'Usar "observations" y "net_payable_ars" en contractor_settlement_closures.')
+registerTrapKeys(ShipVisitSchema, ['visit_number', 'codigo_visita'], 'Usar "visit_seq" y "visit_code" en ship_visits.')
+registerTrapKeys(ShipVisitPaymentSchema, ['monto', 'cuota'], 'Usar "amount" e "installment_number" en ship_visit_payments.')
 
 /**
  * Detecta instancias de eventos React/DOM o cadenas `[object Object]` antes de persistir (SKL-015).
@@ -90,12 +68,8 @@ export function findInvalidEventField(payload) {
 }
 
 function formatZodIssues(zodError) {
-  const issues = zodError.issues.map((i) => ({
-    field: i.path.join('.') || 'root',
-    message: i.message,
-  }))
-  const summary = issues.map((i) => `${i.field}: ${i.message}`).join('; ')
-  return { issues, summary }
+  const issues = zodError.issues.map((i) => ({ field: i.path.join('.') || 'root', message: i.message }))
+  return { issues, summary: issues.map((i) => `${i.field}: ${i.message}`).join('; ') }
 }
 
 function checkRegisteredTrapKeys(schema, payload) {
@@ -104,128 +78,79 @@ function checkRegisteredTrapKeys(schema, payload) {
   if (!trapMeta) return null
   const badTraps = trapMeta.keys.filter((k) => k in payload)
   if (badTraps.length === 0) return null
-  const issues = badTraps.map((k) => ({
-    field: k,
-    message: `Columna trampa prohibida: "${k}". ${trapMeta.hint}`.trim(),
-  }))
-  return {
-    success: false,
-    data: null,
-    error: issues.map((i) => `${i.field}: ${i.message}`).join('; '),
-    issues,
-  }
+  const issues = badTraps.map((k) => ({ field: k, message: `Columna trampa prohibida: "${k}". ${trapMeta.hint}`.trim() }))
+  return { success: false, data: null, error: issues.map((i) => `${i.field}: ${i.message}`).join('; '), issues }
 }
 
 /**
- * Valida un payload completo contra un esquema Zod y devuelve un contrato uniforme
- * `{ success, data, error, issues }` compatible con `_baseRepository.js`.
+ * Valida un payload completo contra un esquema Zod y devuelve `{ success, data, error, issues }`.
  */
 export function validatePayload(schema, payload) {
   const invalidKey = findInvalidEventField(payload)
   if (invalidKey) {
     const msg = `${invalidKey}: Valor inválido bloqueado (Event / [object Object])`
-    return {
-      success: false,
-      data: null,
-      error: msg,
-      issues: [{ field: invalidKey, message: msg }],
-    }
+    return { success: false, data: null, error: msg, issues: [{ field: invalidKey, message: msg }] }
   }
-
   const trapFailure = checkRegisteredTrapKeys(schema, payload)
   if (trapFailure) return trapFailure
 
   const result = schema.safeParse(payload)
-  if (result.success) {
-    return {
-      success: true,
-      data: result.data,
-      error: null,
-      issues: [],
-    }
-  }
+  if (result.success) return { success: true, data: result.data, error: null, issues: [] }
   const { issues, summary } = formatZodIssues(result.error)
-  return {
-    success: false,
-    data: null,
-    error: summary || 'Error de validación de esquema',
-    issues,
-  }
+  return { success: false, data: null, error: summary || 'Error de validación de esquema', issues }
 }
 
 /**
- * Valida un PATCH parcial contra las reglas de campo de `schema` sin exigir
- * campos omitidos ni inyectar valores `.default()` sobre columnas no modificadas.
+ * Valida un PATCH parcial contra `schema` sin exigir campos omitidos ni inyectar `.default()`.
  */
 export function validatePartialPayload(schema, patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     return { success: false, data: null, error: 'Payload parcial requerido', issues: [] }
   }
-
   const invalidKey = findInvalidEventField(patch)
   if (invalidKey) {
     const msg = `${invalidKey}: Valor inválido bloqueado (Event / [object Object])`
-    return {
-      success: false,
-      data: null,
-      error: msg,
-      issues: [{ field: invalidKey, message: msg }],
-    }
+    return { success: false, data: null, error: msg, issues: [{ field: invalidKey, message: msg }] }
   }
-
   const trapFailure = checkRegisteredTrapKeys(schema, patch)
   if (trapFailure) return trapFailure
 
   const cleanPatch = {}
-  for (const [k, v] of Object.entries(patch)) {
-    if (v !== undefined) cleanPatch[k] = v
-  }
-
+  for (const [k, v] of Object.entries(patch)) if (v !== undefined) cleanPatch[k] = v
   const keys = Object.keys(cleanPatch)
-  if (keys.length === 0) {
-    return { success: false, data: null, error: 'El patch de actualización está vacío', issues: [] }
-  }
-
-  if (!schema?.shape) {
-    return { success: true, data: cleanPatch, error: null, issues: [] }
-  }
+  if (keys.length === 0) return { success: false, data: null, error: 'El patch de actualización está vacío', issues: [] }
+  if (!schema?.shape) return { success: true, data: cleanPatch, error: null, issues: [] }
 
   const pickMask = {}
-  for (const k of keys) {
-    if (k in schema.shape) pickMask[k] = true
-  }
+  for (const k of keys) if (k in schema.shape) pickMask[k] = true
+  if (Object.keys(pickMask).length === 0) return { success: true, data: cleanPatch, error: null, issues: [] }
 
-  if (Object.keys(pickMask).length === 0) {
-    return { success: true, data: cleanPatch, error: null, issues: [] }
-  }
-
-  const pickedSchema = z.object(schema.shape).passthrough().pick(pickMask)
-  const result = pickedSchema.safeParse(cleanPatch)
-  if (result.success) {
-    return { success: true, data: result.data, error: null, issues: [] }
-  }
-
+  const result = z.object(schema.shape).passthrough().pick(pickMask).safeParse(cleanPatch)
+  if (result.success) return { success: true, data: result.data, error: null, issues: [] }
   const { issues, summary } = formatZodIssues(result.error)
-  return {
-    success: false,
-    data: null,
-    error: summary || 'Error de validación parcial de esquema',
-    issues,
-  }
+  return { success: false, data: null, error: summary || 'Error de validación parcial de esquema', issues }
 }
 
-export {
-  WorkerSchema, WorkerUpdateSchema, RateCardSchema, WorkOrderSchema, LaborLogSchema, SystemSettingSchema, OrganizationRoleSchema,
-  MacroVariableSchema, OtTemplateSchema, SystemPromptSchema, AiProcessingLogSchema, ShipSchema, ShipStaySchema, OwnerSchema,
-  ShipDocumentSchema, ContactSchema, PurchaseOrderSchema, SupplierSchema, PurchaseDocumentSchema, ThirdPartyServiceSchema,
-  ThirdPartyVoucherHistorySchema, PRC_STATUSES, PRC_SOURCE_MODULES, PRC_MIN_NUMBER, PRC_BUSINESS_RULE_NOTICE, ContractorPrcRegistrySchema,
-  CONTRACTOR_CC_SCOPES, CONTRACTOR_CC_DIRECTIONS, CONTRACTOR_CC_CATEGORIES, CONTRACTOR_CC_PAYMENT_METHODS,
-  CONTRACTOR_CC_INVOICE_STATUSES, CONTRACTOR_CC_SOURCES, CONTRACTOR_CLOSURE_STATUSES,
-  ContractorCcMovementSchema, ContractorSettlementClosureSchema,
-  CC_PRICING_MODES, CC_CANCELLATION_MODES, CC_ENTRY_SOURCES, CC_PAYMENT_TYPES, CC_SOURCE_MODULES,
-  ThirdPartyCcAccountSchema, ThirdPartyCcRateHistorySchema, ThirdPartyCcEntrySchema, ThirdPartyCcPaymentSchema, WorkItemSchema,
-  MaterialSchema, InventoryTransactionSchema, GasCylinderMovementSchema, MaterialRubroSchema, StockAdjustmentSchema, StockAuditSchema,
-  STOCK_ADJUSTMENT_REASONS, MATERIAL_CONDITIONS, DataRequirementSchema, ComplianceAlertSchema, WorkerPermissionRequestSchema,
-  AuditLogSchema, ProfileSchema, PROFILE_ROLES, COST_CONTROL_REVIEW_TYPES, COST_CONTROL_EXCLUDED_OTS_KEY,
-  DEFAULT_EXCLUDED_COST_CONTROL_OTS, CostControlReviewSchema, buildMaterialExceptionReviewKey, buildLaborOnlyApprovalReviewKey,
-}
+export * from './workers.schema.js'
+export * from './rateCards.schema.js'
+export * from './workOrders.schema.js'
+export * from './laborLogs.schema.js'
+export * from './systemSettings.schema.js'
+export * from './organizationRoles.schema.js'
+export * from './macroVariables.schema.js'
+export * from './otTemplates.schema.js'
+export * from './aiGovernance.schema.js'
+export * from './ships.schema.js'
+export * from './shipVisits.schema.js'
+export * from './workflowTriggers.schema.js'
+export * from './purchases.schema.js'
+export * from './thirdParty.schema.js'
+export * from './prcRegistry.schema.js'
+export * from './contractorCc.schema.js'
+export * from './thirdPartyCc.schema.js'
+export * from './workItems.schema.js'
+export * from './panol.schema.js'
+export * from './complianceAlerts.schema.js'
+export * from './auditLogs.schema.js'
+export * from './profiles.schema.js'
+export * from './costControl.schema.js'
