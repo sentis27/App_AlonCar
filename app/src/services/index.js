@@ -16,6 +16,10 @@ export * from './comprasOcrSettingsService.js'
 export * from './adminGovernanceService.js'
 export * from './laborService.js'
 export * from './shipsService.js'
+export * from './shipVisitsService.js'
+export * from './shipVisitWorkflowResponsesService.js'
+export * from './shipVisitPaymentsService.js'
+export * from './workflowTriggersService.js'
 export * from './costControlService.js'
 
 // Servicios Unificados desde lib/ (Retrocompatibilidad e Indexación Central)

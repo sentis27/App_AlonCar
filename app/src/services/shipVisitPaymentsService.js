@@ -1,0 +1,114 @@
+/**
+ * shipVisitPaymentsService.js
+ * Registro de cobros/cuotas (`ship_visit_payments`) y cierre definitivo de ciclo
+ * (`ZARPADO_PENDIENTE_COBRO` -> `COBRADO_CERRADO`) desde Facturación por María José.
+ */
+import { logRowAction } from '../lib/auditService.js'
+import { getTodayArIso, toArIsoDate } from '../lib/dateTimeCanonical.js'
+import { cleanShipName } from '../lib/shipsConstants.js'
+import { shipVisitPaymentsRepository } from '../repositories/shipVisitPaymentsRepository.js'
+import { shipVisitsRepository } from '../repositories/shipVisitsRepository.js'
+
+const AUDIT_META = {
+  entityType: 'ship_visit_payments',
+  sheetName: 'Facturación · Cobros de Visita',
+  moduleRoute: '/resumen-gerencial?tab=remito',
+}
+
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
+
+export async function listVisitPaymentsService(shipVisitId) {
+  if (!shipVisitId) return []
+  const { data, error } = await shipVisitPaymentsRepository.listByVisit(shipVisitId)
+  if (error) throw new Error(error)
+  return data || []
+}
+
+export async function recordVisitPaymentService({ visit, ship, paymentData = {}, actor = 'María José' }) {
+  if (!visit?.id || !ship?.id) throw new Error('Visita y buque requeridos para registrar el cobro.')
+  const amount = Number(paymentData.amount)
+  if (!Number.isFinite(amount) || amount < 0) throw new Error('El importe del cobro debe ser >= 0.')
+
+  const currency = paymentData.currency === 'ARS' ? 'ARS' : 'USD'
+  const fx = Number(paymentData.exchange_rate) || null
+  const amountUsdEquiv = paymentData.amount_usd_equiv != null
+    ? round2(paymentData.amount_usd_equiv)
+    : currency === 'ARS' ? (fx > 0 ? round2(amount / fx) : 0) : round2(amount)
+
+  const payload = {
+    ship_visit_id: visit.id,
+    ship_id: ship.id,
+    installment_number: paymentData.installment_number ? Number(paymentData.installment_number) : null,
+    payment_date: toArIsoDate(paymentData.payment_date) || getTodayArIso(),
+    due_date: paymentData.due_date ? toArIsoDate(paymentData.due_date) : null,
+    payment_method: paymentData.payment_method || 'TRANSFERENCIA',
+    has_invoice: paymentData.has_invoice !== false,
+    invoice_number: paymentData.invoice_number?.trim() || null,
+    budget_number: paymentData.budget_number?.trim() || visit.billing_budget_number || null,
+    currency,
+    amount: round2(amount),
+    exchange_rate: fx,
+    amount_usd_equiv: amountUsdEquiv,
+    status: paymentData.status || 'COBRADO',
+    receipt_doc_id: paymentData.receipt_doc_id || null,
+    notes: paymentData.notes?.trim() || null,
+    recorded_by: actor,
+  }
+
+  const { data, error } = await shipVisitPaymentsRepository.insertOne(payload, { select: '*' })
+  if (error || !data) throw new Error(error || 'No se pudo registrar el cobro.')
+
+  await logRowAction({
+    action: 'ROW_INSERT', ...AUDIT_META, entityId: data.id,
+    entityName: `${visit.visit_code} · ${cleanShipName(ship.name)} · ${payload.currency} ${payload.amount}`,
+    rowData: data, changeOrigin: 'BILLING_PAYMENT_RECORD', user: actor,
+  })
+  return data
+}
+
+export async function annulVisitPaymentService({ payment, reason = 'Anulado desde Facturación', actor = 'María José' }) {
+  if (!payment?.id) throw new Error('Cobro inválido para anular.')
+  const cleanReason = String(reason || '').trim() || 'Anulado desde Facturación'
+  const nextNotes = [payment.notes, `[ANULADO por ${actor}: ${cleanReason}]`].filter(Boolean).join(' | ')
+  const { data, error } = await shipVisitPaymentsRepository.updateById(
+    payment.id, { status: 'ANULADO', notes: nextNotes }, { select: '*' }
+  )
+  if (error) throw new Error(error)
+  await logRowAction({
+    action: 'STATUS_CHANGE', ...AUDIT_META, entityId: payment.id,
+    entityName: `Anulación cobro ${payment.currency || 'USD'} ${payment.amount || 0}`,
+    changes: { status: 'ANULADO', reason: cleanReason }, changeOrigin: 'BILLING_PAYMENT_ANNUL', user: actor,
+  })
+  return data || { ...payment, status: 'ANULADO', notes: nextNotes }
+}
+
+export async function closeVisitAsPaidService({ visit, ship, notes = '', actor = 'María José' }) {
+  if (!visit?.id) throw new Error('Visita requerida para cerrar el cobro.')
+  if (visit.status === 'EN_ASTILLERO') {
+    throw new Error('El barco aún figura EN_ASTILLERO. Registrá el ZARPE antes de cerrar el cobro.')
+  }
+  if (visit.status === 'COBRADO_CERRADO') {
+    throw new Error(`La visita ${visit.visit_code} ya se encuentra en estado COBRADO_CERRADO.`)
+  }
+  const patch = {
+    status: 'COBRADO_CERRADO',
+    closed_at: new Date().toISOString(),
+    closed_by: actor,
+    ...(notes?.trim() ? { notes: notes.trim() } : {}),
+  }
+  const { data: updatedVisit, error } = await shipVisitsRepository.updateById(visit.id, patch, { select: '*' })
+  if (error) throw new Error(error)
+
+  await logRowAction({
+    action: 'STATUS_CHANGE',
+    entityType: 'ship_visits',
+    entityId: visit.id,
+    entityName: `${visit.visit_code} · ${cleanShipName(ship?.name || '')} -> COBRADO_CERRADO`,
+    changes: patch,
+    sheetName: AUDIT_META.sheetName,
+    moduleRoute: AUDIT_META.moduleRoute,
+    changeOrigin: 'BILLING_VISIT_CLOSE',
+    user: actor,
+  })
+  return updatedVisit || { ...visit, ...patch }
+}
