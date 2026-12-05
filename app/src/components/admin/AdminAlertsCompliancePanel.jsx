@@ -1,17 +1,18 @@
 import { useState, useEffect } from 'react'
-import {
-  ShieldAlert,
-  Package,
-  Clock,
-  AlertCircle
-} from 'lucide-react'
+import { ShieldAlert, Package } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
-  loadAdminAlertsComplianceService,
-  resolveAdminComplianceAlertService,
-  approveWorkerPanolPermissionService,
-  approveMaterialRubroHomologationService
+  loadAdminAlertsComplianceService, resolveAdminComplianceAlertService,
+  approveWorkerPanolPermissionService, approveMaterialRubroHomologationService
 } from '../../services/adminGovernanceService.js'
+import { loadAdminPanolGovernanceDataService } from '../../services/panolComplianceService.js'
+import { fetchDashboardZeroCostAlerts } from '../../lib/zeroCostAlertsService.js'
+import { fetchComprasDepartmentAlertsService } from '../../services/comprasAlertsService.js'
+import AdminAlertsKpiGrid from './AdminAlertsKpiGrid.jsx'
+import AdminPanolDeletionsCard from './AdminPanolDeletionsCard.jsx'
+import AdminPanolStockGasesAlertsCard from './AdminPanolStockGasesAlertsCard.jsx'
+import ZeroCostDashboardAlertCard from '../ZeroCostDashboardAlertCard.jsx'
+import ComprasDepartmentAlertsCard from '../ComprasDepartmentAlertsCard.jsx'
 import MariaJoseBudgetAlertsCard from '../workOrders/MariaJoseBudgetAlertsCard.jsx'
 import MariaJoseContractAlertsCard from '../personal/MariaJoseContractAlertsCard.jsx'
 import { formatDateAr } from '../../lib/dateTimeCanonical.js'
@@ -20,15 +21,14 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
   const { profile, user } = useAuth()
 
   const [alertSummary, setAlertSummary] = useState({
-    redContractorsCount: 2,
-    panolWithoutHoursCount: 0,
-    auditedHoursCount: 4,
-    pendingRubroCount: 0,
-    complianceAlertsCount: 0
+    redContractorsCount: 2, panolWithoutHoursCount: 0, auditedHoursCount: 4, pendingRubroCount: 0, complianceAlertsCount: 0
   })
   const [pendingRubroMaterials, setPendingRubroMaterials] = useState([])
   const [complianceAlerts, setComplianceAlerts] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [panolGovernance, setPanolGovernance] = useState({ pendingDeletions: [], criticalMaterials: [], gasAlerts: [], gasMovements: [], silencedCount: 0 })
+  const [zeroCostAlerts, setZeroCostAlerts] = useState(null)
+  const [comprasDeptAlerts, setComprasDeptAlerts] = useState(null)
+  const [panelError, setPanelError] = useState('')
 
   useEffect(() => {
     loadAlertData()
@@ -36,11 +36,19 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
 
   async function loadAlertData() {
     try {
-      setLoading(true)
-      const { pendingMaterials: pendingMats, complianceAlerts: compAlerts } = await loadAdminAlertsComplianceService()
+      setPanelError('')
+      const [{ pendingMaterials: pendingMats, complianceAlerts: compAlerts }, panolData, zeroData, comprasData] = await Promise.all([
+        loadAdminAlertsComplianceService(),
+        loadAdminPanolGovernanceDataService(),
+        fetchDashboardZeroCostAlerts(),
+        fetchComprasDepartmentAlertsService(),
+      ])
 
       setPendingRubroMaterials(pendingMats)
       setComplianceAlerts(compAlerts)
+      setPanolGovernance(panolData)
+      setZeroCostAlerts(zeroData)
+      setComprasDeptAlerts(comprasData)
 
       const summary = {
         redContractorsCount: 2,
@@ -54,8 +62,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
       onSummaryChange?.({ summary, alertsCount: compAlerts.length, pendingRubroCount: pendingMats.length })
     } catch (err) {
       console.error('Error cargando alertas operativas:', err)
-    } finally {
-      setLoading(false)
+      setPanelError(err?.message || 'Error cargando tablero de alertas en /admin.')
     }
   }
 
@@ -119,60 +126,32 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
 
   return (
     <div className="space-y-5 animate-in fade-in duration-150">
-      {/* 4 TARJETAS DEL RADAR DE ALERTAS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-slate-900/90 border border-rose-900/40 rounded-2xl p-5 shadow-xl space-y-2">
-          <div className="flex items-center justify-between text-xs text-rose-400 font-bold uppercase">
-            <span>Contratistas en Zona Roja</span>
-            <ShieldAlert className="w-4 h-4 text-rose-400" />
-          </div>
-          <div className="text-3xl font-black text-rose-400 font-mono">
-            {alertSummary.redContractorsCount}
-          </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Cuadrillas con desvíos salariales mayores a +5% respecto a la paritaria oficial de Astillero.
-          </p>
+      {panelError && (
+        <div className="px-4 py-2.5 rounded-xl bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs font-bold">
+          {panelError}
         </div>
+      )}
 
-        <div className="bg-slate-900/90 border border-amber-900/40 rounded-2xl p-5 shadow-xl space-y-2">
-          <div className="flex items-center justify-between text-xs text-amber-400 font-bold uppercase">
-            <span>Pañol sin Horas</span>
-            <Package className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="text-3xl font-black text-amber-400 font-mono">
-            {alertSummary.panolWithoutHoursCount}
-          </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Retiros de consumibles realizados por terceros que aún no tienen horas imputadas en la quincena.
-          </p>
-        </div>
+      <AdminAlertsKpiGrid alertSummary={alertSummary} pendingRubroCount={pendingRubroMaterials.length} />
 
-        <div className="bg-slate-900/90 border border-cyan-900/40 rounded-2xl p-5 shadow-xl space-y-2">
-          <div className="flex items-center justify-between text-xs text-cyan-400 font-bold uppercase">
-            <span>Horas en Auditoría</span>
-            <Clock className="w-4 h-4 text-cyan-400" />
-          </div>
-          <div className="text-3xl font-black text-cyan-400 font-mono">
-            {alertSummary.auditedHoursCount}
-          </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Registros diarios marcados con códigos R, RR o RRR pendientes de resolución técnica.
-          </p>
-        </div>
+      <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
 
-        <div className="bg-slate-900/90 border border-purple-900/50 rounded-2xl p-5 shadow-xl space-y-2">
-          <div className="flex items-center justify-between text-xs text-purple-400 font-bold uppercase">
-            <span>Nuevos Rubros de Materiales</span>
-            <Package className="w-4 h-4 text-purple-400" />
-          </div>
-          <div className="text-3xl font-black text-purple-400 font-mono">
-            {pendingRubroMaterials.length}
-          </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Materiales dados de alta en Compras con solicitud de apertura de nuevo rubro para Pañol.
-          </p>
-        </div>
-      </div>
+      <ComprasDepartmentAlertsCard alerts={comprasDeptAlerts} compact />
+
+      <AdminPanolDeletionsCard
+        pendingDeletions={panolGovernance.pendingDeletions}
+        gasMovements={panolGovernance.gasMovements}
+        user={profile || user}
+        onChanged={loadAlertData}
+      />
+
+      <AdminPanolStockGasesAlertsCard
+        criticalMaterials={panolGovernance.criticalMaterials}
+        gasAlerts={panolGovernance.gasAlerts}
+        silencedCount={panolGovernance.silencedCount}
+        user={profile || user}
+        onChanged={loadAlertData}
+      />
 
       {/* BANDEJA DEDICADA: PRESUPUESTOS ADICIONALES PENDIENTES (MARÍA JOSÉ) */}
       <MariaJoseBudgetAlertsCard
@@ -229,7 +208,10 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
                   const isOtReq = alert.entity_type === 'work_orders'
                   const isWorkerReq = alert.entity_type === 'workers'
                   const isSinOtAudit = alert.entity_type === 'inventory_transactions'
+                  const isBajaPanol = isSinOtAudit && String(alert.notes || '').includes('[BAJA_PANOL]')
                   const isBudgetPendingReq = alert.entity_type === 'work_items'
+                  const isShortage = alert.entity_type === 'stock_shortage'
+                  const isComprasGov = alert.entity_type === 'purchase_orders'
 
                   return (
                     <tr key={alert.id} className="hover:bg-slate-800/40 transition-colors">
@@ -237,26 +219,12 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
                         {alert.created_at ? formatDateAr(alert.created_at) : '—'}
                       </td>
                       <td className="py-2.5 px-3">
-                        {isOtReq && (
-                          <span className="px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 font-bold text-[10px]">
-                            ➕ Apertura de OT
-                          </span>
-                        )}
-                        {isWorkerReq && (
-                          <span className="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold text-[10px]">
-                            👤 Permiso Pañol (P)
-                          </span>
-                        )}
-                        {isSinOtAudit && (
-                          <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 font-bold text-[10px]">
-                            ⚠️ Retiro sin OT
-                          </span>
-                        )}
-                        {isBudgetPendingReq && (
-                          <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-600 font-bold text-[10px]">
-                            🧾 Nº Presupuesto (María José)
-                          </span>
-                        )}
+                        {isOtReq && <span className="px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 font-bold text-[10px]">➕ Apertura de OT</span>}
+                        {isWorkerReq && <span className="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold text-[10px]">👤 Permiso Pañol (P)</span>}
+                        {isSinOtAudit && <span className={`px-2 py-0.5 rounded border font-bold text-[10px] ${isBajaPanol ? 'bg-rose-950 text-rose-300 border-rose-800' : 'bg-amber-950 text-amber-300 border-amber-800'}`}>{isBajaPanol ? '🗑️ Solicitud Baja Pañol' : '⚠️ Retiro sin OT'}</span>}
+                        {isBudgetPendingReq && <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-600 font-bold text-[10px]">🧾 Nº Presupuesto (María José)</span>}
+                        {isShortage && <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-200 border border-amber-600 font-bold text-[10px]">📉 Faltante / Merma Pañol</span>}
+                        {isComprasGov && <span className="px-2 py-0.5 rounded bg-pink-950 text-pink-200 border border-pink-700 font-bold text-[10px]">🛒 Gobernanza Compras</span>}
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-white">
                         {alert.ships?.name || 'Astillero General'}

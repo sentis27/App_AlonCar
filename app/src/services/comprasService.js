@@ -41,7 +41,7 @@ export async function fetchComprasData({ historyRange = DEFAULT_HISTORY_RANGE } 
     shipsRepository.listShips({ select: 'id, name, vessel_type' }),
     workOrdersRepository.listCanonicalWorkOrders(),
     workItemsRepository.listCanonicalWorkItems(),
-    workersRepository.listWorkers({ select: 'id, name, trade, can_withdraw_materials, phone', orderBy: [{ column: 'name', ascending: true }] }),
+    workersRepository.listWorkers({ select: 'id, name, trade, can_withdraw_materials, phone, is_foreman, status', orderBy: [{ column: 'name', ascending: true }] }),
     macroVariablesRepository.listMacroVariables(),
     purchaseDocumentsRepository.listDocuments(),
     systemSettingsRepository.getByKey('compras_whatsapp'),

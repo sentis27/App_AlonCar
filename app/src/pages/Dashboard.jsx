@@ -14,6 +14,7 @@ import { saveMacroVariables } from '../lib/macroVariablesService'
 import { fetchPendingBudgetAlertsForMariaService } from '../lib/workOrdersService'
 import { fetchPendingContractAlertsForMariaService } from '../lib/contractorDeductionsService'
 import { fetchDashboardZeroCostAlerts } from '../lib/zeroCostAlertsService'
+import { fetchComprasDepartmentAlertsService } from '../services/comprasAlertsService'
 import { fetchBillingExpansionAlertsService, fetchPendingShipRemitoBudgetAlertsForMariaService } from '../lib/billingWorkflowService'
 import {
   DASHBOARD_REALTIME_TABLES,
@@ -25,6 +26,7 @@ import MariaJoseBudgetAlertsCard from '../components/workOrders/MariaJoseBudgetA
 import MariaJoseContractAlertsCard from '../components/personal/MariaJoseContractAlertsCard'
 import BillingExpansionAlertsCard from '../components/workOrders/BillingExpansionAlertsCard'
 import ZeroCostDashboardAlertCard from '../components/ZeroCostDashboardAlertCard'
+import ComprasDepartmentAlertsCard from '../components/ComprasDepartmentAlertsCard'
 import DashboardMacroPanel from '../components/dashboard/DashboardMacroPanel'
 import DashboardOperationsGuide from '../components/dashboard/DashboardOperationsGuide'
 
@@ -51,18 +53,20 @@ export default function Dashboard() {
   const [pendingRemitoBudgetAlerts, setPendingRemitoBudgetAlerts] = useState([])
   const [pendingContractAlerts, setPendingContractAlerts] = useState([])
   const [zeroCostAlerts, setZeroCostAlerts] = useState(null)
+  const [comprasDeptAlerts, setComprasDeptAlerts] = useState(null)
   const [billingExpansionAlerts, setBillingExpansionAlerts] = useState({ requested: [], resolved: [] })
 
   const loadAllDashboard = useCallback(async ({ silent = false } = {}) => {
     try {
       if (!silent) setLoading(true)
-      const [statsData, macroData, budgetData, remitoBudgetData, contractData, zeroCostData, expansionData] = await Promise.all([
+      const [statsData, macroData, budgetData, remitoBudgetData, contractData, zeroCostData, comprasAlertsData, expansionData] = await Promise.all([
         fetchDashboardStatsService(),
         fetchMacroVariablesService(),
         fetchPendingBudgetAlertsForMariaService(),
         fetchPendingShipRemitoBudgetAlertsForMariaService(),
         fetchPendingContractAlertsForMariaService({ syncFirst: !silent }),
         fetchDashboardZeroCostAlerts(),
+        fetchComprasDepartmentAlertsService(),
         fetchBillingExpansionAlertsService()
       ])
 
@@ -81,6 +85,7 @@ export default function Dashboard() {
       setPendingRemitoBudgetAlerts(remitoBudgetData)
       setPendingContractAlerts(contractData)
       setZeroCostAlerts(zeroCostData)
+      setComprasDeptAlerts(comprasAlertsData)
       setBillingExpansionAlerts(expansionData)
     } catch (err) {
       console.warn('Error cargando métricas del Dashboard:', err)
@@ -212,6 +217,8 @@ export default function Dashboard() {
       />
 
       <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} />
+
+      <ComprasDepartmentAlertsCard alerts={comprasDeptAlerts} />
 
       <MariaJoseBudgetAlertsCard alerts={pendingBudgetAlerts} remitoAlerts={pendingRemitoBudgetAlerts} user={user} userName={profile?.full_name || user?.email || 'María José'} onResolved={() => loadAllDashboard({ silent: true })} />
 

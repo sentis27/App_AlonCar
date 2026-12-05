@@ -10,6 +10,7 @@ import { inventoryTransactionsRepository } from '../repositories/inventoryTransa
 import { stockAdjustmentsRepository } from '../repositories/stockAdjustmentsRepository.js'
 import { stockAuditsRepository } from '../repositories/stockAuditsRepository.js'
 import { systemSettingsRepository } from '../repositories/systemSettingsRepository.js'
+import { emitStockShortageAlertService } from '../services/panolComplianceService.js'
 
 export const PANOL_STOCK_FREEZE_CONFIG_KEY = 'panol_stock_freeze_config'
 
@@ -144,13 +145,11 @@ async function fetchTriggerStocksMap(materialIds = []) {
   return new Map((data || []).map((m) => [String(m.id), Number(m.current_stock) || 0]))
 }
 
-export async function createStockAdjustmentService({
-  materialId, quantity, reasonType = 'MANUAL_ENTRY', materialCondition = 'DISPONIBLE',
-  date = null, notes = '', material = null, user = null
-}) {
+export async function createStockAdjustmentService({ materialId, quantity, reasonType = 'MANUAL_ENTRY', materialCondition = 'DISPONIBLE', date = null, notes = '', material = null, user = null, isAdmin = true }) {
   const numQty = Number(quantity)
   if (!materialId) throw new Error('Material obligatorio para registrar movimiento de stock.')
   if (!Number.isFinite(numQty) || numQty === 0) throw new Error('La cantidad del ajuste debe ser distinta de 0.')
+  if (!isAdmin && numQty < 0) throw new Error('Solo el Supervisor (Jorge Sentis) está autorizado a registrar salidas o ajustes por faltante/merma.')
   const dateIso = toArIsoDate(date) || getTodayArIso()
   const userLabel = user?.full_name || user?.email || null
 
@@ -171,10 +170,7 @@ export async function createStockAdjustmentService({
   return { adjustment: data, newStock }
 }
 
-export async function createStockRecountAdjustmentService({
-  material, targetStock, reasonType = 'AUDIT_CORRECTION', materialCondition = 'DISPONIBLE',
-  date = null, notes = '', user = null
-}) {
+export async function createStockRecountAdjustmentService({ material, targetStock, reasonType = 'AUDIT_CORRECTION', materialCondition = 'DISPONIBLE', date = null, notes = '', user = null, isAdmin = true }) {
   if (!material?.id) throw new Error('Material inválido para recuento.')
   const targetNum = Number(targetStock)
   if (!Number.isFinite(targetNum)) throw new Error('El recuento físico debe ser un número válido.')
@@ -184,7 +180,7 @@ export async function createStockRecountAdjustmentService({
   if (Math.abs(delta) < 0.0005) return { adjustment: null, newStock: currentDb, skipped: true }
   return createStockAdjustmentService({
     materialId: material.id, quantity: delta, reasonType, materialCondition, date,
-    notes: String(notes || '').trim() || `Recuento físico a ${targetNum} (antes: ${currentDb})`, material, user
+    notes: String(notes || '').trim() || `Recuento físico a ${targetNum} (antes: ${currentDb})`, material, user, isAdmin
   })
 }
 
@@ -201,7 +197,7 @@ export async function deleteStockAdjustmentService({ adjustment, user = null }) 
   return { deleted: true, newStock }
 }
 
-export async function createStockAuditBatchService({ rows = [], applyAdjustments = false, date = null, user = null }) {
+export async function createStockAuditBatchService({ rows = [], applyAdjustments = false, date = null, user = null, isAdmin = true }) {
   const validRows = (rows || []).filter((r) => r?.material_id && Number.isFinite(Number(r.counted_quantity)))
   if (validRows.length === 0) throw new Error('Ingresá al menos un material contado válido.')
   const dateIso = toArIsoDate(date) || getTodayArIso()
@@ -210,18 +206,22 @@ export async function createStockAuditBatchService({ rows = [], applyAdjustments
   const freshMap = await fetchTriggerStocksMap(matIds)
   const createdAdjustments = []
   const payloads = []
+  let shortageAlertsCount = 0
 
   for (const row of validRows) {
     const sysQty = freshMap.has(String(row.material_id)) ? freshMap.get(String(row.material_id)) : Number(row.system_quantity) || 0
     const counted = Number(Number(row.counted_quantity).toFixed(3))
     const delta = Number((counted - sysQty).toFixed(3))
     let adjustmentId = null
-    if (applyAdjustments && Math.abs(delta) >= 0.0005) {
+    if (delta < -0.0005 && !isAdmin) {
+      await emitStockShortageAlertService({ material: row.material || { id: row.material_id, name: row.material_name || row.material_id }, systemQty: sysQty, countedQty: counted, delta, notes: row.notes || '', user })
+      shortageAlertsCount += 1
+    } else if (applyAdjustments && Math.abs(delta) >= 0.0005 && (isAdmin || delta > 0)) {
       const adjRes = await createStockAdjustmentService({
         materialId: row.material_id, quantity: delta, reasonType: 'AUDIT_CORRECTION',
         materialCondition: row.material_condition || 'DISPONIBLE', date: dateIso,
         notes: String(row.notes || '').trim() || `Control físico: sistema ${sysQty} → real ${counted}`,
-        material: row.material || null, user
+        material: row.material || null, user, isAdmin: true
       })
       adjustmentId = adjRes.adjustment.id
       createdAdjustments.push(adjRes.adjustment)
@@ -240,8 +240,8 @@ export async function createStockAuditBatchService({ rows = [], applyAdjustments
   await logRowAction({
     action: 'ROW_INSERT', entityType: 'stock_audits', entityId: createdAudits[0]?.id || 'audit-batch',
     entityName: `Control Físico (${createdAudits.length} ítem/s)`,
-    rowData: { count: createdAudits.length, adjustmentsApplied: createdAdjustments.length },
+    rowData: { count: createdAudits.length, adjustmentsApplied: createdAdjustments.length, shortageAlertsCount },
     sheetName: 'Pañol · Control Físico de Stock', moduleRoute: '/panol', changeOrigin: 'AUDIT_BATCH', user: userLabel
   })
-  return { createdAudits, createdAdjustments, stockByMaterialId }
+  return { createdAudits, createdAdjustments, stockByMaterialId, shortageAlertsCount }
 }

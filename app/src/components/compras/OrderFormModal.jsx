@@ -69,7 +69,7 @@ export default function OrderFormModal({
   // Filtrado estandarizado de OTs por Barco seleccionado
   const availableWorkOrders = useMemo(() => {
     if (!shipId) return []
-    return buildStandardShipWorkOrdersCatalog(workOrders, workItems, { shipId, includeEliminated: false, includeClosed: true })
+    return buildStandardShipWorkOrdersCatalog(workOrders, workItems, { shipId, includeEliminated: false, includeClosed: Boolean(order?.id) })
   }, [shipId, workOrders, workItems])
 
   // Barco seleccionado para el tooltip flotante canónico de OT

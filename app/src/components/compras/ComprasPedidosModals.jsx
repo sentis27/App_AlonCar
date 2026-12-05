@@ -39,6 +39,7 @@ export default function ComprasPedidosModals({
   currentFortnight,
   viewMode,
   isSupervisorOrAdmin,
+  user = null,
   showOrderModal,
   setShowOrderModal,
   editingOrder,
@@ -68,7 +69,6 @@ export default function ComprasPedidosModals({
     showSeCompraModal, setShowSeCompraModal,
     seCompraAlertOrder, setSeCompraAlertOrder,
     showAssignSupplierModal, setShowAssignSupplierModal,
-    seCompraAlertSettings,
     showReconcileModal, setShowReconcileModal,
     reconcileTarget, setReconcileTarget,
     showFreightModal, setShowFreightModal,
@@ -187,12 +187,13 @@ export default function ComprasPedidosModals({
           ships={ships}
           workOrders={workOrders}
           onClose={() => { setShowPartialModal(false); setPartialDeliveryOrder(null) }}
-          onSuccess={({ originalOrder, childOrder, newDocs }) => {
+          onSuccess={({ originalOrder, childOrder, newDocs, alertWarning }) => {
             setPurchaseOrders((prev) => [childOrder, ...prev.map((p) => (p.id === originalOrder.id ? originalOrder : p))])
             if (newDocs?.length > 0) setDocuments((prev) => [...newDocs, ...prev])
             setShowPartialModal(false)
             setPartialDeliveryOrder(null)
-            showFeedbackMsg('success', `Recepción parcial registrada: ${originalOrder.quantity} unidades ingresadas, ${childOrder.quantity} en reclamo pendiente.`)
+            const warnTxt = alertWarning ? ` (Aviso pendiente: ${alertWarning})` : ''
+            showFeedbackMsg('success', `Recepción parcial registrada: ${originalOrder.quantity} unidades ingresadas, ${childOrder.quantity} en reclamo pendiente.${warnTxt}`)
           }}
         />
       )}
@@ -200,9 +201,14 @@ export default function ComprasPedidosModals({
       {showSeCompraModal && seCompraAlertOrder && (
         <SeCompraAlertModal
           order={seCompraAlertOrder}
-          alertSettings={seCompraAlertSettings}
           ships={ships}
           workOrders={workOrders}
+          workers={workers}
+          user={user}
+          onNotified={(orderId, patch) => {
+            setPurchaseOrders((prev) => prev.map((p) => (p.id === orderId ? { ...p, ...patch } : p)))
+            showFeedbackMsg('success', `📣 Jefe de Obra (${patch.se_compra_notified_to}) notificado y registrado.`)
+          }}
           onClose={() => { setShowSeCompraModal(false); setSeCompraAlertOrder(null) }}
         />
       )}

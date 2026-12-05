@@ -1,12 +1,5 @@
 import { useState, useMemo } from 'react'
-import {
-  X,
-  AlertCircle,
-  ShoppingCart,
-  Send,
-  UserCheck,
-  Flame
-} from 'lucide-react'
+import { X, AlertCircle, ShoppingCart, Send, UserCheck, Flame } from 'lucide-react'
 import { normalizeText } from '../../lib/allocationEngine'
 import { isGasMaterial } from '../../lib/panolConstants'
 import { formatDateAr, getTodayArIso } from '../../lib/dateTimeCanonical'
@@ -22,27 +15,10 @@ import MaterialConsumption6MModal from './MaterialConsumption6MModal.jsx'
 import StockAdjustModal from './StockAdjustModal.jsx'
 import MaterialStockKardexModal from './MaterialStockKardexModal.jsx'
 import StockAuditBatchModal from './StockAuditBatchModal.jsx'
-import {
-  updateCatalogMaterialService,
-  uploadMaterialImageService
-} from '../../lib/panolCatalogService'
-import {
-  createStockAdjustmentService,
-  createStockRecountAdjustmentService,
-  createStockAuditBatchService
-} from '../../lib/stockControlService'
-import {
-  saveMultiWithdrawalService,
-  createMaterialService,
-  createDirectPurchaseOrderService,
-  submitRequestOtService,
-  submitWorkerPermissionService,
-  fetchPendingPanolAlertsService,
-  registerGasFinalReturnService,
-  saveSupplierGasBatchService,
-  createQuickGasMaterialService,
-  saveContractorGasMovementService
-} from '../../lib/panolService'
+import { updateCatalogMaterialService, uploadMaterialImageService } from '../../lib/panolCatalogService'
+import { createStockAdjustmentService, createStockRecountAdjustmentService, createStockAuditBatchService } from '../../lib/stockControlService'
+import { emitStockShortageAlertService } from '../../services/panolComplianceService'
+import { saveMultiWithdrawalService, createMaterialService, createDirectPurchaseOrderService, submitRequestOtService, submitWorkerPermissionService, fetchPendingPanolAlertsService, registerGasFinalReturnService, saveSupplierGasBatchService, createQuickGasMaterialService, saveContractorGasMovementService } from '../../lib/panolService'
 
 // ==============================================================================
 // 1. BUSCADOR INTELIGENTE DE MATERIALES (RE-EXPORT MODULAR)
@@ -655,14 +631,14 @@ export function PanolModalsContainer({
             material: targetMat, targetStock: payload.quantity,
             reasonType: payload.reasonType || 'AUDIT_CORRECTION',
             materialCondition: payload.materialCondition || 'DISPONIBLE',
-            date: payload.date, notes: payload.notes, user
+            date: payload.date, notes: payload.notes, user, isAdmin: Boolean(isAdmin)
           })
         : await createStockAdjustmentService({
             materialId: payload.materialId,
             quantity: payload.mode === 'EXIT' ? -Math.abs(Number(payload.quantity)) : Math.abs(Number(payload.quantity)),
             reasonType: payload.reasonType || 'MANUAL_ENTRY',
             materialCondition: payload.materialCondition || 'DISPONIBLE',
-            date: payload.date, notes: payload.notes, material: targetMat, user
+            date: payload.date, notes: payload.notes, material: targetMat, user, isAdmin: Boolean(isAdmin)
           })
       if (res.skipped) {
         showFeedback('success', 'Sin cambios: el recuento físico coincide con el stock actual.')
@@ -681,15 +657,22 @@ export function PanolModalsContainer({
     }
   }
 
+  const handleNotifyStockShortage = async ({ material, systemQty, countedQty, delta, notes }) => {
+    await emitStockShortageAlertService({ material, systemQty, countedQty, delta, notes, user })
+    showFeedback('success', `Alerta de faltante (${material?.name}) enviada a Jorge Sentis (/admin).`)
+    setShowStockAdjustModal({ isOpen: false, material: null, initialMode: null })
+  }
+
   const handleSaveAuditBatch = async (payload) => {
     try {
-      const res = await createStockAuditBatchService({ ...payload, user })
+      const res = await createStockAuditBatchService({ ...payload, user, isAdmin: Boolean(isAdmin) })
       if (res.createdAudits?.length > 0 && setStockAudits) setStockAudits((prev) => [...res.createdAudits, ...prev])
       if (res.createdAdjustments?.length > 0 && setStockAdjustments) setStockAdjustments((prev) => [...res.createdAdjustments, ...prev])
       if (res.stockByMaterialId?.size > 0) {
         setMaterials((prev) => prev.map((m) => (res.stockByMaterialId.has(String(m.id)) ? { ...m, current_stock: res.stockByMaterialId.get(String(m.id)) } : m)))
       }
-      showFeedback('success', `Control físico guardado: ${res.createdAudits.length} ítem(s)${res.createdAdjustments.length > 0 ? ` · ${res.createdAdjustments.length} ajuste(s) aplicado(s)` : ''}.`)
+      const alertMsg = res.shortageAlertsCount > 0 ? ` · ${res.shortageAlertsCount} alerta(s) de faltante a Jorge Sentis` : ''
+      showFeedback('success', `Control físico guardado: ${res.createdAudits.length} ítem(s)${res.createdAdjustments.length > 0 ? ` · ${res.createdAdjustments.length} ajuste(s) aplicado(s)` : ''}${alertMsg}.`)
       setShowAuditBatchModal?.(false)
     } catch (err) {
       showFeedback('error', 'Error guardando control físico: ' + err.message)
@@ -841,7 +824,7 @@ export function PanolModalsContainer({
       )}
 
       {showAuditBatchModal && (
-        <StockAuditBatchModal materials={materials} rubros={rubros} onClose={() => setShowAuditBatchModal?.(false)} onSave={handleSaveAuditBatch} />
+        <StockAuditBatchModal materials={materials} rubros={rubros} isAdmin={Boolean(isAdmin)} onClose={() => setShowAuditBatchModal?.(false)} onSave={handleSaveAuditBatch} />
       )}
 
       {showStockAdjustModal.isOpen && (
@@ -849,6 +832,8 @@ export function PanolModalsContainer({
           material={showStockAdjustModal.material}
           materials={materials}
           initialMode={showStockAdjustModal.initialMode || null}
+          isAdmin={Boolean(isAdmin)}
+          onNotifyShortage={handleNotifyStockShortage}
           onClose={() => setShowStockAdjustModal({ isOpen: false, material: null, initialMode: null })}
           onSave={handleSaveStockAdjust}
         />

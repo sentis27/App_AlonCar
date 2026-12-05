@@ -5,6 +5,7 @@
  */
 
 import { auditService } from '../lib/auditService.js'
+import { emitPartialDeliveryAlertService } from './comprasAlertsService.js'
 import { purchaseOrdersRepository, purchaseDocumentsRepository } from '../repositories/purchaseOrdersRepository.js'
 
 const SHEET_PEDIDOS = 'Compras · Pedidos'
@@ -184,7 +185,14 @@ export async function registerPartialDeliveryService({ order, receivedQty, missi
     details: { receivedQty, missingQty, remitoNumber: cleanRemito, childId: childOrder.id },
   })
 
-  return { originalOrder: updatedOriginal, childOrder, newDocs }
+  let alertWarning = null
+  try {
+    await emitPartialDeliveryAlertService({ order, childOrder, receivedQty, missingQty, remitoNumber: cleanRemito })
+  } catch (alErr) {
+    alertWarning = alErr?.message || 'Error emitiendo alerta de pedido incompleto'
+  }
+
+  return { originalOrder: updatedOriginal, childOrder, newDocs, alertWarning }
 }
 
 export async function assignSupplierBatchService({ orderIds = [], supplierId, supplierName = 'Proveedor' }) {

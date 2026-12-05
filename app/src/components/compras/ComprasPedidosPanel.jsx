@@ -177,6 +177,7 @@ export default function ComprasPedidosPanel(props) {
         currentFortnight={currentFortnight}
         viewMode={viewMode}
         isSupervisorOrAdmin={isSupervisorOrAdmin}
+        user={props.user || props.profile}
         showOrderModal={showOrderModal}
         setShowOrderModal={setShowOrderModal}
         editingOrder={editingOrder}

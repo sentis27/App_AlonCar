@@ -8,7 +8,7 @@ import { formatDateAr, getTodayArIso } from '../../lib/dateTimeCanonical'
 import { formatUnitMeasureShort } from '../../lib/unitMeasureUtils'
 import { matchesUniversalSearch } from '../../lib/searchEngine'
 
-export default function StockAuditBatchModal({ materials = [], rubros = [], onClose, onSave }) {
+export default function StockAuditBatchModal({ materials = [], rubros = [], isAdmin = false, onClose, onSave }) {
   const [dateIso, setDateIso] = useState(() => getTodayArIso())
   const [selectedRubro, setSelectedRubro] = useState('TODOS')
   const [filterText, setFilterText] = useState('')
@@ -260,6 +260,11 @@ export default function StockAuditBatchModal({ materials = [], rubros = [], onCl
             Ajuste en BD: {applyAdjustments ? 'SÍ (AUDIT_CORRECTION)' : 'NO (solo auditoría)'}
           </span>
         </div>
+        {!isAdmin && (
+          <div className="px-3 py-2 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-[11px] font-semibold">
+            Autoridad de Pañol: los excedentes (+) ajustan stock en BD; los faltantes (−) no restan inventario y envían alerta automática a Jorge Sentis en /admin.
+          </div>
+        )}
       </CanonicalStepperStep>
     </CanonicalStepperModal>
   )

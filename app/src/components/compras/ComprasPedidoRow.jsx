@@ -218,7 +218,17 @@ const ComprasPedidoRow = memo(function ComprasPedidoRow({
       </td>
 
       <td {...cpStatus.domProps} className={`py-1.5 px-1.5 whitespace-nowrap ${cpStatus.className}`} title={statusDef?.tooltip ? `${po.status}: ${statusDef.tooltip}` : po.status}>
-        <PedidoStatusSelect po={po} viewMode={viewMode} onQuickStatusChange={handleQuickStatusChange} />
+        <div className="flex items-center gap-1">
+          <PedidoStatusSelect po={po} viewMode={viewMode} onQuickStatusChange={handleQuickStatusChange} />
+          {po.status === 'SE COMPRA?' && Boolean(po.se_compra_notified_at) && (
+            <span
+              className="text-[10px] font-black shrink-0 select-none px-1 py-0.5 rounded bg-pink-950/90 border border-pink-500/60 text-pink-200 shadow-sm"
+              title={`📣 Jefe de Obra notificado: ${po.se_compra_notified_to || 'Jefe de Obra'} (${formatDateAr(po.se_compra_notified_at)})`}
+            >
+              📣 JO
+            </span>
+          )}
+        </div>
         {cpStatus.renderHandle && <FillHandle gridActions={gridActions} />}
       </td>
 
