@@ -19,6 +19,7 @@ export * from './shipsService.js'
 export * from './shipVisitsService.js'
 export * from './shipVisitWorkflowResponsesService.js'
 export * from './shipVisitPaymentsService.js'
+export * from './shipVisitDocumentsService.js'
 export * from './workflowTriggersService.js'
 export * from './costControlService.js'
 
