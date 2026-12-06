@@ -11,6 +11,7 @@ import { useBillingWorkspaceHandlers } from '../../hooks/useBillingWorkspaceHand
 import BillingShipSidebarRail from './BillingShipSidebarRail'
 import BillingWorkspaceToolbar from './BillingWorkspaceToolbar'
 import BillingPrintableSheetPanel from './BillingPrintableSheetPanel'
+import BillingVisitPaymentsPanel from './BillingVisitPaymentsPanel'
 
 const BILLING_ACTIVE_SHIP_KEY = 'aloncar_independent_billing_ship_id'
 
@@ -20,7 +21,7 @@ export default function RemitoComercialAlfaPanel({
   laborRows = [], thirdPartyRows = [], workers = [], otTemplates = [],
   jumpToShipTarget = null, onReloadData, showFeedback
 }) {
-  const { user, profile } = useAuth()
+  const { user, profile, orgRole, capabilities } = useAuth()
   const actorName = profile?.full_name || user?.email || 'Gerencia'
 
   const [billingShipState, setBillingShipState] = useState(() => {
@@ -153,6 +154,20 @@ export default function RemitoComercialAlfaPanel({
       />
 
       <div className="flex-1 min-w-0 space-y-3 w-full">
+        <BillingVisitPaymentsPanel
+          allShips={allShips}
+          activeShip={activeShip}
+          billedTotalUsd={grandTotal?.totalUsd || 0}
+          profile={profile}
+          orgRole={orgRole}
+          capabilities={capabilities}
+          actorName={actorName}
+          onOpenShipInBilling={h.handleAddShipToWorkspace}
+          onSelectShip={h.handleSwitchShip}
+          onReloadData={onReloadData}
+          showFeedback={showFeedback}
+        />
+
         {!activeShip ? (
           <div className="bg-slate-900/70 border border-dashed border-slate-700 rounded-2xl p-12 text-center space-y-2">
             <Ship className="w-10 h-10 text-emerald-400 mx-auto" />

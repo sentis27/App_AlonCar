@@ -60,11 +60,12 @@ import {
 import { buildRemitoRowsFromOtCatalog } from './otAbcRemitoAdapter.js'
 import { computeOtUnvaluedBreakdown, extractWoBillingMeta } from './billingSheetMath.js'
 import { toArIsoDate, formatDateAr, compareIsoDatesDesc } from './dateTimeCanonical.js'
+import { summarizeVisitStayDays } from './shipVisitsEngine.js'
 
 export const RESUMEN_REALTIME_TABLES = [
-  'ships', 'ship_stays', 'owners', 'work_orders', 'work_items', 'ot_templates', 'labor_logs',
-  'rate_cards', 'inventory_transactions', 'materials', 'purchase_orders', 'third_party_services',
-  'workers', 'macro_variables', 'system_settings'
+  'ships', 'ship_visits', 'ship_stays', 'ship_visit_payments', 'owners', 'work_orders', 'work_items',
+  'ot_templates', 'labor_logs', 'rate_cards', 'inventory_transactions', 'materials',
+  'purchase_orders', 'third_party_services', 'workers', 'macro_variables', 'system_settings'
 ]
 
 const HISTORICAL_SHIP_STATUSES = new Set(['TERMINADO', 'CERRADO', 'FACTURADO', 'FINALIZADO', 'INACTIVO'])
@@ -147,7 +148,7 @@ export async function fetchManagerialData() {
     shipsRepository.listShips({ select: 'id, name, client_name, status, owner_id, matricula, vessel_type, eslora_mts, manga_mts, puntal_mts, superficie_casco_m2, technical_specs, current_location, is_active, billing_workspace_status, billing_opened_at, billing_sent_at, billing_sent_by, billing_budget_number, billing_total_snapshot_usd, billing_layout_meta, created_at' }),
     shipStaysRepository.listStays(),
     ownersRepository.listOwners({ select: 'id, name, cuit, armador_name, email_principal', orderBy: [] }),
-    workOrdersRepository.listWorkOrders({ select: 'id, ship_id, ot_number, title, description, work_type, assignment_type, budget_code, foreman_name, contractor_name, start_date, estimated_end_date, closed_at, status, is_tabulated, ot_template_id, created_at, merged_into_wo_id, notes, billing_description, billing_notes, is_in_billing, billing_sort_order, billing_rubro_group, billing_pricing_mode, billing_mo_usd, billing_mat_usd, billing_unit_price_usd, billing_qty_override, billing_mo_tax, billing_mat_tax, billing_line_items, foreman_review_status, foreman_review_note, foreman_review_requested_at, foreman_review_requested_by, foreman_review_resolved_at, foreman_review_resolved_by', orderBy: [{ column: 'ot_number', ascending: true }] }),
+    workOrdersRepository.listWorkOrders({ select: 'id, ship_id, ship_visit_id, ot_number, title, description, work_type, assignment_type, budget_code, foreman_name, contractor_name, start_date, estimated_end_date, closed_at, status, is_tabulated, ot_template_id, created_at, merged_into_wo_id, notes, billing_description, billing_notes, is_in_billing, billing_sort_order, billing_rubro_group, billing_pricing_mode, billing_mo_usd, billing_mat_usd, billing_unit_price_usd, billing_qty_override, billing_mo_tax, billing_mat_tax, billing_line_items, foreman_review_status, foreman_review_note, foreman_review_requested_at, foreman_review_requested_by, foreman_review_resolved_at, foreman_review_resolved_by', orderBy: [{ column: 'ot_number', ascending: true }] }),
     workItemsRepository.listWorkItems({
       select: 'id, work_order_id, description, contractors, trade, foreman_name, work_type, assignment_type, specific_budget_id, status, voucher_type, voucher_number, created_at',
       orderBy: [],
@@ -1149,9 +1150,10 @@ export function computeComparatorDataset({
 export function buildRemitoAutoFeedRows({
   ship,
   shipStays = [],
+  shipVisitId = null,
   workOrders = [],
   shipSummary,
-  materialRows = [],
+  materialRows: _materialRows = [],
   craneHours = {},
   alfaRateCard = DEFAULT_DRYDOCK_RATE_CARD_ALFA,
   otTemplates = [],
@@ -1160,29 +1162,13 @@ export function buildRemitoAutoFeedRows({
 }) {
   if (!ship) return []
   if (String(templateId || '').startsWith('OT_ABC_') && otTemplates.length > 0) {
-    return buildRemitoRowsFromOtCatalog({ ship, shipStays, craneHours, otTemplates, templateId, existingRows })
+    return buildRemitoRowsFromOtCatalog({ ship, shipStays, shipVisitId, craneHours, otTemplates, templateId, existingRows })
   }
 
-  const shipSpecificStays = shipStays.filter((st) => st.ship_id === ship.id)
-  const varaderoDays = shipSpecificStays
-    .filter((st) => normKey(st.location).includes('VARADERO'))
-    .reduce((acc, st) => {
-      const start = st.start_date ? new Date(`${String(st.start_date).slice(0, 10)}T00:00:00`) : null
-      const end = st.end_date ? new Date(`${String(st.end_date).slice(0, 10)}T00:00:00`) : new Date()
-      if (!start || Number.isNaN(start.getTime())) return acc
-      const diff = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)))
-      return acc + diff
-    }, 0)
-
-  const muelleDays = shipSpecificStays
-    .filter((st) => normKey(st.location).includes('MUELLE'))
-    .reduce((acc, st) => {
-      const start = st.start_date ? new Date(`${String(st.start_date).slice(0, 10)}T00:00:00`) : null
-      const end = st.end_date ? new Date(`${String(st.end_date).slice(0, 10)}T00:00:00`) : new Date()
-      if (!start || Number.isNaN(start.getTime())) return acc
-      const diff = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)))
-      return acc + diff
-    }, 0)
+  const shipSpecificStays = shipStays.filter(
+    (st) => st.ship_id === ship.id && (shipVisitId ? st.ship_visit_id === shipVisitId : true)
+  )
+  const { varaderoDays, muelleDays } = summarizeVisitStayDays(shipSpecificStays)
 
   // Ánodos (`GAL-001`) son provisión del armador: cantidad instalada informada por Jefe de Obra (no Pañol)
   const shipWos = workOrders.filter((w) => w.ship_id === ship.id)

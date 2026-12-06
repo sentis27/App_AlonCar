@@ -6,6 +6,9 @@
 import { logRowAction } from '../lib/auditService.js'
 import { getTodayArIso, toArIsoDate } from '../lib/dateTimeCanonical.js'
 import { cleanShipName } from '../lib/shipsConstants.js'
+import { summarizeVisitPayments } from '../lib/shipVisitsEngine.js'
+import { macroVariablesRepository } from '../repositories/macroVariablesRepository.js'
+import { shipStaysRepository } from '../repositories/shipStaysRepository.js'
 import { shipVisitPaymentsRepository } from '../repositories/shipVisitPaymentsRepository.js'
 import { shipVisitsRepository } from '../repositories/shipVisitsRepository.js'
 
@@ -111,4 +114,95 @@ export async function closeVisitAsPaidService({ visit, ship, notes = '', actor =
     user: actor,
   })
   return updatedVisit || { ...visit, ...patch }
+}
+
+export function canUserCloseShipVisitBilling({ profile = null, orgRole = null, capabilities = null } = {}) {
+  const roleKey = String(orgRole?.role_key || profile?.role_key || '').trim().toUpperCase()
+  const holderName = String(orgRole?.holder_name || profile?.full_name || '').trim().toUpperCase()
+  const secLevel = String(orgRole?.security_level || '').trim().toUpperCase()
+
+  return Boolean(
+    capabilities?.isMasterAdmin === true ||
+    capabilities?.canCloseBilling === true ||
+    secLevel === 'ADMINISTRADOR' ||
+    roleKey === 'ADMIN_GENERAL' ||
+    roleKey === 'LIQUIDACION_SUELDOS' ||
+    holderName.includes('MARIA JOSE') ||
+    holderName.includes('MARÍA JOSÉ')
+  )
+}
+
+export async function fetchShipBillingVisitsContextService(shipId) {
+  if (!shipId) return { visits: [], staysByVisitId: {}, paymentsByVisitId: {}, defaultDollarRate: 0 }
+
+  const [visitsRes, staysRes, paymentsRes, macroRes] = await Promise.all([
+    shipVisitsRepository.listByShip(shipId),
+    shipStaysRepository.listStays({
+      filters: { ship_id: shipId },
+      orderBy: [{ column: 'start_date', ascending: true }],
+    }),
+    shipVisitPaymentsRepository.listPayments({ filters: { ship_id: shipId } }),
+    macroVariablesRepository.listMacroVariables(),
+  ])
+
+  if (visitsRes.error) throw new Error(visitsRes.error)
+  if (staysRes.error) throw new Error(staysRes.error)
+  if (paymentsRes.error) throw new Error(paymentsRes.error)
+  if (macroRes.error) throw new Error(macroRes.error)
+
+  const staysByVisitId = {}
+  for (const st of staysRes.data || []) {
+    if (!st?.ship_visit_id) continue
+    if (!staysByVisitId[st.ship_visit_id]) staysByVisitId[st.ship_visit_id] = []
+    staysByVisitId[st.ship_visit_id].push(st)
+  }
+
+  const paymentsByVisitId = {}
+  for (const p of paymentsRes.data || []) {
+    if (!p?.ship_visit_id) continue
+    if (!paymentsByVisitId[p.ship_visit_id]) paymentsByVisitId[p.ship_visit_id] = []
+    paymentsByVisitId[p.ship_visit_id].push(p)
+  }
+
+  const defaultDollarRate = Number(macroRes.data?.[0]?.dollar_rate) || 0
+  return {
+    visits: visitsRes.data || [],
+    staysByVisitId,
+    paymentsByVisitId,
+    defaultDollarRate,
+  }
+}
+
+export async function fetchPendingCobroVisitsService() {
+  const [visitsRes, paymentsRes] = await Promise.all([
+    shipVisitsRepository.listVisits({
+      select: '*, ships(id, name, matricula, current_location)',
+      filters: { status: 'ZARPADO_PENDIENTE_COBRO' },
+      orderBy: [{ column: 'zarpe_date', ascending: false }, { column: 'visit_seq', ascending: false }],
+    }),
+    shipVisitPaymentsRepository.listPayments({
+      orderBy: [{ column: 'payment_date', ascending: true }, { column: 'installment_number', ascending: true }],
+    }),
+  ])
+
+  if (visitsRes.error) throw new Error(visitsRes.error)
+  if (paymentsRes.error) throw new Error(paymentsRes.error)
+
+  const paymentsByVisitId = new Map()
+  for (const p of paymentsRes.data || []) {
+    if (!p?.ship_visit_id) continue
+    if (!paymentsByVisitId.has(p.ship_visit_id)) paymentsByVisitId.set(p.ship_visit_id, [])
+    paymentsByVisitId.get(p.ship_visit_id).push(p)
+  }
+
+  return (visitsRes.data || []).map((v) => {
+    const visitPayments = paymentsByVisitId.get(v.id) || []
+    const billedTotalUsd = Number(v.billing_total_snapshot_usd) || 0
+    return {
+      ...v,
+      ship_name: cleanShipName(v.ships?.name || ''),
+      ship_matricula: v.ships?.matricula || '',
+      payment_summary: summarizeVisitPayments(visitPayments, { billedTotalUsd }),
+    }
+  })
 }

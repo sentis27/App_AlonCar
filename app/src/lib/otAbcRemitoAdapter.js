@@ -11,6 +11,7 @@ import {
   normalizeOtAbcCategory,
   normalizeOtAbcLineItems
 } from './otAbcCatalogConstants.js'
+import { summarizeVisitStayDays } from './shipVisitsEngine.js'
 
 export const OT_ABC_BILLING_TEMPLATES = [
   {
@@ -30,16 +31,6 @@ export const OT_ABC_BILLING_TEMPLATES = [
   }
 ]
 
-function computeStayDaysByKeyword(shipStays = [], shipId, keyword) {
-  return shipStays
-    .filter((st) => st.ship_id === shipId && String(st.location || '').toUpperCase().includes(keyword))
-    .reduce((acc, st) => {
-      const start = st.start_date ? new Date(`${String(st.start_date).slice(0, 10)}T00:00:00`) : null
-      const end = st.end_date ? new Date(`${String(st.end_date).slice(0, 10)}T00:00:00`) : new Date()
-      if (!start || Number.isNaN(start.getTime())) return acc
-      return acc + Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)))
-    }, 0)
-}
 
 function getSourceLabel(code) {
   return OT_ABC_DATA_SOURCES.find((s) => s.value === code)?.label || 'Jefe de Obra'
@@ -65,6 +56,7 @@ function filterTemplatesForScope(otTemplates = [], templateId = 'OT_ABC_TODAS') 
 export function buildRemitoRowsFromOtCatalog({
   ship,
   shipStays = [],
+  shipVisitId = null,
   craneHours = {},
   otTemplates = [],
   templateId = 'OT_ABC_TODAS',
@@ -72,8 +64,10 @@ export function buildRemitoRowsFromOtCatalog({
 }) {
   if (!ship) return []
 
-  const varaderoDays = computeStayDaysByKeyword(shipStays, ship.id, 'VARADERO')
-  const muelleDays = computeStayDaysByKeyword(shipStays, ship.id, 'MUELLE')
+  const scopedStays = shipStays.filter(
+    (st) => st.ship_id === ship.id && (shipVisitId ? st.ship_visit_id === shipVisitId : true)
+  )
+  const { varaderoDays, muelleDays } = summarizeVisitStayDays(scopedStays)
   const tankHint = buildShipTankSpecHint(ship)
   const existingById = new Map((existingRows || []).map((r) => [r.line_code, r]))
 
