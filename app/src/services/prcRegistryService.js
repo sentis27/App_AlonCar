@@ -16,6 +16,11 @@ import { workOrdersRepository } from '../repositories/workOrdersRepository.js'
 import { workItemsRepository } from '../repositories/workItemsRepository.js'
 import { workersRepository } from '../repositories/workersRepository.js'
 import { macroVariablesRepository } from '../repositories/macroVariablesRepository.js'
+import {
+  deactivateThirdPartyOnPrcAnnulService,
+  ensureThirdPartyRowForNewPrcService,
+  syncThirdPartyFromPrcChangeService,
+} from './tercerosPrcSyncService.js'
 
 const AUDIT_META = {
   entityType: 'contractor_prc_registry',
@@ -106,6 +111,9 @@ export async function issueNewPrcService({
   })
 
   if (error || !data) throw new Error(error || 'No se pudo emitir el PRC.')
+  if (sourceModule === 'TERCEROS_PRC' && !formData.third_party_service_id) {
+    await ensureThirdPartyRowForNewPrcService({ prc: data, contractors, actor })
+  }
 
   await logRowAction({
     action: 'ROW_INSERT',
@@ -135,6 +143,7 @@ export async function annulPrcService({ prc, reason, actor = 'ADMIN' }) {
     annulled_by: actor,
   })
   if (error || !data) throw new Error(error || 'No se pudo anular el PRC.')
+  await deactivateThirdPartyOnPrcAnnulService({ prc: data, reason: cleanReason, actor })
 
   await logRowAction({
     action: 'STATUS_CHANGE',
@@ -159,9 +168,16 @@ export async function updatePrcRecordService({ prc, patch = {}, actor = 'ADMIN' 
   }
 
   const cleanPatch = {}
-  const editableFields = ['description', 'amount_ars', 'amount_usd', 'exchange_rate', 'status', 'observations', 'issue_date']
+  const editableFields = [
+    'description', 'amount_ars', 'amount_usd', 'exchange_rate', 'status', 'observations',
+    'issue_date', 'contractor_name', 'contractor_worker_id', 'ship_id', 'work_order_id', 'is_contractor_pending',
+  ]
   for (const field of editableFields) {
     if (patch[field] !== undefined) cleanPatch[field] = patch[field]
+  }
+  if (typeof cleanPatch.contractor_name === 'string' && cleanPatch.contractor_name.trim()) {
+    cleanPatch.contractor_name = cleanPatch.contractor_name.trim().toUpperCase()
+    cleanPatch.is_contractor_pending = false
   }
   if (cleanPatch.status === 'ANULADO') {
     throw new Error('Para anular usá la acción Anular (requiere motivo).')
@@ -169,6 +185,7 @@ export async function updatePrcRecordService({ prc, patch = {}, actor = 'ADMIN' 
 
   const { data, error } = await prcRegistryRepository.updatePrcDetails(prc.id, cleanPatch)
   if (error || !data) throw new Error(error || 'No se pudo actualizar el PRC.')
+  await syncThirdPartyFromPrcChangeService({ prc: data, patch: cleanPatch, actor })
 
   const entityName = `${formatPrcNumberLabel(prc.prc_number)} · ${prc.contractor_name}`
   for (const [field, nextVal] of Object.entries(cleanPatch)) {

@@ -78,7 +78,7 @@ export default function TercerosFilasPanel({
       {/* Ribbon Canónico con Exportación integrada */}
       <GridRibbon
         activeCellBadge={grid.activeCellBadge}
-        onInsertRow={activeRolePerspective !== 'direccion' ? handleInsertBlankRow : null}
+        onInsertRow={canMutateRows ? handleInsertBlankRow : null}
         insertRowLabel="+ Fila en Blanco"
         undoCount={grid.undoStack?.length || 0}
         totalRows={filteredServices.length}
@@ -632,7 +632,7 @@ export default function TercerosFilasPanel({
                   {/* 9. Acciones */}
                   <td className="py-2.5 px-2 text-right font-sans">
                     <div className="flex items-center justify-end gap-1 shrink-0">
-                      {isEvolvable && activeRolePerspective !== 'direccion' && (
+                      {isEvolvable && canMutateRows && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -672,7 +672,7 @@ export default function TercerosFilasPanel({
                         </button>
                       )}
 
-                      {activeRolePerspective !== 'direccion' && (
+                      {canMutateRows && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -732,7 +732,7 @@ export default function TercerosFilasPanel({
               icon: Sparkles,
               iconClass: 'text-amber-400',
               hoverClass: 'hover:bg-amber-950/50 text-amber-300 hover:text-amber-200',
-              visible: activeRolePerspective !== 'direccion',
+              visible: canMutateRows,
               onClick: () => handleOpenEvolutionModal(menuTarget.row)
             }] : []),
             {
@@ -750,7 +750,7 @@ export default function TercerosFilasPanel({
               icon: Edit3,
               iconClass: 'text-slate-300',
               hoverClass: 'hover:bg-slate-800 text-slate-300 hover:text-white',
-              visible: activeRolePerspective !== 'direccion',
+              visible: canMutateRows,
               onClick: () => handleOpenEditModal(menuTarget.row)
             }
           ]}

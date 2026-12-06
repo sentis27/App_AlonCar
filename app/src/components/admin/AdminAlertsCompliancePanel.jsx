@@ -20,6 +20,7 @@ import MariaJoseBudgetAlertsCard from '../workOrders/MariaJoseBudgetAlertsCard.j
 import MariaJoseContractAlertsCard from '../personal/MariaJoseContractAlertsCard.jsx'
 import BillingExpansionAlertsCard from '../workOrders/BillingExpansionAlertsCard.jsx'
 import ForemanBillingExpansionModal from '../workOrders/ForemanBillingExpansionModal.jsx'
+import CanonicalTercerosAlertsCard from '../canonical/CanonicalTercerosAlertsCard.jsx'
 import { formatDateAr } from '../../lib/dateTimeCanonical.js'
 
 export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
@@ -147,6 +148,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
       )}
 
       <AdminAlertsKpiGrid alertSummary={alertSummary} pendingRubroCount={pendingRubroMaterials.length} />
+      <CanonicalTercerosAlertsCard scope="admin" capabilities={{ isMasterAdmin: true, rolePerspective: 'admin' }} profile={profile} user={user} onUpdated={() => loadAlertData()} />
       <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
       <ComprasDepartmentAlertsCard alerts={comprasDeptAlerts} compact />
       <BillingExpansionAlertsCard requested={expansionAlerts.requested} resolved={expansionAlerts.resolved} userName={profile?.full_name || user?.email || 'Jorge Sentis'} moduleRoute="/admin?tab=alertas" onUpdated={() => loadAlertData()} />

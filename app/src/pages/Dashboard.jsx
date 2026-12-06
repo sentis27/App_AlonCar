@@ -25,6 +25,7 @@ import { fetchDashboardShipWorkflowService } from '../services/dashboardShipWork
 import { useSupabaseRealtimeRefresh } from '../hooks/useSupabaseRealtimeRefresh'
 import DashboardShipWorkflowAlertsCard from '../components/dashboard/DashboardShipWorkflowAlertsCard'
 import Stage3AlertsTray from '../components/canonical/Stage3AlertsTray'
+import CanonicalTercerosAlertsCard from '../components/canonical/CanonicalTercerosAlertsCard'
 import MariaJoseBudgetAlertsCard from '../components/workOrders/MariaJoseBudgetAlertsCard'
 import MariaJoseContractAlertsCard from '../components/personal/MariaJoseContractAlertsCard'
 import BillingExpansionAlertsCard from '../components/workOrders/BillingExpansionAlertsCard'
@@ -218,6 +219,8 @@ export default function Dashboard() {
       <DashboardShipWorkflowAlertsCard data={shipWorkflowData} profile={profile} orgRole={orgRole} capabilities={capabilities} user={user} onUpdated={() => loadAllDashboard({ silent: true })} />
 
       <Stage3AlertsTray scope="dashboard" capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} onUpdated={() => loadAllDashboard({ silent: true })} />
+
+      <CanonicalTercerosAlertsCard scope="dashboard" capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} onUpdated={() => loadAllDashboard({ silent: true })} />
 
       <BillingExpansionAlertsCard
         requested={billingExpansionAlerts.requested}

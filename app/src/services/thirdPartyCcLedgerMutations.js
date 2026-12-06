@@ -6,6 +6,7 @@ import { logCellChange, logRowAction } from '../lib/auditService.js'
 import { getTodayArIso } from '../lib/dateTimeCanonical.js'
 import { computePaymentNetUsd, formatQuincenaLabelAr } from '../lib/thirdPartyCcEngine.js'
 import { thirdPartyCcEntriesRepository, thirdPartyCcPaymentsRepository } from '../repositories/thirdPartyCcRepository.js'
+import { closeComplianceAlertsByRequirement, upsertComplianceAlertIdempotent } from './workflowTriggersService.js'
 
 const AUDIT_META = {
   entityType: 'third_party_cc',
@@ -108,12 +109,18 @@ export async function saveCcPaymentService({ account, formData, editingPayment =
   if (netUsd <= 0) throw new Error('El importe neto en US$ debe ser mayor a 0.')
 
   const isCashUsd = formData.payment_type === 'EFECTIVO_USD'
+  const rawInvStatus = String(formData.invoice_status || '').trim().toUpperCase()
+  const invoiceStatus = ['CON_FACTURA', 'DEBE_FACTURA', 'SIN_FACTURA', 'NO_APLICA'].includes(rawInvStatus)
+    ? rawInvStatus
+    : (formData.has_invoice ? 'CON_FACTURA' : 'NO_APLICA')
   const payload = {
     account_id: account.id, payment_date: formData.payment_date || getTodayArIso(), payment_type: formData.payment_type,
     amount_usd: netUsd, amount_ars: isCashUsd ? 0 : Number(formData.amount_ars || 0),
     exchange_rate: isCashUsd ? null : (Number(formData.exchange_rate) || null),
     has_iva: isCashUsd ? false : hasIva, iva_pct: ivaPct, gross_usd_with_iva: grossUsdWithIva,
-    has_invoice: Boolean(formData.has_invoice), invoice_number: formData.invoice_number?.trim() || null,
+    has_invoice: invoiceStatus === 'CON_FACTURA', invoice_status: invoiceStatus,
+    invoice_number: formData.invoice_number?.trim() || null,
+    ship_id: formData.ship_id || null, work_order_id: formData.work_order_id || null,
     panol_remito_number: formData.panol_remito_number?.trim() || null, source_module: formData.source_module || sourceModule || 'MANUAL',
     observations: formData.observations?.trim() || null, updated_at: new Date().toISOString(),
   }
@@ -122,6 +129,20 @@ export async function saveCcPaymentService({ account, formData, editingPayment =
     ? await thirdPartyCcPaymentsRepository.updateById(editingPayment.id, payload)
     : await thirdPartyCcPaymentsRepository.insertOne({ ...payload, created_by: actor })
   if (res.error) throw new Error(res.error)
+
+  if (invoiceStatus === 'DEBE_FACTURA') {
+    await upsertComplianceAlertIdempotent({
+      requirementCode: 'REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA', shipId: payload.ship_id,
+      entityType: 'third_party_cc_payments', entityId: res.data.id, responsibleRole: 'tesoreria',
+      alertMessage: `Falta factura en pago a taller: ${account.legal_name || account.operational_name} (US$ ${netUsd})`,
+      notes: payload.observations || 'Reclamar factura fiscal del pago en Cuentas Corrientes de Talleres.',
+    })
+  } else {
+    await closeComplianceAlertsByRequirement({
+      requirementCode: 'REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA',
+      entityType: 'third_party_cc_payments', entityId: res.data.id, completedBy: actor, notes: `Estado factura actualizado a ${invoiceStatus}`,
+    })
+  }
 
   await logRowAction({
     action: editingPayment?.id ? 'MODAL_SAVE' : 'ROW_INSERT',
@@ -135,6 +156,10 @@ export async function saveCcPaymentService({ account, formData, editingPayment =
 export async function deleteCcPaymentService({ payment, actor = 'ADMIN' }) {
   const { error } = await thirdPartyCcPaymentsRepository.deleteById(payment.id)
   if (error) throw new Error(error)
+  await closeComplianceAlertsByRequirement({
+    requirementCode: 'REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA',
+    entityType: 'third_party_cc_payments', entityId: payment.id, completedBy: actor, notes: 'Pago eliminado del HABER',
+  })
   await logRowAction({
     action: 'ROW_DELETE', ...AUDIT_META, entityId: payment.id,
     entityName: `Pago US$ ${payment.amount_usd} (${payment.payment_type})`,

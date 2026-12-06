@@ -8,6 +8,7 @@ import { matchesUniversalSearch } from './searchEngine.js'
 import { isThirdPartyZeroCost } from './zeroCostAlertsRules.js'
 import { evaluateFormulaInput } from './formulaEngine.js'
 import { formatDateAr } from './dateTimeCanonical.js'
+import { TERCEROS_ALERT_DAYS_THRESHOLD, daysElapsedAr } from './tercerosGovernanceRules.js'
 
 // Tipos de Comprobante y Reglas de Negocio (DEC-017)
 export const VOUCHER_TYPES = [
@@ -45,30 +46,10 @@ export const VOUCHER_TYPES = [
 
 // Lista oficial de rubros disponibles (para contratistas MANUAL / polirrubro)
 export const OFFICIAL_TRADES = [
-  'CALDERERIA',
-  'TORNERIA',
-  'MECANICA',
-  'CORTE/PLEGADO',
-  'CORTE PANTOGRAFO',
-  'CARPINTERIA',
-  'ELECTRICIDAD',
-  'PINTURA',
-  'MANIOBRA',
-  'HIDRAULICA',
-  'SOLDADURAS',
-  'ARENADO',
-  'RECTIFICACION MECANICA',
-  'FLETE',
-  'ELECTRONICA',
-  'FIBRA VIDRIO',
-  'SERVICIOS',
-  'LONAS',
-  'TALLER',
-  'HONORARIOS',
-  'CONTENEDORES',
-  'GRUA',
-  'ENSAYOS',
-  'DESGASIFICACION'
+  'CALDERERIA', 'TORNERIA', 'MECANICA', 'CORTE/PLEGADO', 'CORTE PANTOGRAFO', 'CARPINTERIA',
+  'ELECTRICIDAD', 'PINTURA', 'MANIOBRA', 'HIDRAULICA', 'SOLDADURAS', 'ARENADO',
+  'RECTIFICACION MECANICA', 'FLETE', 'ELECTRONICA', 'FIBRA VIDRIO', 'SERVICIOS',
+  'LONAS', 'TALLER', 'HONORARIOS', 'CONTENEDORES', 'GRUA', 'ENSAYOS', 'DESGASIFICACION'
 ]
 
 // Campos para duplicación y pegado 2D de filas
@@ -189,6 +170,9 @@ export function filterTercerosServices(services = [], {
       if (kpiFilter === 'SDT' && srv.voucher_type !== 'SDT') return false
       if (kpiFilter === 'sin_precio' && !isThirdPartyZeroCost(srv)) return false
       if (kpiFilter === 'sin_ot' && srv.work_order_id) return false
+      if (kpiFilter === 'rmo_rpf_7d' && (!['RMO', 'RPF'].includes(srv.voucher_type) || daysElapsedAr(srv.service_date || srv.entry_date || srv.created_at) <= TERCEROS_ALERT_DAYS_THRESHOLD)) return false
+      if (kpiFilter === 'cero_7d' && (!isThirdPartyZeroCost(srv) || srv.voucher_type === 'PRC' || daysElapsedAr(srv.service_date || srv.entry_date || srv.created_at) <= TERCEROS_ALERT_DAYS_THRESHOLD)) return false
+      if (kpiFilter === 'prc_cero' && (srv.voucher_type !== 'PRC' || !isThirdPartyZeroCost(srv))) return false
     }
 
     // 2. Filtro Buque

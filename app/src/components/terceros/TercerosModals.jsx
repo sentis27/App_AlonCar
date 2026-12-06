@@ -11,34 +11,14 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { getTodayArIso } from '../../lib/dateTimeCanonical'
-import {
-  Wrench,
-  Search,
-  X,
-  ChevronDown,
-  Clock,
-  Lock,
-  ArrowRight,
-  AlertTriangle,
-  FileCheck,
-  CheckCircle2,
-  History
-} from 'lucide-react'
+import { Wrench, Search, X, ChevronDown, Clock, Lock, ArrowRight, AlertTriangle, FileCheck, CheckCircle2, History } from 'lucide-react'
 import ShipWorkOrderPickerModal from '../ShipWorkOrderPickerModal'
 import ContractorPickerModal from '../ContractorPickerModal'
+import { VOUCHER_TYPES, OFFICIAL_TRADES, getDollarRateForDate, computeEntryDateOrAmountChange } from '../../lib/tercerosConstants.js'
 import {
-  VOUCHER_TYPES,
-  OFFICIAL_TRADES,
-  getDollarRateForDate,
-  computeEntryDateOrAmountChange
-} from '../../lib/tercerosConstants.js'
-import {
-  saveServiceService,
-  confirmEvolutionService,
-  saveAuditService,
-  saveShipWoPickerService,
-  saveInlineEditService
+  saveServiceService, confirmEvolutionService, saveAuditService, saveShipWoPickerService, saveInlineEditService
 } from '../../lib/tercerosService.js'
+import { PRICE_SIGNATURE_REMINDER_TEXT, validateVoucherCrossChange } from '../../lib/tercerosGovernanceRules.js'
 import { getEnabledWorkersAndContractors } from '../../lib/allocationEngine.js'
 import { deduplicateWorkOrdersWithScope } from '../../lib/workOrdersConstants.js'
 import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithHover.jsx'
@@ -383,7 +363,8 @@ export function TercerosModalsContainer({
       setIsModalOpen(false)
       await loadData()
       const prcTag = res?.prc ? ` · ${formatPrcNumberLabel(res.prc.prc_number)}` : ''
-      showFeedback('success', res.isNew ? `Comprobante de ${formData.contractor_name} (${formData.voucher_type}${prcTag}) cargado con éxito.` : `Comprobante de ${formData.contractor_name}${prcTag} actualizado.`)
+      const okMsg = res.isNew ? `Comprobante de ${formData.contractor_name} (${formData.voucher_type}${prcTag}) cargado con éxito.` : `Comprobante de ${formData.contractor_name}${prcTag} actualizado.`
+      showFeedback(res?.priceAdded ? 'warning' : 'success', res?.priceAdded ? `${okMsg} ${PRICE_SIGNATURE_REMINDER_TEXT}` : okMsg)
     } catch (err) {
       showFeedback('error', 'Error al guardar comprobante: ' + (err.message || err))
       throw err
@@ -397,6 +378,13 @@ export function TercerosModalsContainer({
     if (!formData.ship_id) { showFeedback('error', 'Debe seleccionar un buque/embarcación.'); return }
     if (!formData.contractor_name) { showFeedback('error', 'Debe seleccionar un contratista o taller autorizado.'); return }
     if (formData.is_manual_trade && !formData.trade) { showFeedback('error', 'Debe seleccionar el rubro aplicable de la lista oficial.'); return }
+    if (editingService && formData.voucher_type !== 'PRC') {
+      const nextNum = ['FCR', 'FCA', 'FAC', 'REC', 'FCB', 'FCC'].includes(formData.voucher_type)
+        ? (formData.invoice_number || formData.voucher_number)
+        : (['RMO', 'RPF'].includes(formData.voucher_type) ? (formData.supplier_remito_number || formData.voucher_number) : formData.voucher_number)
+      const check = validateVoucherCrossChange({ prevType: editingService.voucher_type, nextType: formData.voucher_type, prevNumber: editingService.voucher_number, nextNumber: nextNum, targetVoucherTypeExplicit: true })
+      if (!check.ok) { showFeedback('error', check.message); return }
+    }
 
     const needsOfficialPrcConfirmation =
       formData.voucher_type === 'PRC' &&
@@ -441,10 +429,11 @@ export function TercerosModalsContainer({
     e.preventDefault()
     setSavingEvolution(true)
     try {
-      await confirmEvolutionService({ evolvingService, evolutionForm, actor })
+      const res = await confirmEvolutionService({ evolvingService, evolutionForm, actor })
       setEvolvingService(null)
       await loadData()
-      showFeedback('success', `Comprobante evolucionado exitosamente a ${evolutionForm.target_voucher_type} (${evolutionForm.new_voucher_number}).`)
+      const okMsg = `Comprobante evolucionado exitosamente a ${evolutionForm.target_voucher_type} (${evolutionForm.new_voucher_number}).`
+      showFeedback(res?.priceAdded ? 'warning' : 'success', res?.priceAdded ? `${okMsg} ${PRICE_SIGNATURE_REMINDER_TEXT}` : okMsg)
     } catch (err) {
       showFeedback('error', 'Error al evolucionar comprobante: ' + (err.message || err))
     } finally {
@@ -483,11 +472,9 @@ export function TercerosModalsContainer({
     }
   }
 
+  // Estado de Auditoría y Contenedor Modal 1 (Step 1..4)
   return (
     <>
-      {/* ==================================================================== */}
-      {/* MODAL 1: CARGA GUIADA EN CASCADA (STEPPER VERTICAL ZERO-SCROLL 1..4) */}
-      {/* ==================================================================== */}
       <CanonicalStepperModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -720,6 +707,12 @@ export function TercerosModalsContainer({
               </div>
             </div>
           </div>
+          {(Number(evaluateFormulaInput(formData.amount_ars, { allowNegative: false, maxDecimals: 2, emptyValue: 0 }).value || 0) > 0) && (
+            <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-950/35 border border-amber-500/50 text-amber-200 text-[11px] flex items-center gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>{PRICE_SIGNATURE_REMINDER_TEXT}</span>
+            </div>
+          )}
         </CanonicalStepperStep>
 
         <CanonicalStepperStep step={4} helpEntry={TERCEROS_SERVICE_STEP_HELP[4]} title="OBSERVACIONES TÉCNICAS Y ADMINISTRATIVAS" isLast={true}>
@@ -747,9 +740,7 @@ export function TercerosModalsContainer({
         </CanonicalStepperStep>
       </CanonicalStepperModal>
 
-      {/* ==================================================================== */}
-      {/* MODAL 2: EVOLUCIÓN RÁPIDA DE COMPROBANTE (RMO / RPF -> FCR o SDT)     */}
-      {/* ==================================================================== */}
+      {/* Modal 2: Evolución RMO/RPF -> FCR/SDT */}
       {evolvingService && (
         <CanonicalStepperModal
           isOpen={true}
@@ -811,9 +802,7 @@ export function TercerosModalsContainer({
         </CanonicalStepperModal>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL 3: AUDITORÍA TÉCNICA (Jefes de Obra)                           */}
-      {/* ==================================================================== */}
+      {/* Modal 3: Auditoría Técnica */}
       {auditingService && (
         <CanonicalStepperModal
           isOpen={true}
@@ -863,9 +852,7 @@ export function TercerosModalsContainer({
         </CanonicalStepperModal>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL 4: HISTORIAL DE TRAZABILIDAD DEL COMPROBANTE                  */}
-      {/* ==================================================================== */}
+      {/* Modal 4: Historial del Comprobante */}
       {historyService && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95">

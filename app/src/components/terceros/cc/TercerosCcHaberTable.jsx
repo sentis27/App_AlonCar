@@ -24,9 +24,11 @@ const fmtUsd = (val) => `US$ ${Number(val || 0).toLocaleString('es-AR', { minimu
 const fmtArs = (val) => `AR$ ${Number(val || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export default function TercerosCcHaberTable({
-  rows = [], resetKey = '', canManageCc = false, onEditPayment, onDeletePayment,
+  rows = [], resetKey = '', ships = [], workOrders = [], canManageCc = false, onEditPayment, onDeletePayment,
 }) {
   const scrollRef = useRef(null)
+  const shipMap = useMemo(() => new Map((ships || []).map((s) => [s.id, s.name])), [ships])
+  const otMap = useMemo(() => new Map((workOrders || []).map((w) => [w.id, w])), [workOrders])
   const sheet = useSheetSelection({ rows, columns: CC_HABER_SHEET_COLUMNS, getRowId: (r) => r.id, sortable: true })
   const { visibleItems, visibleCount, hasMore, remainingCount, loadMore, showAll, sentinelRef } = useProgressiveRows({
     items: sheet.sortedRows, scrollContainerRef: scrollRef, resetKey,
@@ -94,9 +96,11 @@ export default function TercerosCcHaberTable({
                         <div className="font-mono">{fmtArs(p.amount_ars)} {p.exchange_rate ? `· TC ${Number(p.exchange_rate).toLocaleString('es-AR')}` : ''}</div>
                       )}
                       <div className="flex flex-wrap gap-1 mt-0.5">
+                        {p.invoice_status === 'DEBE_FACTURA' && <span className="px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-500/60 text-[10px] font-bold text-amber-300">⚠️ Falta Factura</span>}
                         {p.has_invoice && p.invoice_number && <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-mono text-cyan-200">{p.invoice_number}</span>}
                         {p.panol_remito_number && <span className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-[10px] font-mono text-amber-200">Rem. Pañol #{p.panol_remito_number}</span>}
-                        {!p.has_invoice && !p.panol_remito_number && p.payment_type === 'EFECTIVO_USD' && <span className="text-[10px] text-slate-500">Sin factura</span>}
+                        {p.ship_id && shipMap.get(p.ship_id) && <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300">{shipMap.get(p.ship_id)}{p.work_order_id && otMap.get(p.work_order_id)?.ot_number ? ` · ${otMap.get(p.work_order_id).ot_number}` : ''}</span>}
+                        {p.invoice_status !== 'DEBE_FACTURA' && !p.has_invoice && !p.panol_remito_number && p.payment_type === 'EFECTIVO_USD' && <span className="text-[10px] text-slate-500">Sin factura</span>}
                       </div>
                     </td>
 

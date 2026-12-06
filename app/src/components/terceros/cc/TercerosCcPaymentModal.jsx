@@ -19,6 +19,8 @@ export default function TercerosCcPaymentModal({
   account = null,
   editingPayment = null,
   macroVariables = [],
+  ships = [],
+  workOrders = [],
   onSave,
 }) {
   const [formData, setFormData] = useState({
@@ -30,7 +32,10 @@ export default function TercerosCcPaymentModal({
     has_iva: false,
     iva_pct: '21',
     has_invoice: false,
+    invoice_status: 'NO_APLICA',
     invoice_number: '',
+    ship_id: '',
+    work_order_id: '',
     panol_remito_number: '',
     observations: '',
   })
@@ -40,6 +45,7 @@ export default function TercerosCcPaymentModal({
   useEffect(() => {
     if (!isOpen) return
     if (editingPayment) {
+      const invStatus = editingPayment.invoice_status || (editingPayment.has_invoice ? 'CON_FACTURA' : 'NO_APLICA')
       setFormData({
         payment_date: editingPayment.payment_date || getTodayArIso(),
         payment_type: editingPayment.payment_type || 'TRANSFERENCIA_ARS',
@@ -48,8 +54,11 @@ export default function TercerosCcPaymentModal({
         exchange_rate: String(editingPayment.exchange_rate ?? getDollarRateForDate(editingPayment.payment_date || getTodayArIso(), macroVariables)),
         has_iva: Boolean(editingPayment.has_iva),
         iva_pct: String(editingPayment.iva_pct ?? 21),
-        has_invoice: Boolean(editingPayment.has_invoice),
+        has_invoice: invStatus === 'CON_FACTURA',
+        invoice_status: invStatus,
         invoice_number: editingPayment.invoice_number || '',
+        ship_id: editingPayment.ship_id || '',
+        work_order_id: editingPayment.work_order_id || '',
         panol_remito_number: editingPayment.panol_remito_number || '',
         observations: editingPayment.observations || '',
       })
@@ -64,13 +73,21 @@ export default function TercerosCcPaymentModal({
         has_iva: false,
         iva_pct: '21',
         has_invoice: false,
+        invoice_status: 'NO_APLICA',
         invoice_number: '',
+        ship_id: '',
+        work_order_id: '',
         panol_remito_number: '',
         observations: '',
       })
     }
     setErrorMsg('')
   }, [isOpen, editingPayment, macroVariables])
+
+  const filteredWos = useMemo(() => {
+    if (!formData.ship_id) return workOrders || []
+    return (workOrders || []).filter((w) => String(w.ship_id) === String(formData.ship_id))
+  }, [workOrders, formData.ship_id])
 
   const preview = useMemo(() => computePaymentNetUsd({
     paymentType: formData.payment_type,
@@ -189,17 +206,39 @@ export default function TercerosCcPaymentModal({
               <span className="text-xs text-slate-200 font-bold">Descontar IVA ({formData.iva_pct}%)</span>
             </label>
           )}
-          <label className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 cursor-pointer">
-            <input type="checkbox" checked={formData.has_invoice} onChange={(e) => setFormData((p) => ({ ...p, has_invoice: e.target.checked }))} />
-            <span className="text-xs text-slate-200 font-bold">Con Factura Fiscal</span>
-          </label>
-          {formData.has_invoice && (
-            <input type="text" value={formData.invoice_number} onChange={(e) => setFormData((p) => ({ ...p, invoice_number: e.target.value }))} placeholder="Nº Factura (ej. FC Nº 3)" className={INPUT_CLS} />
+          <div>
+            <select
+              value={formData.invoice_status}
+              onChange={(e) => setFormData((p) => ({ ...p, invoice_status: e.target.value, has_invoice: e.target.value === 'CON_FACTURA' }))}
+              onBlur={() => {}}
+              className={INPUT_CLS}
+            >
+              <option value="NO_APLICA">Factura: No Aplica</option>
+              <option value="CON_FACTURA">Con Factura Fiscal</option>
+              <option value="DEBE_FACTURA">⚠️ Falta Factura (Reclamar)</option>
+              <option value="SIN_FACTURA">Sin Factura (Acordado)</option>
+            </select>
+          </div>
+          {formData.invoice_status === 'CON_FACTURA' && (
+            <input type="text" value={formData.invoice_number} onChange={(e) => setFormData((p) => ({ ...p, invoice_number: e.target.value }))} onBlur={() => {}} placeholder="Nº Factura (ej. FC Nº 3)" className={INPUT_CLS} />
           )}
           {isPanolComp && (
-            <input type="text" value={formData.panol_remito_number} onChange={(e) => setFormData((p) => ({ ...p, panol_remito_number: e.target.value }))} placeholder="Nº Remito Pañol (ej. 1900)" className={INPUT_CLS} />
+            <input type="text" value={formData.panol_remito_number} onChange={(e) => setFormData((p) => ({ ...p, panol_remito_number: e.target.value }))} onBlur={() => {}} placeholder="Nº Remito Pañol (ej. 1900)" className={INPUT_CLS} />
           )}
         </div>
+
+        {(ships.length > 0 || workOrders.length > 0) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <select value={formData.ship_id} onChange={(e) => setFormData((p) => ({ ...p, ship_id: e.target.value, work_order_id: '' }))} onBlur={() => {}} className={INPUT_CLS}>
+              <option value="">Barco (opcional)</option>
+              {ships.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <select value={formData.work_order_id} onChange={(e) => setFormData((p) => ({ ...p, work_order_id: e.target.value }))} onBlur={() => {}} className={INPUT_CLS}>
+              <option value="">Orden de Trabajo (opcional)</option>
+              {filteredWos.map((w) => <option key={w.id} value={w.id}>{w.ot_number ? `OT-${w.ot_number} · ` : ''}{w.title}</option>)}
+            </select>
+          </div>
+        )}
 
         <div>
           <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Observaciones</label>

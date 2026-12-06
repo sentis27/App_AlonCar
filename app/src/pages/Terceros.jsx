@@ -14,10 +14,13 @@ import TercerosToolbar from '../components/terceros/TercerosToolbar'
 import TercerosFilasPanel from '../components/terceros/TercerosFilasPanel'
 import TercerosFichasPanel from '../components/terceros/TercerosFichasPanel'
 import { TercerosModalsContainer } from '../components/terceros/TercerosModals'
+import TercerosVoucherCrossChangeModal from '../components/terceros/TercerosVoucherCrossChangeModal'
+import CanonicalTercerosAlertsCard from '../components/canonical/CanonicalTercerosAlertsCard'
 import TercerosCuentasCorrientesPanel from '../components/terceros/cc/TercerosCuentasCorrientesPanel'
 import TercerosPrcRegistryPanel from '../components/terceros/prc/TercerosPrcRegistryPanel'
 import CanonicalPrcConfirmModal from '../components/canonical/CanonicalPrcConfirmModal'
 import { fetchTercerosData, insertBlankRowService, deleteServiceService, saveInlineEditService, saveSpreadsheetBatchService } from '../lib/tercerosService.js'
+import { PRICE_SIGNATURE_REMINDER_TEXT } from '../lib/tercerosGovernanceRules.js'
 import { issueAndLinkPrcFromTercerosInlineService } from '../services/prcIntegrationService.js'
 import { buildPrcLookupMaps, formatPrcNumberLabel, isEligibleContractorForPrc, resolvePrcForThirdPartyService } from '../lib/prcRegistryRules.js'
 import { getEditableCellInitialValue } from '../lib/formulaEngine.js'
@@ -83,12 +86,12 @@ export default function Terceros() {
   // Triggers de modales
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingService, setEditingService] = useState(null); const [evolvingService, setEvolvingService] = useState(null)
-  const [auditingService, setAuditingService] = useState(null); const [historyService, setHistoryService] = useState(null)
+  const [historyService, setHistoryService] = useState(null); const [voucherChangeTarget, setVoucherChangeTarget] = useState(null)
   const [pickerModal, setPickerModal] = useState({ isOpen: false, serviceId: null, shipId: '', workOrderId: '', contractorName: '' })
   const [contractorPickerModal, setContractorPickerModal] = useState({ isOpen: false, serviceId: null, currentValue: '', shipId: '', shipName: '', workOrderId: '', workOrderTitle: '', isOtBlank: true })
 
   const showFeedback = useCallback((type, text) => {
-    setFeedbackMessage({ type, text }); setTimeout(() => setFeedbackMessage(null), 4500)
+    setFeedbackMessage({ type, text }); setTimeout(() => setFeedbackMessage(null), type === 'warning' ? 8000 : 4500)
   }, [])
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
@@ -106,7 +109,7 @@ export default function Terceros() {
     channelName: 'terceros_live',
     tables: ['third_party_services', 'third_party_voucher_history', 'contractor_prc_registry', 'ships', 'work_orders', 'work_items', 'workers', 'macro_variables', 'inventory_transactions', 'materials'],
     onSync: () => loadData({ silent: true }),
-    pauseWhen: Boolean(isCcTab || isPrcTab || inlineEdit.id || isModalOpen || evolvingService || auditingService || pickerModal.isOpen || contractorPickerModal.isOpen || pendingInlinePrc)
+    pauseWhen: Boolean(isCcTab || isPrcTab || inlineEdit.id || isModalOpen || evolvingService || voucherChangeTarget || pickerModal.isOpen || contractorPickerModal.isOpen || pendingInlinePrc)
   })
 
   useEffect(() => { if (!isCcTab && !isPrcTab) loadData({ silent: false }) }, [loadData, isCcTab, isPrcTab])
@@ -139,7 +142,6 @@ export default function Terceros() {
   const handleOpenNewModal = () => { setEditingService(null); setIsModalOpen(true) }
   const handleOpenEditModal = (service) => { setEditingService(service); setIsModalOpen(true) }
   const handleOpenEvolutionModal = (service) => setEvolvingService(service)
-
   const handleDuplicateService = async (srv) => {
     if (!canMutateRows) return showFeedback('error', 'Tu perfil (Dirección) es de solo lectura.')
     try {
@@ -148,13 +150,11 @@ export default function Terceros() {
       showFeedback('success', `Comprobante de ${srv.contractor_name} duplicado.`); await loadData()
     } catch (err) { showFeedback('error', 'Error al duplicar comprobante: ' + err.message) }
   }
-
   const handleDeleteService = async (service) => {
     if (!window.confirm(`¿Confirmas la baja del comprobante ${service.voucher_type} - ${service.contractor_name} por $${Number(service.amount_ars).toLocaleString('es-AR')}?`)) return
     try { await deleteServiceService({ service, actor }); showFeedback('success', 'Registro de Terceros eliminado.'); await loadData() }
     catch (err) { showFeedback('error', 'No se pudo eliminar el comprobante: ' + err.message) }
   }
-
   const handleInsertBlankRow = async () => {
     try {
       const row = await insertBlankRowService({ services, macroVariables, actor })
@@ -184,9 +184,21 @@ export default function Terceros() {
       setPendingInlinePrc({ service: target })
       return
     }
+    if (field === 'voucher_type' || field === 'voucher_number') {
+      setVoucherChangeTarget({
+        service: target,
+        mode: field === 'voucher_type' ? 'type' : 'number',
+        nextType: field === 'voucher_type' ? newValue : (target.voucher_type || 'RMO'),
+        nextNumber: field === 'voucher_number' ? newValue : (target.voucher_number || ''),
+      })
+      return
+    }
     try {
       const res = await saveInlineEditService({ serviceId, field, newValue, services, macroVariables, contractors, actor })
-      if (res) { setServices((prev) => prev.map((s) => (s.id === serviceId ? { ...s, [field]: res.cleanedValue, ...res.extraFields } : s))); showFeedback('success', 'Campo actualizado.') }
+      if (res) {
+        setServices((prev) => prev.map((s) => (s.id === serviceId ? { ...s, [field]: res.cleanedValue, ...res.extraFields } : s)))
+        showFeedback(res.priceAdded ? 'warning' : 'success', res.priceAdded ? `Importe guardado. ${PRICE_SIGNATURE_REMINDER_TEXT}` : 'Campo actualizado.')
+      }
     } catch (err) { showFeedback('error', 'Error al guardar: ' + err.message) }
   }
 
@@ -238,17 +250,14 @@ export default function Terceros() {
   return (
     <div className="space-y-4 w-full pb-10">
       {feedbackMessage && (
-        <div className={`p-4 rounded-xl border flex items-center justify-between shadow-lg backdrop-blur-md animate-in fade-in slide-in-from-top-4 transition-all ${feedbackMessage.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200' : 'bg-rose-950/90 border-rose-500/60 text-rose-200'}`}>
-          <div className="flex items-center gap-3">{feedbackMessage.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" /> : <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />}<span className="text-sm font-medium">{feedbackMessage.text}</span></div>
+        <div className={`p-4 rounded-xl border flex items-center justify-between shadow-lg backdrop-blur-md animate-in fade-in slide-in-from-top-4 transition-all ${feedbackMessage.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200' : feedbackMessage.type === 'warning' ? 'bg-amber-950/95 border-amber-400/70 text-amber-100' : 'bg-rose-950/90 border-rose-500/60 text-rose-200'}`}>
+          <div className="flex items-center gap-3">{feedbackMessage.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" /> : <AlertTriangle className={`w-5 h-5 shrink-0 ${feedbackMessage.type === 'warning' ? 'text-amber-300' : 'text-rose-400'}`} />}<span className="text-sm font-medium">{feedbackMessage.text}</span></div>
           <button type="button" onClick={() => setFeedbackMessage(null)} className="p-1 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white">✕</button>
         </div>
       )}
-
-      {/* ZONA 1: CONTEXTO Y ACCIÓN PRINCIPAL */}
       <TercerosHeader canEditAmounts={canEditAmounts} canMutateRows={canMutateRows} activeSubmodule={activeSubmodule} onOpenNewModal={handleOpenNewModal} />
-
-      {/* ZONA 2: RADAR DE KPIS */}
       <TercerosKpiRadar kpiFilter={kpiFilter} setKpiFilter={setKpiFilter} kpiCounts={kpiCounts} />
+      <CanonicalTercerosAlertsCard scope="terceros" capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} services={services} panolRemitoTx={panolRemitoTx} materials={materials} ships={ships} workOrders={workOrders} workItems={workItems} onSelectKpiFilter={setKpiFilter} onUpdated={loadData} />
 
       {/* BLOQUE OPERATIVO UNIFICADO (ZONAS 3 Y 4) */}
       <div className="alon-workspace-block">
@@ -273,7 +282,7 @@ export default function Terceros() {
           <div className="p-12 text-center text-slate-500 bg-slate-900/40 rounded-2xl border border-slate-800 space-y-3">
             <Wrench className="w-10 h-10 mx-auto text-slate-600 mb-2" />
             <p className="text-base font-semibold text-slate-300">No se encontraron comprobantes con los filtros seleccionados.</p>
-            {activeRolePerspective !== 'direccion' && (<button type="button" onClick={handleOpenNewModal} className="px-4 py-2 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 rounded-xl text-xs font-bold hover:bg-cyan-500 hover:text-slate-950 transition-all cursor-pointer">+ Cargar Primer Gasto</button>)}
+            {canMutateRows && (<button type="button" onClick={handleOpenNewModal} className="px-4 py-2 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 rounded-xl text-xs font-bold hover:bg-cyan-500 hover:text-slate-950 transition-all cursor-pointer">+ Cargar Primer Gasto</button>)}
           </div>
         ) : viewMode === 'filas' ? (
           <TercerosFilasPanel
@@ -296,41 +305,20 @@ export default function Terceros() {
             handleRowClick={(id, idx, e) => { if (!e.target.closest('button, a, input')) toggleRowSelection(id, idx, e.shiftKey) }}
             handleCheckboxToggle={(id, idx, e) => { e.stopPropagation(); toggleRowSelection(id, idx, e.shiftKey) }}
             handleClearSelection={() => { setSelectedIds(new Set()); setLastSelectedIndex(null) }}
-            canEditAmounts={canEditAmounts} activeRolePerspective={activeRolePerspective}
+            canEditAmounts={canEditAmounts} canMutateRows={canMutateRows} activeRolePerspective={activeRolePerspective}
             handleOpenEvolutionModal={handleOpenEvolutionModal} setHistoryService={setHistoryService} handleOpenEditModal={handleOpenEditModal} handleDeleteService={handleDeleteService}
             stats={stats}
           />
         )}
       </div>
-
+      <TercerosVoucherCrossChangeModal target={voucherChangeTarget} actor={actor} onClose={() => setVoucherChangeTarget(null)} onSaved={async () => { await loadData(); showFeedback('success', 'Comprobante y trazabilidad actualizados.') }} />
       <CanonicalPrcConfirmModal
         isOpen={Boolean(pendingInlinePrc)}
-        context={pendingInlinePrc ? {
-          contractorName: pendingInlinePrc.service.contractor_name,
-          shipName: shipMap.get(pendingInlinePrc.service.ship_id)?.name || 'Buque',
-          otLabel: (() => { const w = otMap.get(pendingInlinePrc.service.work_order_id); return w ? `${w.ot_number || ''} ${w.title || ''}`.trim() : 'Sin OT' })(),
-          description: pendingInlinePrc.service.direct_observations || pendingInlinePrc.service.specific_observations || '',
-          amountArs: Number(pendingInlinePrc.service.amount_ars || 0),
-        } : null}
+        context={pendingInlinePrc ? { contractorName: pendingInlinePrc.service.contractor_name, shipName: shipMap.get(pendingInlinePrc.service.ship_id)?.name || 'Buque', otLabel: (() => { const w = otMap.get(pendingInlinePrc.service.work_order_id); return w ? `${w.ot_number || ''} ${w.title || ''}`.trim() : 'Sin OT' })(), description: pendingInlinePrc.service.direct_observations || pendingInlinePrc.service.specific_observations || '', amountArs: Number(pendingInlinePrc.service.amount_ars || 0) } : null}
         onCancel={() => setPendingInlinePrc(null)}
-        onConfirm={async () => {
-          const srv = pendingInlinePrc.service
-          const res = await issueAndLinkPrcFromTercerosInlineService({ service: srv, contractors, macroVariables, prcs: prcRegistry, actor })
-          setPendingInlinePrc(null)
-          await loadData()
-          showFeedback('success', `${formatPrcNumberLabel(res.prc.prc_number)} emitido y asignado a ${srv.contractor_name}.`)
-        }}
+        onConfirm={async () => { const srv = pendingInlinePrc.service; const res = await issueAndLinkPrcFromTercerosInlineService({ service: srv, contractors, macroVariables, prcs: prcRegistry, actor }); setPendingInlinePrc(null); await loadData(); showFeedback('success', `${formatPrcNumberLabel(res.prc.prc_number)} emitido y asignado a ${srv.contractor_name}.`) }}
       />
-
-      {/* CONTENEDOR DE MODALES */}
-      <TercerosModalsContainer
-        isModalOpen={isModalOpen} setIsModalOpen={setIsModalOpen} editingService={editingService} setEditingService={setEditingService}
-        evolvingService={evolvingService} setEvolvingService={setEvolvingService} auditingService={auditingService} setAuditingService={setAuditingService}
-        historyService={historyService} setHistoryService={setHistoryService} pickerModal={pickerModal} setPickerModal={setPickerModal}
-        contractorPickerModal={contractorPickerModal} setContractorPickerModal={setContractorPickerModal}
-        ships={ships} workOrders={workOrders} workItems={workItems} contractors={contractors} macroVariables={macroVariables} voucherHistory={voucherHistory} services={services}
-        shipMap={shipMap} otMap={otMap} panolRemitoIndex={panolRemitoIndex} prcMaps={prcMaps} prcRegistry={prcRegistry} canEditAmounts={canEditAmounts} activeRolePerspective={activeRolePerspective} user={user} loadData={loadData} showFeedback={showFeedback}
-      />
+      <TercerosModalsContainer isModalOpen={isModalOpen} setIsModalOpen={setIsModalOpen} editingService={editingService} setEditingService={setEditingService} evolvingService={evolvingService} setEvolvingService={setEvolvingService} auditingService={null} setAuditingService={() => {}} historyService={historyService} setHistoryService={setHistoryService} pickerModal={pickerModal} setPickerModal={setPickerModal} contractorPickerModal={contractorPickerModal} setContractorPickerModal={setContractorPickerModal} ships={ships} workOrders={workOrders} workItems={workItems} contractors={contractors} macroVariables={macroVariables} voucherHistory={voucherHistory} services={services} shipMap={shipMap} otMap={otMap} panolRemitoIndex={panolRemitoIndex} prcMaps={prcMaps} prcRegistry={prcRegistry} canEditAmounts={canEditAmounts} activeRolePerspective={activeRolePerspective} user={user} loadData={loadData} showFeedback={showFeedback} />
     </div>
   )
 }

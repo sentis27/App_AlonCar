@@ -19,8 +19,8 @@ const VOUCHER_BY_CODE = new Map(VOUCHER_TYPES.map((v) => [v.code, v]))
 export default function TercerosFichasPanel({
   filteredServices = [], shipMap = new Map(), otMap = new Map(), contractorMap = new Map(),
   workOrders = [], workItems = [], panolRemitoIndex = new Map(), prcMaps = null, selectedIds = new Set(), filterResetKey = '',
-  handleRowClick, handleCheckboxToggle, handleClearSelection, canEditAmounts = false,
-  activeRolePerspective = 'maria_jose', handleOpenEvolutionModal, setHistoryService,
+  handleRowClick, handleCheckboxToggle, handleClearSelection, canEditAmounts = false, canMutateRows = true,
+  activeRolePerspective: _activeRolePerspective = 'maria_jose', handleOpenEvolutionModal, setHistoryService,
   handleOpenEditModal, handleDeleteService, stats
 }) {
   const { visibleItems: visibleServices, visibleCount, hasMore, remainingCount, loadMore, showAll, sentinelRef } = useProgressiveRows({
@@ -195,7 +195,7 @@ export default function TercerosFichasPanel({
                 <span className="text-[10px] text-slate-500 font-mono">Cotiz: ${formatArsCached(srv.usd_rate || 0)}</span>
 
                 <div className="flex items-center gap-1">
-                  {isEvolvable && activeRolePerspective !== 'direccion' && (
+                  {isEvolvable && canMutateRows && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -222,7 +222,7 @@ export default function TercerosFichasPanel({
                     <History className="w-4 h-4" />
                   </button>
 
-                  {activeRolePerspective !== 'direccion' && (
+                  {canMutateRows && (
                     <button
                       type="button"
                       onClick={(e) => {
