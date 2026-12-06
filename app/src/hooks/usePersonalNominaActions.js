@@ -8,7 +8,6 @@ import { buildWorkerPatchFromCell, shouldSyncWorkerGroupField } from '../lib/per
 import {
   toggleWorkerStatusNominaService,
   toggleWorkerPermissionNominaService,
-  deleteWorkerNominaService,
   batchUpdateWorkersStatusNominaService,
   batchDeleteWorkersNominaService,
   updateWorkerCellNominaService
@@ -160,18 +159,12 @@ export function usePersonalNominaActions({ workers, setWorkers, reloadWorkers, d
     }
   }, [setWorkers, reloadWorkers])
 
-  const handleDelete = useCallback(async (worker) => {
-    if (!window.confirm(`¿Estás seguro de eliminar a ${worker.name} del Grupo ${worker.work_group}?`)) return
-    try {
-      setWorkers((prev) => prev.filter((w) => w.id !== worker.id))
-      await deleteWorkerNominaService({ worker })
-      showGridFeedback('info', `Se eliminó a ${worker.name}.`, 3000)
-    } catch (err) {
-      console.error(err)
-      showGridFeedback('error', `Error al eliminar: ${err.message}`, 3500)
-      reloadWorkers?.()
-    }
-  }, [setWorkers, showGridFeedback, reloadWorkers])
+  const modalActions = usePersonalNominaModalActions({ workers, setWorkers, reloadWorkers, dollarRate, state, applyWorkerSinglePatch })
+
+  const handleDelete = useCallback((worker) => {
+    if (!worker) return
+    modalActions.setDeactivateTarget(worker)
+  }, [modalActions])
 
   const handleBatchToggleStatus = useCallback(async () => {
     const selectedIds = Array.from(nominaGridRef.current?.selectedRowIds || [])
@@ -195,16 +188,16 @@ export function usePersonalNominaActions({ workers, setWorkers, reloadWorkers, d
   const handleBatchDeleteWorkers = useCallback(async () => {
     const selectedIds = Array.from(nominaGridRef.current?.selectedRowIds || [])
     if (selectedIds.length === 0) return
-    if (!window.confirm(`⚠️ ¡ATENCIÓN! ¿Eliminar permanentemente ${selectedIds.length} operario(s) seleccionado(s)?`)) return
+    if (!window.confirm(`¿Inactivar (sin borrar historial) ${selectedIds.length} operario(s) seleccionado(s)?`)) return
     try {
       const currentWorkers = workersRef.current
-      setWorkers((prev) => prev.filter((w) => !selectedIds.includes(w.id)))
+      setWorkers((prev) => prev.map((w) => (selectedIds.includes(w.id) ? { ...w, status: 'INACTIVO' } : w)))
       await batchDeleteWorkersNominaService({ selectedIds, workers: currentWorkers })
-      showGridFeedback('info', `Se eliminaron ${selectedIds.length} operario(s).`)
+      showGridFeedback('info', `Se inactivaron ${selectedIds.length} operario(s) preservando su historial.`)
       nominaGridRef.current?.clearSelectedRows()
     } catch (err) {
-      console.error('Error eliminando en lote:', err)
-      showGridFeedback('error', `Error al eliminar en lote: ${err.message}`)
+      console.error('Error inactivando en lote:', err)
+      showGridFeedback('error', `Error al inactivar en lote: ${err.message}`)
       reloadWorkers?.()
     }
   }, [setWorkers, showGridFeedback, reloadWorkers])
@@ -227,8 +220,6 @@ export function usePersonalNominaActions({ workers, setWorkers, reloadWorkers, d
       showGridFeedback('error', `Error al duplicar operario: ${err.message}`)
     }
   }, [showGridFeedback, reloadWorkers])
-
-  const modalActions = usePersonalNominaModalActions({ workers, setWorkers, dollarRate, state, applyWorkerSinglePatch })
 
   return {
     nominaGrid,

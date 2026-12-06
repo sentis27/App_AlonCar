@@ -15,7 +15,8 @@ export default function PersonalWorkerCenterFields({
   customGroupName,
   setCustomGroupName,
   availableContractorGroups,
-  availableTallerGroups
+  availableTallerGroups,
+  canManageContracts = true
 }) {
   const centers = [
     { key: 'ASTILLERO', desc: 'Propio', Icon: Building2, activeCls: 'bg-cyan-950/80 border-cyan-400 text-white ring-1 ring-cyan-400', iconCls: 'text-cyan-400' },
@@ -60,16 +61,16 @@ export default function PersonalWorkerCenterFields({
           <>
             <div className="md:col-span-4">
               <label className="block text-[11px] font-semibold text-slate-400 mb-1 flex items-center gap-1">
-                <Calendar className="w-3 h-3 text-cyan-400" /><span>Tipo de Contrato (Alerta 7d antes)</span>
+                <Calendar className="w-3 h-3 text-cyan-400" /><span>Tipo de Contrato (Solo María José)</span>
               </label>
-              <select value={formData.contract_type} onChange={(e) => setFormData({ ...formData, contract_type: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-cyan-400">
+              <select disabled={!canManageContracts} value={formData.contract_type} onChange={(e) => setFormData({ ...formData, contract_type: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-cyan-400 disabled:opacity-60">
                 <option value="">Sin especificar...</option>
                 {CONTRACT_TYPES.map((ct) => <option key={ct.value} value={ct.value}>{ct.label}</option>)}
               </select>
             </div>
             <div className="md:col-span-3">
               <label className="block text-[11px] font-semibold text-slate-400 mb-1">Fecha Inicio Contrato</label>
-              <input type="date" value={formData.contract_start_date} onChange={(e) => setFormData({ ...formData, contract_start_date: e.target.value })} onDoubleClick={(e) => e.currentTarget.showPicker?.()} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-cyan-400" />
+              <input disabled={!canManageContracts} type="date" value={formData.contract_start_date} onChange={(e) => setFormData({ ...formData, contract_start_date: e.target.value })} onDoubleClick={(e) => e.currentTarget.showPicker?.()} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-60" />
             </div>
           </>
         ) : (

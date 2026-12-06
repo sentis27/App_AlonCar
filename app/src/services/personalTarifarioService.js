@@ -120,8 +120,31 @@ export async function saveContractorRateAndSyncWorkersService(
   return { ok: true }
 }
 
-export async function patchTarifarioRateCardCellService(rowId, dbPatch) {
+export async function patchTarifarioRateCardCellService(rowId, dbPatch, targetRc = null) {
   const { error } = await rateCardsRepository.updateById(rowId, dbPatch, { select: null })
   if (error) throw new Error(error)
+  if (targetRc && targetRc.entity_name) {
+    const ars = Number(dbPatch.rate_oficial_ars ?? targetRc.rate_oficial_ars ?? 0)
+    const usd = Number(dbPatch.rate_oficial_usd ?? targetRc.rate_oficial_usd ?? 0)
+    if (String(targetRc.admin_center || '').toUpperCase() === 'ASTILLERO' && ars >= 0) {
+      await workersRepository.updateWhere(
+        { filters: { admin_center: 'ASTILLERO', category: targetRc.entity_name } },
+        { hourly_rate_ars: ars, hourly_rate_usd: usd }
+      )
+    } else if (String(targetRc.admin_center || '').toUpperCase() === 'CONTRATISTA') {
+      const grp = String(targetRc.entity_name).toUpperCase()
+      if ('rate_ayudante_ars' in dbPatch) {
+        await workersRepository.updateWhere(
+          { filters: { admin_center: 'CONTRATISTA' }, orFilter: `work_group.eq.${grp} AYUDANTE,category.eq.${grp} AYUDANTE` },
+          { hourly_rate_ars: Number(dbPatch.rate_ayudante_ars || 0), hourly_rate_usd: Number(dbPatch.rate_ayudante_usd || 0) }
+        )
+      } else {
+        await workersRepository.updateWhere(
+          { filters: { admin_center: 'CONTRATISTA', work_group: grp }, neqFilters: { category: `${grp} AYUDANTE` } },
+          { hourly_rate_ars: ars, hourly_rate_usd: usd }
+        )
+      }
+    }
+  }
   return { ok: true }
 }

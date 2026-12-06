@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Calendar, CheckCircle2, ArrowUpRight, AlertTriangle, Shield, Info } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext.jsx'
 import { CONTRACT_TYPES, SAFETY_ITEMS_HELP_TEXT } from '../../lib/workCostRules.js'
 import { resolveContractAlertService } from '../../lib/contractorDeductionsService.js'
 import { formatDateAr, getTodayArIso } from '../../lib/dateTimeCanonical.js'
@@ -15,6 +16,8 @@ export default function MariaJoseContractAlertsCard({
   userName,
   onResolved
 }) {
+  const { capabilities } = useAuth()
+  const canManageContracts = capabilities ? Boolean(capabilities.canManageWorkerContracts) : true
   const [drafts, setDrafts] = useState({})
   const [resolvingId, setResolvingId] = useState(null)
   const [feedback, setFeedback] = useState(null)
@@ -162,8 +165,9 @@ export default function MariaJoseContractAlertsCard({
                   />
                   <button
                     type="button"
-                    disabled={isBusy}
+                    disabled={isBusy || !canManageContracts}
                     onClick={() => handleConfirmRenewal(al)}
+                    title={!canManageContracts ? 'Solo María José (RRHH) puede modificar estado de contratos' : ''}
                     className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50"
                   >
                     {isBusy ? 'Guardando...' : 'Renovar / Resolver'}

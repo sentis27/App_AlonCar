@@ -37,27 +37,23 @@ export function resolveCenterDefaults({
   availableContractorGroups = [],
   availableTallerGroups = [],
   dollarRate = 1500,
-  rateOficial = 16365.76
+  rateOficial = 0
 } = {}) {
   let defaultGroup = 'ASTILLERO'
   let defaultDiscount = 0
   let defaultSafety = 'ASTILLERO'
-  let defaultRate = rateOficial || 16365.76
+  let defaultRate = Number(rateOficial) || 0
 
   if (adminCenter === 'CONTRATISTA') {
-    defaultGroup = filterGroup !== 'todos' && filterGroup !== 'ASTILLERO'
-      ? filterGroup
-      : (availableContractorGroups[0] || 'AVALOS')
+    defaultGroup = filterGroup !== 'todos' && filterGroup !== 'ASTILLERO' ? filterGroup : (availableContractorGroups[0] || '')
     defaultDiscount = 100
     defaultSafety = 'CONTRATISTA'
-    defaultRate = 17500
+    defaultRate = 0
   } else if (adminCenter === 'TALLER') {
-    defaultGroup = filterGroup !== 'todos' && filterGroup !== 'ASTILLERO'
-      ? filterGroup
-      : (availableTallerGroups[0] || 'CORMETAL')
+    defaultGroup = filterGroup !== 'todos' && filterGroup !== 'ASTILLERO' ? filterGroup : (availableTallerGroups[0] || '')
     defaultDiscount = 100
     defaultSafety = 'CONTRATISTA'
-    defaultRate = 18000
+    defaultRate = 0
   }
 
   return {
@@ -87,8 +83,10 @@ export function buildDefaultWorkerForm(opts = {}) {
     status: 'ACTIVO',
     hourly_rate_ars: defaults.hourly_rate_ars,
     hourly_rate_usd: defaults.hourly_rate_usd,
-    category: 'OFICIAL',
+    category: adminCenter === 'ASTILLERO' ? 'AYUDANTE' : 'OFICIAL',
     phone: '',
+    dni: '',
+    dni_not_required: false,
     can_withdraw_materials: true,
     can_impute_hours: true,
     can_charge_third_party: defaults.can_charge_third_party,
@@ -132,8 +130,10 @@ export function buildWorkerFormFromRecord(w, {
       status: w.status || 'ACTIVO',
       hourly_rate_ars: ars,
       hourly_rate_usd: usd,
-      category: w.category || 'OFICIAL',
+      category: w.category || 'AYUDANTE',
       phone: w.phone || '',
+      dni: w.dni || '',
+      dni_not_required: Boolean(w.dni_not_required),
       can_withdraw_materials: w.can_withdraw_materials ?? true,
       can_impute_hours: w.can_impute_hours ?? true,
       can_charge_third_party: w.can_charge_third_party ?? (center !== 'ASTILLERO'),
@@ -181,6 +181,8 @@ export function buildWorkerSavePayload(formData, {
       hourly_rate_usd: usd,
       category: formData.category,
       phone: formData.phone?.trim() || null,
+      dni: formData.dni?.trim() || null,
+      dni_not_required: Boolean(formData.dni_not_required),
       can_withdraw_materials: Boolean(formData.can_withdraw_materials),
       can_impute_hours: Boolean(formData.can_impute_hours),
       can_charge_third_party: Boolean(formData.can_charge_third_party),

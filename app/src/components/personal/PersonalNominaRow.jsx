@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Pencil, Trash2, Square, CheckSquare, CopyPlus } from 'lucide-react'
+import { Pencil, CalendarOff, RotateCcw, Square, CheckSquare, CopyPlus } from 'lucide-react'
 import { computeContractExpiration } from '../../lib/workCostRules'
 import { formatDateAr, formatDayMonthAr } from '../../lib/dateTimeCanonical'
 import PersonalNominaRowCells from './PersonalNominaRowCells'
@@ -171,15 +171,15 @@ const PersonalNominaRow = memo(function PersonalNominaRow({
       <td className="py-2 px-1.5 text-center">
         <button
           type="button"
-          onClick={() => onToggleStatus(w)}
+          onClick={() => onDelete(w)}
           className={`text-[9px] px-2 py-0.5 rounded font-bold border transition-all cursor-pointer ${
             isActivo
               ? 'bg-emerald-950 text-emerald-300 border-emerald-600 hover:bg-emerald-900'
               : 'bg-rose-950 text-rose-300 border-rose-600 hover:bg-rose-900'
           }`}
-          title="Hacé clic para alternar estado Activo/Inactivo"
+          title="Hacé clic para gestionar baja con fecha o reingreso sin borrar historial"
         >
-          {isActivo ? 'ACTIVO' : 'INACTIVO'}
+          {isActivo ? 'ACTIVO' : (w.inactive_from_date ? `BAJA ${formatDayMonthAr(w.inactive_from_date)}` : 'INACTIVO')}
         </button>
       </td>
 
@@ -253,10 +253,12 @@ const PersonalNominaRow = memo(function PersonalNominaRow({
           <button
             type="button"
             onClick={() => onDelete(w)}
-            className="p-1 text-slate-400 hover:text-rose-400 rounded hover:bg-rose-500/10 transition-colors cursor-pointer"
-            title="Eliminar de la nómina"
+            className={`p-1 rounded transition-colors cursor-pointer ${
+              isActivo ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/10' : 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10'
+            }`}
+            title={isActivo ? 'Dar de baja con fecha efectiva (no borra historial)' : 'Reactivar / reingresar operario'}
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            {isActivo ? <CalendarOff className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
           </button>
         </div>
       </td>

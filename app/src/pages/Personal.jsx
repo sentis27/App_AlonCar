@@ -1,30 +1,45 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Users } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { fetchPersonalBaseDataService } from '../services/personalNominaService'
+import { getActiveUnionRatesForPeriod } from '../lib/personalGovernanceRules'
+import { syncPersonalTarifarioAlertsService } from '../services/personalGovernanceService'
 import { useModuleTab } from '../hooks/useModuleTab'
 import { useSupabaseRealtimeRefresh } from '../hooks/useSupabaseRealtimeRefresh'
 import CanonicalActiveSubmoduleBadge from '../components/canonical/CanonicalActiveSubmoduleBadge'
 import PersonalNominaPanel from '../components/personal/PersonalNominaPanel'
 import PersonalTarifarioPanel from '../components/personal/PersonalTarifarioPanel'
 import PersonalAnalisisPanel from '../components/personal/PersonalAnalisisPanel'
+import PersonalGovernanceAlertsCard from '../components/personal/PersonalGovernanceAlertsCard'
 
 const PERSONAL_REALTIME_TABLES = ['workers', 'rate_cards', 'organization_roles', 'system_settings']
 
 export default function Personal() {
-  const { activeTab, activeSubmodule } = useModuleTab('personal')
+  const { profile, user, orgRole } = useAuth()
+  const { activeTab, setActiveTab, activeSubmodule } = useModuleTab('personal')
   const [workers, setWorkers] = useState([])
+  const [rateCards, setRateCards] = useState([])
   const [loading, setLoading] = useState(true)
-  const [currentPeriodKey, setCurrentPeriodKey] = useState('2026-10-1Q')
+  const [currentPeriodKey, setCurrentPeriodKey] = useState('')
   const [dollarRate, setDollarRate] = useState(1500)
+  const actor = orgRole?.holder_name || profile?.full_name || user?.email || 'María José'
 
   const loadWorkers = useCallback(async ({ silent = false } = {}) => {
     try {
       if (!silent) setLoading(true)
       const data = await fetchPersonalBaseDataService()
       setWorkers(data.workers)
+      setRateCards(data.rateCards || [])
       if (!silent) {
         if (data.periodKey) setCurrentPeriodKey(data.periodKey)
         if (data.dollarRate) setDollarRate(data.dollarRate)
+      }
+      if (!silent) {
+        syncPersonalTarifarioAlertsService({
+          workers: data.workers,
+          rateCards: data.rateCards || [],
+          periodKey: data.periodKey || ''
+        }).catch(() => {})
       }
     } catch (err) {
       console.error('Error al cargar nómina desde workers:', err)
@@ -33,6 +48,11 @@ export default function Personal() {
       if (!silent) setLoading(false)
     }
   }, [])
+
+  const unionRates = useMemo(
+    () => getActiveUnionRatesForPeriod(rateCards, currentPeriodKey),
+    [rateCards, currentPeriodKey]
+  )
 
   useSupabaseRealtimeRefresh({
     channelName: 'personal_live',
@@ -77,12 +97,29 @@ export default function Personal() {
 
       {/* PESTAÑA 1: PADRÓN OPERATIVO DE PERSONAS & GRUPOS DE TRABAJO */}
       {activeTab === 'nomina' && (
-        <PersonalNominaPanel
-          workers={workers}
-          setWorkers={setWorkers}
-          reloadWorkers={loadWorkers}
-          dollarRate={dollarRate}
-        />
+        <>
+          <PersonalGovernanceAlertsCard
+            workers={workers}
+            rateCards={rateCards}
+            periodKey={unionRates.periodKey || currentPeriodKey}
+            dollarRate={unionRates.dollarRate || dollarRate}
+            actor={actor}
+            onUpdated={() => loadWorkers({ silent: false })}
+            onGoToTarifario={(pk) => {
+              if (pk) setCurrentPeriodKey(pk)
+              setActiveTab('tarifario')
+            }}
+          />
+          <PersonalNominaPanel
+            workers={workers}
+            setWorkers={setWorkers}
+            reloadWorkers={loadWorkers}
+            dollarRate={unionRates.dollarRate || dollarRate}
+            rateOficial={unionRates.rateOficial}
+            rateMedioOficial={unionRates.rateMedioOficial}
+            rateAyudante={unionRates.rateAyudante}
+          />
+        </>
       )}
 
       {/* PESTAÑA 2: TARIFARIO QUINCENAL OFICIAL */}

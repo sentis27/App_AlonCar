@@ -5,6 +5,7 @@
  */
 
 import { auditService } from '../lib/auditService.js'
+import { getTodayArIso } from '../lib/dateTimeCanonical.js'
 import { assignMonotonicFolios } from '../lib/monotonicFolioEngine.js'
 import { buildWorkerGroupSyncPatch, shouldSyncWorkerGroupField } from '../lib/personalNominaFormHelpers.js'
 import { workersRepository } from '../repositories/workersRepository.js'
@@ -15,18 +16,17 @@ import { organizationRolesRepository } from '../repositories/organizationRolesRe
 const SHEET_NAME = 'Personal · Nómina de Operarios'
 const MODULE_ROUTE = '/personal'
 
-/**
- * Carga nómina de operarios y último período/dólar de tarifario desde Supabase.
- */
 export async function fetchPersonalBaseDataService() {
-  const [workersRes, rateRes] = await Promise.all([
+  const [workersRes, ratesRes] = await Promise.all([
     workersRepository.listWorkers(),
-    rateCardsRepository.getLatestPeriodRate(),
+    rateCardsRepository.listRateCards(),
   ])
   if (workersRes.error) throw new Error(workersRes.error)
-  const latestRate = rateRes.data || null
+  const rateCards = ratesRes.data || []
+  const latestRate = rateCards[0] || null
   return {
     workers: workersRes.data?.length ? assignMonotonicFolios(workersRes.data, { dateField: 'created_at' }) : [],
+    rateCards,
     periodKey: latestRate?.period || null,
     dollarRate: latestRate?.dollar_rate ? (parseFloat(latestRate.dollar_rate) || 1500) : null,
   }
@@ -86,9 +86,9 @@ export async function persistWorkerWithSchemaFallbackService({
 
   let res = await execQuery(payload)
   let missingContractCols = false
-  if (res.error && String(res.error).includes('contract_')) {
-    missingContractCols = true
-    const { contract_type: _ct, contract_start_date: _cs, ...safePayload } = payload
+  if (res.error && (String(res.error).includes('contract_') || String(res.error).includes('inactive_from_date') || String(res.error).includes('dni_not_required'))) {
+    missingContractCols = String(res.error).includes('contract_')
+    const { contract_type: _ct, contract_start_date: _cs, inactive_from_date: _ifd, dni_not_required: _dnr, ...safePayload } = payload
     res = await execQuery(safePayload)
   }
   if (res.error) throw new Error(res.error)
@@ -172,21 +172,17 @@ export async function toggleWorkerPermissionNominaService({ worker, permType }) 
   return { field, newVal, isGroup3ros }
 }
 
-/**
- * Elimina un operario individual de workers con registro en audit_logs.
- */
+/** Desactiva con fecha hoy sin borrar registro (preserva historial). */
 export async function deleteWorkerNominaService({ worker }) {
-  const { error } = await workersRepository.deleteById(worker.id)
-  if (error) throw new Error(error)
-
+  const today = getTodayArIso()
+  const { error } = await workersRepository.updateById(worker.id, { status: 'INACTIVO', inactive_from_date: today }, { select: null })
+  if (error) {
+    const fallback = await workersRepository.updateById(worker.id, { status: 'INACTIVO' }, { select: null })
+    if (fallback.error) throw new Error(fallback.error)
+  }
   await auditService.logRowAction({
-    action: 'ROW_DELETE',
-    entityType: 'workers',
-    entityId: worker.id,
-    entityName: worker.name,
-    rowData: worker,
-    sheetName: SHEET_NAME,
-    moduleRoute: MODULE_ROUTE,
+    action: 'STATUS_CHANGE', entityType: 'workers', entityId: worker.id, entityName: worker.name,
+    rowData: { status: 'INACTIVO', inactive_from_date: today }, sheetName: SHEET_NAME, moduleRoute: MODULE_ROUTE,
   })
 }
 
@@ -217,29 +213,18 @@ export async function batchUpdateWorkersStatusNominaService({ selectedIds = [], 
   )
 }
 
-/**
- * Elimina en lote operarios seleccionados de workers con auditoría.
- */
 export async function batchDeleteWorkersNominaService({ selectedIds = [], workers = [] }) {
   if (selectedIds.length === 0) return
-  const { error } = await workersRepository.deleteWorkersByIds(selectedIds)
+  const { error } = await workersRepository.updateWorkersByIds(selectedIds, { status: 'INACTIVO' })
   if (error) throw new Error(error)
-
-  await Promise.all(
-    selectedIds.map((id) => {
-      const w = workers.find((item) => item.id === id)
-      return auditService.logRowAction({
-        action: 'ROW_DELETE',
-        entityType: 'workers',
-        entityId: id,
-        entityName: w?.name || `Operario #${id}`,
-        rowData: w || { id },
-        changeOrigin: 'BATCH_ACTION',
-        sheetName: SHEET_NAME,
-        moduleRoute: MODULE_ROUTE,
-      })
+  await Promise.all(selectedIds.map((id) => {
+    const w = workers.find((item) => item.id === id)
+    return auditService.logCellChange({
+      entityType: 'workers', entityId: id, entityName: w?.name || `Operario #${id}`,
+      field: 'status', fieldLabel: 'Baja Lógica en Lote', oldValue: w?.status || 'ACTIVO', newValue: 'INACTIVO',
+      changeOrigin: 'BATCH_ACTION', sheetName: SHEET_NAME, moduleRoute: MODULE_ROUTE,
     })
-  )
+  }))
 }
 
 /**
