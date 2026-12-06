@@ -9,6 +9,7 @@ import { OrganizationRoleSchema } from './organizationRoles.schema.js'
 import { PurchaseOrderSchema } from './purchases.schema.js'
 import { ContractorPrcRegistrySchema } from './prcRegistry.schema.js'
 import { ContractorCcMovementSchema, ContractorSettlementClosureSchema } from './contractorCc.schema.js'
+import { ThirdPartyCcPaymentSchema } from './thirdPartyCc.schema.js'
 import { AuditLogSchema } from './auditLogs.schema.js'
 import { CostControlReviewSchema, CostControlClarificationSchema } from './costControl.schema.js'
 import { FacialClockUploadSchema, FacialClockRecordSchema } from './facialClock.schema.js'
@@ -36,6 +37,7 @@ registerTrapKeys(PurchaseOrderSchema, ['notes'], 'Usar "observations" en purchas
 registerTrapKeys(CostControlReviewSchema, ['notes', 'entity_id'], 'Usar "reason" e "inventory_transaction_id"/"review_key" en cost_control_reviews.')
 registerTrapKeys(ContractorPrcRegistrySchema, ['notes', 'numero_prc', 'prc_code'], 'Usar "observations" y "prc_number" en contractor_prc_registry.')
 registerTrapKeys(ContractorCcMovementSchema, ['notes', 'monto', 'importe'], 'Usar "observations" y "amount_ars" en contractor_cc_movements.')
+registerTrapKeys(ThirdPartyCcPaymentSchema, ['notes', 'estado_factura'], 'Usar "observations" e "invoice_status" en third_party_cc_payments.')
 registerTrapKeys(ContractorSettlementClosureSchema, ['notes', 'monto'], 'Usar "observations" y "net_payable_ars" en contractor_settlement_closures.')
 registerTrapKeys(ShipVisitSchema, ['visit_number', 'codigo_visita'], 'Usar "visit_seq" y "visit_code" en ship_visits.')
 registerTrapKeys(ShipVisitPaymentSchema, ['monto', 'cuota'], 'Usar "amount" e "installment_number" en ship_visit_payments.')

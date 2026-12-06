@@ -42,6 +42,7 @@ export function mapRoleKeyToResponsibleRole(roleKey = '') {
   if (upper === DYNAMIC_ROLE_VISIT_FOREMAN || upper.startsWith('JEFE_OBRA_') || upper === 'SUPERVISION_OBRA') return 'jefe_obra'
   if (upper === 'DIRECCION_OPERACIONES') return 'direccion'
   if (upper === 'LIQUIDACION_SUELDOS') return 'maria_jose'
+  if (upper === 'TESORERIA') return 'tesoreria'
   if (upper === 'ADMIN_GENERAL') return 'admin'
   return String(roleKey || 'admin').trim().toLowerCase() || 'admin'
 }

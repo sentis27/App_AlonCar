@@ -161,10 +161,10 @@ export function resolveUserCapabilities(profile = null, orgRole = null) {
 
   let rolePerspective = 'admin'
   if (!isMasterAdmin) {
-    if (secLevel === 'DIRECCION' || secLevel === 'AUDITOR') rolePerspective = 'direccion'
+    if (roleKey.includes('TESORERIA') || roleKey.includes('GRACIELA')) rolePerspective = 'tesoreria'
     else if (roleKey.includes('RELOJ') || roleKey.includes('SABRINA')) rolePerspective = 'sabrina'
-    else if (roleKey.includes('TESORERIA') || roleKey.includes('GRACIELA')) rolePerspective = 'tesoreria'
     else if (roleKey.includes('LIQUIDACION') || roleKey.includes('MARIA')) rolePerspective = 'maria_jose'
+    else if (secLevel === 'DIRECCION' || secLevel === 'AUDITOR') rolePerspective = 'direccion'
     else if (roleKey.includes('JEFE_OBRA') || roleKey.includes('OFICINA_TECNICA') || secLevel === 'OPERATIVO') {
       rolePerspective = 'jefe_obra'
     } else if (roleKey.includes('SUPERVISION')) {
@@ -177,17 +177,18 @@ export function resolveUserCapabilities(profile = null, orgRole = null) {
   }
 
   const canEditTercerosAmounts = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose'
-  const canMutateTercerosRows = isMasterAdmin || rolePerspective !== 'direccion'
-  const canManageTercerosCc = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose' || roleKey.includes('TESORERIA')
+  const canMutateTercerosRows = isMasterAdmin || (rolePerspective !== 'direccion' && rolePerspective !== 'tesoreria')
+  const canManageTercerosCc = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose' || rolePerspective === 'tesoreria' || roleKey.includes('TESORERIA')
   const canManageContractorCc = canManageTercerosCc
   const isPanolAdmin = isMasterAdmin || (secLevel === 'SUPERVISOR' && roleKey.includes('SUPERVISION'))
   const canUseComprasCompleteMode = isMasterAdmin || hasSection('compras.proveedores') || hasSection('compras.documentos')
   const canAccessPrcRegistry = isMasterAdmin || hasSection('terceros.base_prc')
-  const canManagePrcRegistry = isMasterAdmin || (canAccessPrcRegistry && (rolePerspective === 'admin' || rolePerspective === 'maria_jose' || roleKey.includes('TESORERIA')))
+  const canManagePrcRegistry = isMasterAdmin || (canAccessPrcRegistry && (rolePerspective === 'admin' || rolePerspective === 'maria_jose' || rolePerspective === 'tesoreria' || roleKey.includes('TESORERIA')))
   const canAccessResumenHoras = isMasterAdmin || hasSection('horas.resumen_horas')
   const canManageResumenHoras = isMasterAdmin || (canAccessResumenHoras && (rolePerspective === 'admin' || rolePerspective === 'maria_jose'))
   const canCreateWorkers = isMasterAdmin || rolePerspective === 'maria_jose'
   const canManageWorkerContracts = isMasterAdmin || rolePerspective === 'maria_jose'
+  const canCloseBilling = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose'
   const isHoursClockManager = isMasterAdmin || rolePerspective === 'sabrina'
   const isTesoreria = rolePerspective === 'tesoreria' || roleKey.includes('TESORERIA')
   const canReviewLaborDialogue = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'sabrina'
@@ -196,7 +197,7 @@ export function resolveUserCapabilities(profile = null, orgRole = null) {
     isMasterAdmin, rolePerspective, canEditTercerosAmounts, canMutateTercerosRows,
     canManageTercerosCc, canManageContractorCc, canAccessPrcRegistry, canManagePrcRegistry,
     canAccessResumenHoras, canManageResumenHoras, isPanolAdmin, canUseComprasCompleteMode,
-    canCreateWorkers, canManageWorkerContracts, isHoursClockManager, isTesoreria, canReviewLaborDialogue,
+    canCreateWorkers, canManageWorkerContracts, canCloseBilling, isHoursClockManager, isTesoreria, canReviewLaborDialogue,
     allowedSections: effectiveSections, hasSection,
   }
 }
