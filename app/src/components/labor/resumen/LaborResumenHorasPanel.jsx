@@ -10,11 +10,14 @@ import { useSupabaseRealtimeRefresh } from '../../../hooks/useSupabaseRealtimeRe
 import { buildContratadosSettlementRows } from '../../../lib/contractorSettlementEngine'
 import { buildResumenNovedadesGroups } from '../../../lib/contractorSettlementHelpers'
 import {
+  closeAstilleroQuincenaService,
   closeQuincenaSettlementService,
   fetchResumenHorasWorkspaceData,
   reopenQuincenaSettlementService,
   saveContratadosRowObservationService,
 } from '../../../services/resumenHorasService'
+import { evaluateContratistasCloseReadiness } from '../../../lib/quincenaClosureRules'
+import { formatDateAr } from '../../../lib/dateTimeCanonical'
 import LaborSabanaPanel from '../LaborSabanaPanel'
 import LaborResumenNovedadesTable from './LaborResumenNovedadesTable'
 import LaborResumenContratadosTable from './LaborResumenContratadosTable'
@@ -102,12 +105,30 @@ export default function LaborResumenHorasPanel({
     }
   }
 
+  const astilleroClosure = useMemo(
+    () => (raw?.closures || []).find((c) => c.period_key === periodKey && c.row_key === '__ASTILLERO_SNAPSHOT__') || null,
+    [raw, periodKey]
+  )
+
+  const contratistasPrereq = useMemo(
+    () => evaluateContratistasCloseReadiness({ logs: raw?.laborLogs || [], settlementRows: settlement.rows || [], periodKey, openCostControlNoCount: 0 }),
+    [raw, settlement.rows, periodKey]
+  )
+
+  const handleCloseAstillero = async () => {
+    try {
+      await closeAstilleroQuincenaService({ periodKey, logs: raw?.laborLogs, rateCards: raw?.rateCards, actor })
+      showFeedback('ok', `Instancia 1 · Quincena Astillero ${periodKey} cerrada correctamente (sin aviso a Tesorería).`)
+      await loadWorkspace({ silent: true })
+    } catch (err) { showFeedback('error', err?.message || 'Error al cerrar Astillero.') }
+  }
+
   const handleCloseQuincena = async () => {
     try {
       await closeQuincenaSettlementService({
-        periodKey, rows: settlement.rows, totals: settlement.totals, dollarRate: settlement.fortnightDollarRate, actor,
+        periodKey, rows: settlement.rows, totals: settlement.totals, dollarRate: settlement.fortnightDollarRate, laborLogs: raw?.laborLogs, actor,
       })
-      showFeedback('ok', `Quincena ${periodKey} cerrada e inmovilizada correctamente.`)
+      showFeedback('ok', `Instancia 2 · Contratistas ${periodKey} cerrada. Se notificó a Graciela (Tesorería) que materiales y horas están listos.`)
       await loadWorkspace({ silent: true })
     } catch (err) {
       showFeedback('error', err?.message || 'Error al cerrar la quincena.')
@@ -179,17 +200,30 @@ export default function LaborResumenHorasPanel({
         <LaborResumenNovedadesTable groups={novedadesGroups} periodKey={periodKey} loading={loading && !raw} />
       )}
 
-      {innerTab === 'astillero' && <LaborSabanaPanel {...sabanaProps} />}
+      {innerTab === 'astillero' && <LaborSabanaPanel {...sabanaProps} astilleroClosure={astilleroClosure} onCloseAstilleroQuincena={handleCloseAstillero} />}
 
       {innerTab === 'contratados' && (
-        <LaborResumenContratadosTable
-          settlement={settlement} periodKey={periodKey}
-          workOrders={raw?.workOrders || sabanaProps.workOrders || []}
-          workItems={raw?.workItems || sabanaProps.workItems || []}
-          ships={raw?.ships || sabanaProps.ships || []}
-          canManage={canManage} isMasterAdmin={isMasterAdmin} loading={loading && !raw}
-          onSaveObservation={handleSaveObservation} onCloseQuincena={handleCloseQuincena} onReopenQuincena={handleReopenQuincena}
-        />
+        <div className="space-y-2">
+          {(contratistasPrereq.blockers.length > 0 || settlement.closureMeta?.post_close_adjusted_at) && (
+            <div className={`px-3 py-2 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+              contratistasPrereq.blockers.length > 0 ? 'bg-amber-950/50 border-amber-500/45 text-amber-200' : 'bg-cyan-950/40 border-cyan-500/40 text-cyan-200'
+            }`}>
+              <span>
+                {contratistasPrereq.blockers.length > 0
+                  ? `Pre-requisitos para cerrar Contratistas (y verificar Control de Gastos al confirmar): ${contratistasPrereq.blockers.join(' · ')}`
+                  : `Ajuste post-cierre registrado el ${formatDateAr(settlement.closureMeta.post_close_adjusted_at)} por ${settlement.closureMeta.post_close_adjusted_by || 'Operador'}.`}
+              </span>
+            </div>
+          )}
+          <LaborResumenContratadosTable
+            settlement={settlement} periodKey={periodKey}
+            workOrders={raw?.workOrders || sabanaProps.workOrders || []}
+            workItems={raw?.workItems || sabanaProps.workItems || []}
+            ships={raw?.ships || sabanaProps.ships || []}
+            canManage={canManage} isMasterAdmin={isMasterAdmin} loading={loading && !raw}
+            onSaveObservation={handleSaveObservation} onCloseQuincena={handleCloseQuincena} onReopenQuincena={handleReopenQuincena}
+          />
+        </div>
       )}
     </div>
   )

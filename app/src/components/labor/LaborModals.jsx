@@ -1,22 +1,10 @@
 import React, { useState, useEffect } from 'react'
-import {
-  Pencil,
-  X,
-  Ship,
-  ClipboardList,
-  Save,
-  AlertCircle,
-  AlertTriangle,
-  FileText,
-  Plus,
-  CheckCircle,
-  Search,
-  Check
-} from 'lucide-react'
+import { Pencil, X, Ship, ClipboardList, Save, AlertCircle, AlertTriangle, FileText, Plus, CheckCircle, Search, Check } from 'lucide-react'
 import ShipWorkOrderPickerModal from '../ShipWorkOrderPickerModal'
 import { buildLocalRelationsForLog, getEnabledWosForWorkerInShip } from '../../lib/laborConstants'
 import { updateLaborShipWoService } from '../../services/laborCargaService'
 import { patchLaborLogService, createLaborLogWithRelationsService } from '../../services/laborService'
+import { openLaborReviewService } from '../../services/laborReviewService'
 import { deduplicateWorkOrdersWithScope, TIPOS_DE_TRABAJO } from '../../lib/workOrdersConstants'
 import { normalizeLaborWorkType } from '../../lib/laborCargaGridHelpers'
 import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithHover.jsx'
@@ -167,6 +155,7 @@ export function EditLaborLogModal({
             <label className="block text-[11px] font-semibold text-slate-400 mb-1">Estado Aprobación</label>
             <select value={editingForm.approval_status || ''} onChange={(e) => setEditingForm({ ...editingForm, approval_status: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-cyan-400">
               <option value="">- Sin Revisar -</option>
+              <option value="Aprobado">Aprobado (Vigente)</option>
               <option value="S">S (Aprobado)</option>
               <option value="R">R (Requiere Revisión)</option>
               <option value="RR">RR (Corregido)</option>
@@ -230,6 +219,9 @@ export function QuickLogModal({
   getEnabledWosForWorkerInShip
 }) {
   if (!quickLogWorker) return null
+  const qWorkerName = quickLogWorker.worker_name || quickLogWorker.name || ''
+  const qWorkerType = quickLogWorker.worker_type || quickLogWorker.type || 'Astillero'
+  const qDateStr = quickLogWorker.dateStr || quickLogWorker.date || auditDate
 
   return (
     <CanonicalStepperModal
@@ -237,10 +229,10 @@ export function QuickLogModal({
       onClose={() => setQuickLogWorker(null)}
       maxWidthClass="max-w-5xl"
       icon={<Plus className="w-4 h-4 text-emerald-400" />}
-      title={`IMPUTAR HORAS A ${quickLogWorker.name}`}
+      title={`IMPUTAR HORAS A ${qWorkerName}`}
       headerBadges={
         <span className="px-2 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-500/40 text-cyan-300 text-[10px] font-mono font-bold">
-          {quickLogWorker.date || auditDate} · CLIENTE
+          {qDateStr} · CLIENTE
         </span>
       }
       onSubmit={handleQuickLogSubmit}
@@ -266,7 +258,7 @@ export function QuickLogModal({
               onChange={(e) => {
                 const newShipId = e.target.value
                 const filteredWos = getEnabledWosForWorkerInShip
-                  ? getEnabledWosForWorkerInShip(newShipId, quickLogWorker.name, quickLogWorker.type)
+                  ? getEnabledWosForWorkerInShip(newShipId, qWorkerName, qWorkerType)
                   : workOrders.filter((w) => w.ship_id === newShipId)
                 setQuickLogWorker({ ...quickLogWorker, ship_id: newShipId, work_order_id: filteredWos[0]?.id || '' })
               }}
@@ -280,7 +272,7 @@ export function QuickLogModal({
             {(() => {
               const currentShipId = quickLogWorker.ship_id || ships[0]?.id
               const rawWos = getEnabledWosForWorkerInShip
-                ? getEnabledWosForWorkerInShip(currentShipId, quickLogWorker.name, quickLogWorker.type)
+                ? getEnabledWosForWorkerInShip(currentShipId, qWorkerName, qWorkerType)
                 : workOrders.filter((w) => w.ship_id === currentShipId)
               const filteredWos = deduplicateWorkOrdersWithScope(rawWos, workItems)
               const availableWos = filteredWos.filter((w) => w.isActiveForImputation !== false || w.id === quickLogWorker.work_order_id)
@@ -296,7 +288,7 @@ export function QuickLogModal({
                   ship={ships.find((s) => s.id === currentShipId)}
                   workItems={workItems}
                   allWorkOrders={workOrders}
-                  contractorName={quickLogWorker.name}
+                  contractorName={qWorkerName}
                   placeholder="-- ⚠️ Dejar OT en blanco --"
                   showPreviewCard={false}
                 />
@@ -808,7 +800,7 @@ export function ReviewReasonModal({
           </button>
         </div>
 
-        <form onSubmit={handleConfirmReviewModal} className="space-y-4">
+        <form onSubmit={(e) => { e.preventDefault(); handleConfirmReviewModal(reviewReasonModal.reason) }} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-rose-300 mb-1.5 flex items-center gap-1.5">
               <AlertCircle className="w-3.5 h-3.5" />
@@ -914,7 +906,8 @@ export function LaborModalsContainer({
         work_type: normalizeLaborWorkType(editingLog.work_type, 'HORA'),
         notes: editingLog.notes || '',
         approval_status: editingLog.approval_status || 'Aprobado',
-        review_reason: editingLog.review_reason || ''
+        review_reason: editingLog.review_reason || '',
+        worker_response: editingLog.worker_response || ''
       })
     } else {
       setEditingForm(null)
@@ -943,7 +936,8 @@ export function LaborModalsContainer({
         work_type: normalizeLaborWorkType(editingForm.work_type, 'HORA'),
         notes: editingForm.notes,
         approval_status: editingForm.work_order_id ? editingForm.approval_status : 'R',
-        review_reason: editingForm.work_order_id ? editingForm.review_reason : 'Falta Cargar OT'
+        review_reason: editingForm.work_order_id ? editingForm.review_reason : 'Falta Cargar OT',
+        worker_response: editingForm.worker_response || null
       }
       await patchLaborLogService(editingForm.id, payload)
       setRecentLogs(prev => prev.map(l => l.id === editingForm.id ? { ...l, ...payload, ...buildLocalRelationsForLog(payload.ship_id, payload.work_order_id, ships, workOrders) } : l))
@@ -965,13 +959,14 @@ export function LaborModalsContainer({
       const h50 = parseFloat(quickLogWorker.hours_extra_50) || 0
       const h100 = parseFloat(quickLogWorker.hours_extra_100) || 0
       const isMissing = !quickLogWorker.work_order_id
+      const wName = quickLogWorker.worker_name || quickLogWorker.name || ''
       const payload = {
         ship_id: quickLogWorker.ship_id || null,
         work_order_id: quickLogWorker.work_order_id || null,
-        worker_name: quickLogWorker.worker_name,
-        worker_type: quickLogWorker.worker_type,
-        rubro: quickLogWorker.rubro,
-        date_logged: auditDate,
+        worker_name: wName,
+        worker_type: quickLogWorker.worker_type || quickLogWorker.type || 'Astillero',
+        rubro: quickLogWorker.rubro || 'General',
+        date_logged: quickLogWorker.dateStr || quickLogWorker.date || auditDate,
         hours_worked: hN + h50 + h100,
         hours_normal: hN,
         hours_extra_50: h50,
@@ -985,7 +980,7 @@ export function LaborModalsContainer({
       const data = await createLaborLogWithRelationsService(payload)
       setRecentLogs(prev => [data, ...prev])
       setQuickLogWorker(null)
-      showFeedbackMsg?.('success', `Horas cargadas para ${quickLogWorker.worker_name}.`)
+      showFeedbackMsg?.('success', `Horas cargadas para ${wName}.`)
     } catch (err) {
       showFeedbackMsg?.('error', 'Error: ' + err.message)
     } finally {
@@ -996,13 +991,12 @@ export function LaborModalsContainer({
   const handleConfirmReviewModal = async (reason) => {
     if (!reviewReasonModal.logId) return
     try {
-      await patchLaborLogService(reviewReasonModal.logId, { approval_status: 'R', review_reason: reason })
-      setRecentLogs(prev => prev.map(l => l.id === reviewReasonModal.logId ? { ...l, approval_status: 'R', review_reason: reason } : l))
+      const target = recentLogs.find(l => l.id === reviewReasonModal.logId) || { id: reviewReasonModal.logId, worker_name: reviewReasonModal.workerName, date_logged: reviewReasonModal.dateLogged }
+      const updated = await openLaborReviewService({ log: target, question: reason || 'Consulta abierta' })
+      setRecentLogs(prev => prev.map(l => l.id === reviewReasonModal.logId ? { ...l, ...updated } : l))
       setReviewReasonModal({ isOpen: false, logId: null, initialReason: '' })
-      showFeedbackMsg?.('success', 'Observación guardada.')
-    } catch (err) {
-      showFeedbackMsg?.('error', 'Error: ' + err.message)
-    }
+      showFeedbackMsg?.('success', 'Consulta R guardada y notificada a Sabrina y Jorge.')
+    } catch (err) { showFeedbackMsg?.('error', 'Error: ' + err.message) }
   }
 
   const handleSelectShipWo = async ({ shipId, workOrderId }) => {

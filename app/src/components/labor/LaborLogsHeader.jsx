@@ -10,6 +10,8 @@ export default function LaborLogsHeader({
   activeSubmodule,
   dailyCount = 0,
   totalLogsCount = 0,
+  reviewOpenCount = 0,
+  onOpenReviewModal,
   onOpenTextModal,
   onOpenClockModal,
   onOpenCrewModal
@@ -42,6 +44,15 @@ export default function LaborLogsHeader({
 
       {/* Opciones de Carga en Zona 1 (Pestañas migradas al Menú Lateral Acordeón) */}
       <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {reviewOpenCount > 0 && onOpenReviewModal && (
+          <button
+            type="button"
+            onClick={onOpenReviewModal}
+            className="px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-500/60 text-rose-200 text-xs font-extrabold cursor-pointer"
+          >
+            Revisar Consultas R/RR ({reviewOpenCount})
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenTextModal}

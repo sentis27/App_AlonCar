@@ -4,6 +4,8 @@
  * Elimina bucles O(W×15×L) y O(N×M) al escalar a miles de partes diarios (FL-025).
  */
 import { buildLookupMap, buildGroupedMap } from './gridPerformanceHelpers.js'
+import { hasOfficialPrcForLog } from './quincenaClosureRules.js'
+import { normalizeUpper } from './contractorSettlementHelpers.js'
 
 export const HORAS_COL_INDEX = {
   date_logged: 0,
@@ -60,7 +62,7 @@ export function buildMemoizedHorasCellProps({
 /**
  * Calcula todos los KPIs de la cabecera/radar de LaborLogs en UNA sola pasada O(L).
  */
-export function computeLaborPageKpis(recentLogs = [], auditDate = '') {
+export function computeLaborPageKpis(recentLogs = [], auditDate = '', { prcs = [], workers = [] } = {}) {
   let countSinOt = 0
   let countR = 0
   let countRR = 0
@@ -68,6 +70,8 @@ export function computeLaborPageKpis(recentLogs = [], auditDate = '') {
   let dailyCount = 0
   const filteredReviewLogs = []
   const astilleroByWorkerDate = new Map()
+  const workersById = new Map((workers || []).map((w) => [w.id, w]))
+  const workersByName = new Map((workers || []).map((w) => [normalizeUpper(w.name), w]))
 
   for (let i = 0; i < recentLogs.length; i++) {
     const l = recentLogs[i]
@@ -79,7 +83,7 @@ export function computeLaborPageKpis(recentLogs = [], auditDate = '') {
       countRR++
       filteredReviewLogs.push(l)
     }
-    if ((l.cost_center === 'PRESUPUESTO' || l.work_type === 'PRESUPUESTO') && !l.prc_number) {
+    if ((l.cost_center === 'PRESUPUESTO' || l.work_type === 'PRESUPUESTO') && !hasOfficialPrcForLog(l, prcs, workersById, workersByName)) {
       countSinPrc++
     }
     if (auditDate && l.date_logged === auditDate) dailyCount++

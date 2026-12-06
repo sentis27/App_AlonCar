@@ -5,6 +5,9 @@
  */
 import { logCellChange, logRowAction } from '../lib/auditService.js'
 import { fetchContractorDeductionsForPeriod } from '../lib/contractorDeductionsService.js'
+import { evaluateAstilleroCloseReadiness, evaluateContratistasCloseReadiness } from '../lib/quincenaClosureRules.js'
+import { fetchCostControlDataService } from './costControlService.js'
+import { emitStage3AlertService, resolveStage3AlertService } from './stage3AlertsCoreService.js'
 import { laborLogsRepository } from '../repositories/laborLogsRepository.js'
 import { workersRepository } from '../repositories/workersRepository.js'
 import { rateCardsRepository } from '../repositories/rateCardsRepository.js'
@@ -101,67 +104,91 @@ export async function saveContratadosRowObservationService({
   return data
 }
 
+export async function closeAstilleroQuincenaService({
+  periodKey, logs = null, rateCards = null, actor = 'LIQUIDACION_SUELDOS',
+}) {
+  const closedAt = new Date().toISOString()
+  const useLogs = Array.isArray(logs) ? logs : ((await laborLogsRepository.listLaborLogs()).data || [])
+  const useRates = Array.isArray(rateCards) ? rateCards : ((await rateCardsRepository.listRateCards()).data || [])
+  const check = evaluateAstilleroCloseReadiness({ logs: useLogs, rateCards: useRates, periodKey })
+  if (!check.canClose) throw new Error(`No se puede cerrar Astillero ${periodKey}: ${check.blockers.join(' ')}`)
+
+  const payload = {
+    period_key: periodKey, contractor_group: '__ASTILLERO__', row_key: '__ASTILLERO_SNAPSHOT__',
+    hours_total: 0, gross_ars: 0, materials_ars: 0, advances_ars: 0, net_payable_ars: 0, status: 'CERRADO',
+    observations: `Instancia 1 · Cierre Astillero ${periodKey} (${check.logsCount} partes) por ${actor}`,
+    snapshot_json: { scope: 'ASTILLERO', periodKey, logsCount: check.logsCount, closedBy: actor, closedAt },
+    closed_by: actor, closed_at: closedAt,
+  }
+  const { data, error } = await contractorCcRepository.upsertClosure(payload)
+  if (error) throw new Error(error)
+  await logRowAction({
+    ...AUDIT_META, action: 'STATUS_CHANGE', entityId: data?.id || null, entityName: `Cierre Astillero ${periodKey}`,
+    rowData: { status: 'CERRADO', scope: 'ASTILLERO', logsCount: check.logsCount },
+    changeOrigin: 'SABANA_ASTILLERO_CIERRE', user: actor,
+  })
+  return data
+}
+
 export async function closeQuincenaSettlementService({
   periodKey,
   rows = [],
   totals = {},
   dollarRate = 1500,
+  laborLogs = null,
   actor = 'LIQUIDACION_SUELDOS',
 }) {
   const closedAt = new Date().toISOString()
+  const [ccRes, logsData] = await Promise.all([
+    fetchCostControlDataService(periodKey).catch(() => null),
+    Array.isArray(laborLogs) ? Promise.resolve(laborLogs) : laborLogsRepository.listLaborLogs().then((r) => r.data || []),
+  ])
+  const openCostControlNoCount = Number(ccRes?.snapshot?.kpis?.pendingLines || 0)
+  const gate = evaluateContratistasCloseReadiness({ logs: logsData, settlementRows: rows, periodKey, openCostControlNoCount })
+  if (gate.blockedByCostControl) {
+    await emitStage3AlertService({
+      code: 'REQ_CONTROL_GASTOS_FRENO_CIERRE', entityType: 'contractor_settlement_closures', entityId: `GATE:${periodKey}`,
+      responsibleRole: 'admin', escalatedToAdmin: true,
+      alertMessage: `Cierre Contratistas ${periodKey} frenado: ${openCostControlNoCount} desvío(s) abiertos en "NO" en Control de Gastos.`,
+    })
+  }
+  if (!gate.canClose) {
+    throw new Error(`Cierre Contratistas ${periodKey} bloqueado: ${gate.blockers.join(' ')}`)
+  }
+  await resolveStage3AlertService({
+    code: 'REQ_CONTROL_GASTOS_FRENO_CIERRE', entityType: 'contractor_settlement_closures', entityId: `GATE:${periodKey}`, completedBy: actor,
+  })
+
   const cleanSnapshotRows = (rows || []).map((r) => ({
-    rowKey: r.rowKey,
-    contractorLabel: r.contractorLabel,
-    baseGroup: r.baseGroup,
-    shipId: r.shipId,
-    shipName: r.shipName,
-    workOrderId: r.workOrderId,
-    otLabel: r.otLabel,
-    workType: r.workType,
-    prcNumber: r.prcNumber,
-    prcDisplay: r.prcDisplay,
-    hours: r.hours,
-    hourlyRateArs: r.hourlyRateArs,
-    grossArs: r.grossArs,
-    materialsArs: r.materialsArs,
-    advancesArs: r.advancesArs,
-    netPayableArs: r.netPayableArs,
-    progressPct: r.progressPct,
-    estimatedHours: r.estimatedHours,
-    prcCumulativeHours: r.prcCumulativeHours,
-    prcStatus: r.prcStatus,
-    observations: r.observations || '',
-    bandStyle: r.bandStyle,
+    rowKey: r.rowKey, contractorLabel: r.contractorLabel, baseGroup: r.baseGroup, shipId: r.shipId, shipName: r.shipName,
+    workOrderId: r.workOrderId, otLabel: r.otLabel, workType: r.workType, prcNumber: r.prcNumber, prcDisplay: r.prcDisplay,
+    hours: r.hours, hourlyRateArs: r.hourlyRateArs, grossArs: r.grossArs, materialsArs: r.materialsArs, advancesArs: r.advancesArs,
+    netPayableArs: r.netPayableArs, progressPct: r.progressPct, estimatedHours: r.estimatedHours,
+    prcCumulativeHours: r.prcCumulativeHours, prcStatus: r.prcStatus, observations: r.observations || '', bandStyle: r.bandStyle,
   }))
 
   const payload = {
-    period_key: periodKey,
-    contractor_group: '__CONSOLIDADO__',
-    row_key: '__PERIOD_SNAPSHOT__',
-    dollar_rate_materials: dollarRate || null,
-    hours_total: Number(totals.totalHours || 0),
-    gross_ars: Number(totals.totalGrossArs || 0),
-    materials_ars: Number(totals.totalMaterialsArs || 0),
-    advances_ars: Number(totals.totalAdvancesArs || 0),
-    net_payable_ars: Number(totals.totalNetPayableArs || 0),
-    status: 'CERRADO',
-    observations: `Cierre quincena ${periodKey} (${cleanSnapshotRows.length} filas) por ${actor}`,
+    period_key: periodKey, contractor_group: '__CONSOLIDADO__', row_key: '__PERIOD_SNAPSHOT__',
+    dollar_rate_materials: dollarRate || null, hours_total: Number(totals.totalHours || 0), gross_ars: Number(totals.totalGrossArs || 0),
+    materials_ars: Number(totals.totalMaterialsArs || 0), advances_ars: Number(totals.totalAdvancesArs || 0),
+    net_payable_ars: Number(totals.totalNetPayableArs || 0), status: 'CERRADO',
+    observations: `Instancia 2 · Cierre Contratistas ${periodKey} (${cleanSnapshotRows.length} filas) por ${actor}`,
     snapshot_json: { rows: cleanSnapshotRows, totals, dollarRate, closedBy: actor, closedAt },
-    closed_by: actor,
-    closed_at: closedAt,
+    closed_by: actor, closed_at: closedAt,
   }
 
   const { data, error } = await contractorCcRepository.upsertClosure(payload)
   if (error) throw new Error(error)
 
+  await emitStage3AlertService({
+    code: 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA', entityType: 'contractor_settlement_closures', entityId: data?.id || `GRACIELA:${periodKey}`,
+    responsibleRole: 'tesoreria',
+    alertMessage: `Graciela (Tesorería): Cierre Contratistas ${periodKey} listo (materiales Jorge + horas revisados) para aplicar descuentos en CC.`,
+  })
   await logRowAction({
-    ...AUDIT_META,
-    action: 'STATUS_CHANGE',
-    entityId: data?.id || null,
-    entityName: `Cierre Quincena ${periodKey}`,
+    ...AUDIT_META, action: 'STATUS_CHANGE', entityId: data?.id || null, entityName: `Cierre Quincena ${periodKey}`,
     rowData: { status: 'CERRADO', totalNetPayableArs: totals.totalNetPayableArs, rowCount: cleanSnapshotRows.length },
-    changeOrigin: 'RESUMEN_CONTRATADOS_CIERRE',
-    user: actor,
+    changeOrigin: 'RESUMEN_CONTRATADOS_CIERRE', user: actor,
   })
   return data
 }

@@ -13,33 +13,27 @@ import { shipsRepository } from '../repositories/shipsRepository.js'
 import { shipStaysRepository } from '../repositories/shipStaysRepository.js'
 import { workOrdersRepository } from '../repositories/workOrdersRepository.js'
 import { workItemsRepository } from '../repositories/workItemsRepository.js'
+import { prcRegistryRepository } from '../repositories/prcRegistryRepository.js'
 import { buildDateRangeOption, DEFAULT_HISTORY_RANGE } from '../lib/gridPerformanceHelpers.js'
+import { markPostCloseAdjustmentIfClosedService } from './laborReviewService.js'
 
-/**
- * Carga completa de imputaciones de mano de obra, buques, OTs y personal habilitado.
- * Respeta ventana histórica configurable (`90d` | `year` | `all`) sin techo de 1.000 filas (FL-025).
- */
 export async function fetchLaborData({ historyRange = DEFAULT_HISTORY_RANGE } = {}) {
   const dateRange = buildDateRangeOption('date_logged', historyRange)
-  const [logsRes, shipsRes, staysRes, woRes, workItemsRes, workersRes] = await Promise.all([
+  const [logsRes, shipsRes, staysRes, woRes, workItemsRes, workersRes, prcsRes] = await Promise.all([
     laborLogsRepository.listLaborLogs({ dateRange }),
     shipsRepository.listShips({ select: 'id, name, status, current_location, is_active' }),
     shipStaysRepository.listStays({ select: 'id, ship_id, location, start_date, end_date' }),
     workOrdersRepository.listCanonicalWorkOrders(),
     workItemsRepository.listCanonicalWorkItems(),
     workersRepository.listWorkers({
-      select: 'id, name, category, trade, work_group, admin_center, status, can_impute_hours',
+      select: 'id, name, category, trade, work_group, admin_center, status, inactive_from_date, can_impute_hours',
       orderBy: [{ column: 'name', ascending: true }],
     }),
+    prcRegistryRepository.listCanonicalPrcs(),
   ])
 
-  if (logsRes.error) {
-    console.error('[laborService] Error cargando labor_logs:', logsRes.error)
-  }
-
-  const laborLogs = logsRes.data && logsRes.data.length > 0
-    ? assignMonotonicFolios(logsRes.data, { dateField: 'date_logged' })
-    : []
+  if (logsRes.error) console.error('[laborService] Error cargando labor_logs:', logsRes.error)
+  const laborLogs = logsRes.data && logsRes.data.length > 0 ? assignMonotonicFolios(logsRes.data, { dateField: 'date_logged' }) : []
 
   return {
     laborLogs,
@@ -48,6 +42,7 @@ export async function fetchLaborData({ historyRange = DEFAULT_HISTORY_RANGE } = 
     workOrders: woRes.data || [],
     workItems: workItemsRes.data || [],
     workers: workersRes.data || [],
+    prcs: prcsRes?.data || [],
   }
 }
 
@@ -188,20 +183,21 @@ export async function batchSaveLaborLogsService({ logs = [], changedBy = 'Operad
   return { ok: true, count: data?.length || cleanLogs.length, logs: data || cleanLogs }
 }
 
-/**
- * Actualiza un parte diario de horas puntual (Control Diario / Modales) sin SQL en JSX.
- */
-export async function patchLaborLogService(logId, payload) {
+export async function patchLaborLogService(logId, payload, { changedBy = 'Operador Web', entityName = 'Parte Diario' } = {}) {
   if (!logId) throw new Error('ID de imputación requerido.')
-  const { error } = await laborLogsRepository.updateById(logId, payload, { select: null })
+  const { data, error } = await laborLogsRepository.updateById(logId, payload, { select: '*' })
   if (error) throw new Error(error)
-  return { ok: true }
+  const isPostClose = await markPostCloseAdjustmentIfClosedService({ dateLogged: payload.date_logged || data?.date_logged, actor: changedBy })
+  await logRowAction({
+    action: 'MODAL_SAVE', entityType: 'daily_labor_logs', entityId: logId,
+    entityName: `${data?.worker_name || entityName}${isPostClose ? ' [AJUSTE POST-CIERRE]' : ''}`,
+    changes: payload, changeOrigin: isPostClose ? 'POST_CLOSE_ADJUSTMENT' : 'LABOR_PATCH',
+    user: changedBy, sheetName: 'Carga e Imputación de Horas', moduleRoute: '/horas',
+  })
+  return { ok: true, postCloseAdjusted: isPostClose }
 }
 
-/**
- * Crea un parte rápido de Control Diario devolviendo relaciones Buque/OT para la UI.
- */
-export async function createLaborLogWithRelationsService(payload) {
+export async function createLaborLogWithRelationsService(payload, { changedBy = 'Operador Web' } = {}) {
   let clean = { ...payload }
   delete clean.ships
   delete clean.work_orders
@@ -213,6 +209,13 @@ export async function createLaborLogWithRelationsService(payload) {
     select: '*, ships(id, name), work_orders(id, ot_number, title, ship_id, work_type)',
   })
   if (error) throw new Error(error)
+  const isPostClose = await markPostCloseAdjustmentIfClosedService({ dateLogged: clean.date_logged, actor: changedBy })
+  await logRowAction({
+    action: 'ROW_INSERT', entityType: 'daily_labor_logs', entityId: data?.id || null,
+    entityName: `${clean.worker_name || 'Operario'}${isPostClose ? ' [AJUSTE POST-CIERRE]' : ''}`,
+    rowData: clean, changeOrigin: isPostClose ? 'POST_CLOSE_ADJUSTMENT' : 'LABOR_QUICK_CREATE',
+    user: changedBy, sheetName: 'Carga e Imputación de Horas', moduleRoute: '/horas',
+  })
   return data
 }
 
