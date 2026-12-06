@@ -139,7 +139,8 @@ export async function sendSingleOtToBillingService({
     currentShip = (await openShipInBillingWorkspaceService({ ship, user })) || ship
   }
 
-  const alreadyHasBilling = Boolean(wo.is_in_billing) || (wo.billing_description != null && String(wo.billing_description).length > 0)
+  const hasPreBillingExpansion = wo.is_in_billing === false && wo.foreman_review_status === 'RESOLVED' && Boolean(String(wo.billing_description || '').trim())
+  const alreadyHasBilling = Boolean(wo.is_in_billing) || (!hasPreBillingExpansion && wo.billing_description != null && String(wo.billing_description).length > 0)
   if (alreadyHasBilling) {
     if (!wo.is_in_billing) await workOrdersRepository.updateById(wo.id, { is_in_billing: true }, { select: null })
     return { alreadyImported: true, woId: wo.id }
@@ -150,10 +151,11 @@ export async function sendSingleOtToBillingService({
   })
   const ghost = buildInitialGhostProse(wo, woItems, classification.matchedTemplate)
   const fallbackProse = `<b>${String(wo.title || 'TRABAJO').toUpperCase()}</b>`
+  const resolvedProse = hasPreBillingExpansion ? wo.billing_description : (ghost.hasEmpty ? fallbackProse : ghost.prose)
 
   const basePatch = {
     is_in_billing: true,
-    billing_description: ghost.hasEmpty ? fallbackProse : ghost.prose,
+    billing_description: resolvedProse,
     billing_rubro_group: classification.chapterKey,
     billing_pricing_mode: classification.defaultPricingMode,
     billing_unit_price_usd: classification.defaultUnitPriceUsd,

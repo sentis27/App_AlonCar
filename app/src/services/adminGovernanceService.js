@@ -17,7 +17,7 @@ export async function loadAdminAlertsComplianceService() {
       orderBy: [{ column: 'created_at', ascending: false }],
     }),
     complianceAlertsRepository.listPending({
-      select: '*, ships(name), workers(name)',
+      select: '*, ships(name), workers(name), data_requirements(code, name)',
       orderBy: [{ column: 'created_at', ascending: false }],
     }),
   ])

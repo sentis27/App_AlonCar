@@ -218,7 +218,8 @@ export function evaluateShipWorkOrdersForGhostImport({
 
   for (const wo of shipWos || []) {
     const woItems = wiByWo.get(wo.id) || []
-    const alreadyUploaded = Boolean(wo.is_in_billing) || (wo.billing_description != null && String(wo.billing_description).length > 0)
+    const hasPreBillingExpansion = wo.is_in_billing === false && wo.foreman_review_status === 'RESOLVED' && Boolean(String(wo.billing_description || '').trim())
+    const alreadyUploaded = Boolean(wo.is_in_billing) || (!hasPreBillingExpansion && wo.billing_description != null && String(wo.billing_description).length > 0)
     if (alreadyUploaded) {
       alreadyInBilling.push(wo)
       const tpl = matchOtToAbcTemplate(wo, otTemplates)
@@ -227,11 +228,9 @@ export function evaluateShipWorkOrdersForGhostImport({
     }
     if (!isWorkOrderBillableStatus(wo, woItems)) continue
 
-    const classification = inferOtChapterDeterministic({
-      wo, woItems, laborRows, materialRows, thirdPartyRows, workers, otTemplates
-    })
+    const classification = inferOtChapterDeterministic({ wo, woItems, laborRows, materialRows, thirdPartyRows, workers, otTemplates })
     const ghost = buildInitialGhostProse(wo, woItems, classification.matchedTemplate)
-    if (ghost.hasEmpty) {
+    if (!hasPreBillingExpansion && ghost.hasEmpty) {
       emptyDescriptionAlerts.push({
         workOrderId: wo.id, otNumber: wo.ot_number || 'OT', title: wo.title || 'Sin título',
         foremanName: wo.foreman_name || woItems[0]?.foreman_name || 'Jefe de Obra',
@@ -246,7 +245,7 @@ export function evaluateShipWorkOrdersForGhostImport({
       classification,
       patch: {
         is_in_billing: true,
-        billing_description: ghost.prose,
+        billing_description: hasPreBillingExpansion ? wo.billing_description : ghost.prose,
         billing_rubro_group: classification.chapterKey,
         billing_pricing_mode: classification.defaultPricingMode,
         billing_unit_price_usd: classification.defaultUnitPriceUsd,

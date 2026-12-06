@@ -104,7 +104,7 @@ export function useBillingWorkspaceHandlers({
   const handleNotifyEmptyOts = () => activeShip && runGuarded(null, async () => {
     for (const al of ghostEval.emptyDescriptionAlerts) {
       const wo = activeShipWos.find((w) => w.id === al.workOrderId)
-      if (wo) await requestBillingExpansionService({ wo, ship: activeShip, note: 'OT detectada con descripción vacía al intentar importar a Facturación.', user: actorName })
+      if (wo) await requestBillingExpansionService({ wo, ship: activeShip, note: 'OT detectada con descripción vacía al intentar importar a Facturación.', origin: 'REMITO', user: actorName, workers })
     }
     await onReloadData?.()
     showFeedback?.('success', `Se notificó al Jefe de Obra y Administrador por ${ghostEval.emptyDescriptionAlerts.length} OT(s) sin descripción.`)
@@ -232,9 +232,14 @@ export function useBillingWorkspaceHandlers({
     handleRequestExpansion: async (otRow, note) => {
       const wo = activeShipWos.find((w) => w.id === otRow.id)
       if (!wo || !activeShip) return
-      await requestBillingExpansionService({ wo, ship: activeShip, note, user: actorName })
-      await onReloadData?.()
-      showFeedback?.('success', `Acuse de ampliación enviado a ${otRow.foremanName || 'Jefe de Obra'} + Administrador.`)
+      try {
+        await requestBillingExpansionService({ wo, ship: activeShip, note, origin: 'REMITO', user: actorName, workers })
+        await onReloadData?.()
+        showFeedback?.('success', `Acuse de ampliación enviado a ${otRow.foremanName || 'Jefe de Obra'} + Administrador.`)
+      } catch (err) {
+        showFeedback?.('error', err.message)
+        throw err
+      }
     }
   }
 }
