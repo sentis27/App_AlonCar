@@ -40,6 +40,7 @@ export default function CostControlMaterialsTable({
   onBatchUpdate,
   onValidateException,
   onRevokeReview,
+  onRequestClarification,
   saving = false,
 }) {
   const searchInputRef = useRef(null)
@@ -187,6 +188,7 @@ export default function CostControlMaterialsTable({
                       onBatchUpdate={onBatchUpdate}
                       onValidateException={onValidateException}
                       onRevokeReview={onRevokeReview}
+                      onRequestClarification={onRequestClarification}
                     />
                   ))
                 )}

@@ -8,6 +8,9 @@ import {
 import { loadAdminPanolGovernanceDataService } from '../../services/panolComplianceService.js'
 import { fetchDashboardZeroCostAlerts } from '../../lib/zeroCostAlertsService.js'
 import { fetchComprasDepartmentAlertsService } from '../../services/comprasAlertsService.js'
+import { fetchBillingExpansionAlertsService } from '../../lib/billingWorkflowService.js'
+import { classifyAdminComplianceAlert } from '../../lib/billingExpansionRules.js'
+import { loadLiveAdminGovernanceKpisService } from '../../services/stage3AdminAlertsService.js'
 import AdminAlertsKpiGrid from './AdminAlertsKpiGrid.jsx'
 import AdminPanolDeletionsCard from './AdminPanolDeletionsCard.jsx'
 import AdminPanolStockGasesAlertsCard from './AdminPanolStockGasesAlertsCard.jsx'
@@ -15,19 +18,23 @@ import ZeroCostDashboardAlertCard from '../ZeroCostDashboardAlertCard.jsx'
 import ComprasDepartmentAlertsCard from '../ComprasDepartmentAlertsCard.jsx'
 import MariaJoseBudgetAlertsCard from '../workOrders/MariaJoseBudgetAlertsCard.jsx'
 import MariaJoseContractAlertsCard from '../personal/MariaJoseContractAlertsCard.jsx'
+import BillingExpansionAlertsCard from '../workOrders/BillingExpansionAlertsCard.jsx'
+import ForemanBillingExpansionModal from '../workOrders/ForemanBillingExpansionModal.jsx'
 import { formatDateAr } from '../../lib/dateTimeCanonical.js'
 
 export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
   const { profile, user } = useAuth()
 
   const [alertSummary, setAlertSummary] = useState({
-    redContractorsCount: 2, panolWithoutHoursCount: 0, auditedHoursCount: 4, pendingRubroCount: 0, complianceAlertsCount: 0
+    redContractorsCount: 0, panolWithoutHoursCount: 0, auditedHoursCount: 0, pendingRubroCount: 0, complianceAlertsCount: 0
   })
   const [pendingRubroMaterials, setPendingRubroMaterials] = useState([])
   const [complianceAlerts, setComplianceAlerts] = useState([])
   const [panolGovernance, setPanolGovernance] = useState({ pendingDeletions: [], criticalMaterials: [], gasAlerts: [], gasMovements: [], silencedCount: 0 })
   const [zeroCostAlerts, setZeroCostAlerts] = useState(null)
   const [comprasDeptAlerts, setComprasDeptAlerts] = useState(null)
+  const [expansionAlerts, setExpansionAlerts] = useState({ requested: [], resolved: [] })
+  const [activeExpansionWo, setActiveExpansionWo] = useState(null)
   const [panelError, setPanelError] = useState('')
 
   useEffect(() => {
@@ -37,11 +44,13 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
   async function loadAlertData() {
     try {
       setPanelError('')
-      const [{ pendingMaterials: pendingMats, complianceAlerts: compAlerts }, panolData, zeroData, comprasData] = await Promise.all([
+      const [{ pendingMaterials: pendingMats, complianceAlerts: compAlerts }, panolData, zeroData, comprasData, expData, liveKpis] = await Promise.all([
         loadAdminAlertsComplianceService(),
         loadAdminPanolGovernanceDataService(),
         fetchDashboardZeroCostAlerts(),
         fetchComprasDepartmentAlertsService(),
+        fetchBillingExpansionAlertsService(),
+        loadLiveAdminGovernanceKpisService().catch(() => ({ redContractorsCount: 0, panolWithoutHoursCount: 0, auditedHoursCount: 0 })),
       ])
 
       setPendingRubroMaterials(pendingMats)
@@ -49,17 +58,19 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
       setPanolGovernance(panolData)
       setZeroCostAlerts(zeroData)
       setComprasDeptAlerts(comprasData)
+      setExpansionAlerts(expData || { requested: [], resolved: [] })
 
+      const tableAlertsCount = compAlerts.filter((a) => !classifyAdminComplianceAlert(a).isContractAlert).length
       const summary = {
-        redContractorsCount: 2,
-        panolWithoutHoursCount: compAlerts.filter((a) => a.entity_type === 'inventory_transactions').length,
-        auditedHoursCount: 4,
+        redContractorsCount: liveKpis.redContractorsCount,
+        panolWithoutHoursCount: liveKpis.panolWithoutHoursCount,
+        auditedHoursCount: liveKpis.auditedHoursCount,
         pendingRubroCount: pendingMats.length,
-        complianceAlertsCount: compAlerts.length
+        complianceAlertsCount: tableAlertsCount
       }
 
       setAlertSummary(summary)
-      onSummaryChange?.({ summary, alertsCount: compAlerts.length, pendingRubroCount: pendingMats.length })
+      onSummaryChange?.({ summary, alertsCount: tableAlertsCount, pendingRubroCount: pendingMats.length })
     } catch (err) {
       console.error('Error cargando alertas operativas:', err)
       setPanelError(err?.message || 'Error cargando tablero de alertas en /admin.')
@@ -79,12 +90,12 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
       setComplianceAlerts((prev) => {
         const next = prev.filter((a) => a.id !== alertItem.id)
         setAlertSummary((prevSum) => {
+          const tableLen = next.filter((a) => !classifyAdminComplianceAlert(a).isContractAlert).length
           const updatedSum = {
             ...prevSum,
-            complianceAlertsCount: next.length,
-            panolWithoutHoursCount: next.filter((a) => a.entity_type === 'inventory_transactions').length
+            complianceAlertsCount: tableLen,
           }
-          onSummaryChange?.({ summary: updatedSum, alertsCount: next.length, pendingRubroCount: pendingRubroMaterials.length })
+          onSummaryChange?.({ summary: updatedSum, alertsCount: tableLen, pendingRubroCount: pendingRubroMaterials.length })
           return updatedSum
         })
         return next
@@ -124,7 +135,10 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
     }
   }
 
-  return (
+      const contractAlerts = complianceAlerts.filter((a) => classifyAdminComplianceAlert(a).isContractAlert)
+      const tableAlerts = complianceAlerts.filter((a) => !classifyAdminComplianceAlert(a).isContractAlert)
+
+      return (
     <div className="space-y-5 animate-in fade-in duration-150">
       {panelError && (
         <div className="px-4 py-2.5 rounded-xl bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs font-bold">
@@ -133,41 +147,13 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
       )}
 
       <AdminAlertsKpiGrid alertSummary={alertSummary} pendingRubroCount={pendingRubroMaterials.length} />
-
       <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
-
       <ComprasDepartmentAlertsCard alerts={comprasDeptAlerts} compact />
-
-      <AdminPanolDeletionsCard
-        pendingDeletions={panolGovernance.pendingDeletions}
-        gasMovements={panolGovernance.gasMovements}
-        user={profile || user}
-        onChanged={loadAlertData}
-      />
-
-      <AdminPanolStockGasesAlertsCard
-        criticalMaterials={panolGovernance.criticalMaterials}
-        gasAlerts={panolGovernance.gasAlerts}
-        silencedCount={panolGovernance.silencedCount}
-        user={profile || user}
-        onChanged={loadAlertData}
-      />
-
-      {/* BANDEJA DEDICADA: PRESUPUESTOS ADICIONALES PENDIENTES (MARÍA JOSÉ) */}
-      <MariaJoseBudgetAlertsCard
-        alerts={complianceAlerts.filter((a) => a.entity_type === 'work_items')}
-        user={user}
-        userName={profile?.full_name || user?.email || 'María José'}
-        onResolved={() => loadAlertData()}
-      />
-
-      {/* BANDEJA DEDICADA: CONTRATOS ASTILLERO POR VENCER <= 7D & REGLA EPP (MARÍA JOSÉ) */}
-      <MariaJoseContractAlertsCard
-        alerts={complianceAlerts.filter((a) => a.entity_type === 'workers' && a.responsible_role === 'maria_jose')}
-        user={user}
-        userName={profile?.full_name || user?.email || 'María José'}
-        onResolved={() => loadAlertData()}
-      />
+      <BillingExpansionAlertsCard requested={expansionAlerts.requested} resolved={expansionAlerts.resolved} userName={profile?.full_name || user?.email || 'Jorge Sentis'} moduleRoute="/admin?tab=alertas" onUpdated={() => loadAlertData()} />
+      <AdminPanolDeletionsCard pendingDeletions={panolGovernance.pendingDeletions} gasMovements={panolGovernance.gasMovements} user={profile || user} onChanged={loadAlertData} />
+      <AdminPanolStockGasesAlertsCard criticalMaterials={panolGovernance.criticalMaterials} gasAlerts={panolGovernance.gasAlerts} silencedCount={panolGovernance.silencedCount} user={profile || user} onChanged={loadAlertData} />
+      <MariaJoseBudgetAlertsCard alerts={complianceAlerts.filter((a) => a.entity_type === 'work_items')} user={user} userName={profile?.full_name || user?.email || 'María José'} onResolved={() => loadAlertData()} />
+      <MariaJoseContractAlertsCard alerts={contractAlerts} user={user} userName={profile?.full_name || user?.email || 'María José'} onResolved={() => loadAlertData()} />
 
       {/* BANDEJA DE RESOLUCIÓN: ALERTAS OPERATIVAS & SOLICITUDES DE APERTURA DE OT / PERMISOS */}
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
@@ -177,16 +163,12 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
               <ShieldAlert className="w-4 h-4 text-amber-400" />
               Bandeja de Cumplimiento: Solicitudes de Apertura de OT y Habilitaciones (Compliance Alerts)
             </h3>
-            <p className="text-xs text-slate-400">
-              Solicitudes enviadas en tiempo real desde Pañol Central y Horas por contratistas no asignados, pedidos de habilitación de operarios y retiros bajo (⚠️ Sin OT).
-            </p>
+            <p className="text-xs text-slate-400">Solicitudes enviadas en tiempo real desde Pañol Central y Horas por contratistas no asignados, habilitaciones y retiros sin OT.</p>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-amber-950 border border-amber-800 text-amber-300 text-xs font-bold">
-            {complianceAlerts.length} pendiente(s)
-          </span>
+          <span className="px-2.5 py-1 rounded-full bg-amber-950 border border-amber-800 text-amber-300 text-xs font-bold">{tableAlerts.length} pendiente(s)</span>
         </div>
 
-        {complianceAlerts.length === 0 ? (
+        {tableAlerts.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
             ✓ No hay solicitudes operativas pendientes de resolución en la base de datos.
           </div>
@@ -204,52 +186,33 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
-                {complianceAlerts.map((alert) => {
-                  const isOtReq = alert.entity_type === 'work_orders'
-                  const isWorkerReq = alert.entity_type === 'workers'
-                  const isSinOtAudit = alert.entity_type === 'inventory_transactions'
-                  const isBajaPanol = isSinOtAudit && String(alert.notes || '').includes('[BAJA_PANOL]')
-                  const isBudgetPendingReq = alert.entity_type === 'work_items'
-                  const isShortage = alert.entity_type === 'stock_shortage'
-                  const isComprasGov = alert.entity_type === 'purchase_orders'
-
+                {tableAlerts.map((alert) => {
+                  const meta = classifyAdminComplianceAlert(alert)
+                  const openExpansionModal = () => {
+                    const matched = expansionAlerts.requested.find((w) => w.id === alert.entity_id)
+                    setActiveExpansionWo(matched || {
+                      id: alert.entity_id, ot_number: 'OT', title: alert.alert_message || 'Solicitud de Ampliación',
+                      ships: alert.ships || null, foreman_review_note: alert.notes || ''
+                    })
+                  }
                   return (
                     <tr key={alert.id} className="hover:bg-slate-800/40 transition-colors">
-                      <td className="py-2.5 px-3 text-slate-400 font-mono text-[11px] whitespace-nowrap">
-                        {alert.created_at ? formatDateAr(alert.created_at) : '—'}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        {isOtReq && <span className="px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 font-bold text-[10px]">➕ Apertura de OT</span>}
-                        {isWorkerReq && <span className="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold text-[10px]">👤 Permiso Pañol (P)</span>}
-                        {isSinOtAudit && <span className={`px-2 py-0.5 rounded border font-bold text-[10px] ${isBajaPanol ? 'bg-rose-950 text-rose-300 border-rose-800' : 'bg-amber-950 text-amber-300 border-amber-800'}`}>{isBajaPanol ? '🗑️ Solicitud Baja Pañol' : '⚠️ Retiro sin OT'}</span>}
-                        {isBudgetPendingReq && <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-600 font-bold text-[10px]">🧾 Nº Presupuesto (María José)</span>}
-                        {isShortage && <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-200 border border-amber-600 font-bold text-[10px]">📉 Faltante / Merma Pañol</span>}
-                        {isComprasGov && <span className="px-2 py-0.5 rounded bg-pink-950 text-pink-200 border border-pink-700 font-bold text-[10px]">🛒 Gobernanza Compras</span>}
-                      </td>
-                      <td className="py-2.5 px-3 font-semibold text-white">
-                        {alert.ships?.name || 'Astillero General'}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-200">
-                        {alert.alert_message}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-400 text-[11px] font-mono">
-                        {alert.notes || '—'}
-                      </td>
+                      <td className="py-2.5 px-3 text-slate-400 font-mono text-[11px] whitespace-nowrap">{alert.created_at ? formatDateAr(alert.created_at) : '—'}</td>
+                      <td className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded border font-bold text-[10px] ${meta.badgeClass}`}>{meta.badgeLabel}</span></td>
+                      <td className="py-2.5 px-3 font-semibold text-white">{alert.ships?.name || 'Astillero General'}</td>
+                      <td className="py-2.5 px-3 text-slate-200">{alert.alert_message}</td>
+                      <td className="py-2.5 px-3 text-slate-400 text-[11px] font-mono">{alert.notes || '—'}</td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        {isWorkerReq ? (
-                          <button
-                            type="button"
-                            onClick={() => handleApproveWorkerPermission(alert)}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs cursor-pointer shadow transition-colors"
-                          >
+                        {meta.isWorkerReq ? (
+                          <button type="button" onClick={() => handleApproveWorkerPermission(alert)} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs cursor-pointer shadow transition-colors">
                             ✓ Habilitar Permiso (P) y Resolver
                           </button>
+                        ) : meta.isExpansion ? (
+                          <button type="button" onClick={openExpansionModal} className="px-3 py-1.5 bg-orange-500 hover:bg-orange-400 text-slate-950 font-black rounded-lg text-xs cursor-pointer shadow transition-colors">
+                            📣 Responder Ampliación
+                          </button>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleResolveComplianceAlert(alert, isOtReq ? 'OT Creada / Asignada' : 'Auditado por Administrador')}
-                            className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg text-xs cursor-pointer shadow transition-colors"
-                          >
+                          <button type="button" onClick={() => handleResolveComplianceAlert(alert, meta.isOtOpening ? 'OT Creada / Asignada' : 'Auditado por Administrador')} className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg text-xs cursor-pointer shadow transition-colors">
                             ✓ Marcar Resuelto
                           </button>
                         )}
@@ -300,32 +263,13 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
                 {pendingRubroMaterials.map((mat) => (
                   <tr key={mat.id} className="hover:bg-slate-800/40">
                     <td className="py-2.5 px-3 font-bold text-white">{mat.name}</td>
+                    <td className="py-2.5 px-3"><span className="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-semibold text-[10px]">{mat.category}</span></td>
+                    <td className="py-2.5 px-3 text-slate-300 font-mono">{mat.unit_measure} • {Math.round(((Number(mat.security_factor) || 1.06) - 1) * 100)}%</td>
                     <td className="py-2.5 px-3">
-                      <span className="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-semibold text-[10px]">
-                        {mat.category}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-300 font-mono">
-                      {mat.unit_measure} • {Math.round(((Number(mat.security_factor) || 1.06) - 1) * 100)}%
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <input
-                        type="text"
-                        defaultValue={mat.suggested_rubro || ''}
-                        id={`rubro-input-${mat.id}`}
-                        className="bg-slate-950 border border-purple-500/50 rounded-lg px-2.5 py-1 text-xs text-purple-200 font-bold uppercase focus:outline-none focus:border-purple-400"
-                      />
+                      <input type="text" defaultValue={mat.suggested_rubro || ''} id={`rubro-input-${mat.id}`} className="bg-slate-950 border border-purple-500/50 rounded-lg px-2.5 py-1 text-xs text-purple-200 font-bold uppercase focus:outline-none focus:border-purple-400" />
                     </td>
                     <td className="py-2.5 px-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const inputEl = document.getElementById(`rubro-input-${mat.id}`)
-                          const val = inputEl ? inputEl.value : mat.suggested_rubro
-                          handleApproveMaterialRubro(mat.id, val)
-                        }}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors"
-                      >
+                      <button type="button" onClick={() => { const el = document.getElementById(`rubro-input-${mat.id}`); handleApproveMaterialRubro(mat.id, el ? el.value : mat.suggested_rubro) }} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors">
                         ✓ Aprobar y Asignar Rubro
                       </button>
                     </td>
@@ -336,6 +280,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
           </div>
         )}
       </div>
+      <ForemanBillingExpansionModal isOpen={Boolean(activeExpansionWo)} onClose={() => setActiveExpansionWo(null)} requestedOrders={activeExpansionWo ? [activeExpansionWo] : []} userName={profile?.full_name || user?.email || 'Jorge Sentis'} moduleRoute="/admin?tab=alertas" onRefresh={() => loadAlertData()} onResolved={() => { setActiveExpansionWo(null); loadAlertData() }} />
     </div>
   )
 }

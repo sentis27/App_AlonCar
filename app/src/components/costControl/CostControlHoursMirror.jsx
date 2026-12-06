@@ -93,9 +93,19 @@ export default function CostControlHoursMirror({
     const val = Number(hoursDraft)
     setEditingHoursLogId(null)
     if (!Number.isFinite(val) || val < 0 || val === log.totalHours) return
+    const h50 = Number(log.hours_extra_50 || 0)
+    const h100 = Number(log.hours_extra_100 || 0)
+    const patch =
+      val >= h50 + h100
+        ? { hours_normal: Number((val - h50 - h100).toFixed(2)), hours_extra_50: h50, hours_extra_100: h100 }
+        : (() => {
+            const next50 = Number(Math.min(val, h50).toFixed(2))
+            const next100 = Number(Math.max(0, val - next50).toFixed(2))
+            return { hours_normal: 0, hours_extra_50: next50, hours_extra_100: next100 }
+          })()
     await onUpdateLaborLog({
       logId: log.id,
-      patch: { hours_normal: val, hours_extra_50: 0, hours_extra_100: 0 },
+      patch,
       previousLog: log,
     })
   }

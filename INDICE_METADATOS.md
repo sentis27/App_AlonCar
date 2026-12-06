@@ -1,7 +1,7 @@
 # Índice de Metadatos — App_AlonCar
 
 > **schema-version:** 1.1
-> **Última actualización:** 2026-11-28
+> **Última actualización:** 2026-12-06
 > **Propósito:** Tabla máquina para consumo exclusivo del Agente IA. Para navegación humana, usar `INDICE_CENTRAL.md`.
 
 ## Vocabularios Controlados
@@ -164,9 +164,9 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | .agents/skills/transversal/piezas-replicables-solucion/SKILL.md | skill | auditar-reglas | primera-vez | transversal | activo | 2026-11-20 | GEMINI.md \| .agents/skills/SKILLS_REGISTRY.md \| docs/02_producto/estandares/08_FEATURES_LOCK.md |
 | mcp-server/index.js | codigo | ninguno | ignorar | fase-1 | activo | 2026-06-14 | docs/01_infraestructura/04_arquitectura_mcp.md |
 | mcp-server/package.json | codigo | ninguno | ignorar | fase-1 | activo | 2026-06-10 | mcp-server/index.js |
-| app/src/pages/ResumenGerencial.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | docs/02_producto/01_decisiones/DEC-022-resumen-gerencial-gs004-comparador-y-remito-alfa.md |
+| app/src/pages/ResumenGerencial.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | docs/02_producto/01_decisiones/DEC-022-resumen-gerencial-gs004-comparador-y-remito-alfa.md |
 | app/src/hooks/useResumenGerencialState.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | app/src/lib/managerialSummaryService.js |
-| app/src/lib/managerialSummaryService.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | app/src/lib/drydockCatalogConstants.js \| app/src/lib/workCostRules.js |
+| app/src/lib/managerialSummaryService.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | app/src/lib/drydockCatalogConstants.js \| app/src/lib/workCostRules.js |
 | app/src/lib/drydockCatalogConstants.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | docs/03_negocio/tarifario_puesta_en_seco_alfa.md |
 | app/src/components/panol/MaterialAutocompleteInput.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | app/src/lib/allocationEngine.js \| app/src/lib/panolConstants.js |
 | app/src/components/panol/GasDeliveryInlinePanel.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | app/src/lib/panolConstants.js |
@@ -181,8 +181,8 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | app/src/lib/canonicalHelpers.js | codigo | ninguno | ignorar | transversal | activo | 2026-11-20 | app/src/lib/workOrdersConstants.js \| app/src/lib/allocationEngine.js |
 | app/src/components/canonical/CanonicalOtBadge.jsx | codigo | ninguno | ignorar | transversal | activo | 2026-11-20 | app/src/lib/canonicalHelpers.js |
 | app/src/components/canonical/CanonicalMaterialPicker.jsx | codigo | ninguno | ignorar | transversal | activo | 2026-11-20 | app/src/lib/canonicalHelpers.js |
-| app/src/pages/ControlGastos.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-27 | app/src/hooks/useCostControlState.js \| docs/02_producto/01_decisiones/DEC-025-reconciliacion-horas-materiales-inbox.md |
-| app/src/lib/costControlEngine.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-27 | app/src/lib/costControlPeriodHelpers.js \| app/src/schemas/costControl.schema.js |
+| app/src/pages/ControlGastos.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | app/src/hooks/useCostControlState.js \| docs/02_producto/01_decisiones/DEC-025-reconciliacion-horas-materiales-inbox.md |
+| app/src/lib/costControlEngine.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | app/src/lib/costControlPeriodHelpers.js \| app/src/schemas/costControl.schema.js |
 | app/src/services/costControlService.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-27 | app/src/lib/costControlEngine.js \| app/src/repositories/costControlReviewsRepository.js |
 | supabase/migrations/0055_cost_control_reviews.sql | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-27 | supabase/rollbacks/0055_cost_control_reviews.down.sql |
 | docs/archivo/skills_referencia/chasis-docker-multiapp/SKILL.md | skill | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-28 | ninguno |

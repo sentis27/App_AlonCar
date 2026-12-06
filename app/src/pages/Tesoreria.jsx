@@ -3,6 +3,7 @@ import { Wallet, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useModuleTab } from '../hooks/useModuleTab'
 import CanonicalActiveSubmoduleBadge from '../components/canonical/CanonicalActiveSubmoduleBadge'
+import Stage3AlertsTray from '../components/canonical/Stage3AlertsTray'
 import TesoreriaDeduccionesPanel from '../components/tesoreria/TesoreriaDeduccionesPanel'
 import TesoreriaCcPanel from '../components/tesoreria/TesoreriaCcPanel'
 import TesoreriaContratadosPanel from '../components/tesoreria/contratados/TesoreriaContratadosPanel'
@@ -83,32 +84,43 @@ export default function Tesoreria() {
     return () => { active = false }
   }, [selectedPeriod, pauseDeductions])
 
+  const tesoreriaTray = (
+    <Stage3AlertsTray scope="tesoreria" capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} />
+  )
+
   if (isContratadosTab) {
     return (
-      <TesoreriaContratadosPanel
-        selectedPeriod={selectedPeriod}
-        onPeriodChange={(nextPeriod) => setSelectedPeriod(nextPeriod)}
-        activeSubmodule={activeSubmodule}
-        canManageCc={canManageCc}
-        actor={actor}
-      />
+      <div className="space-y-4">
+        {tesoreriaTray}
+        <TesoreriaContratadosPanel
+          selectedPeriod={selectedPeriod}
+          onPeriodChange={(nextPeriod) => setSelectedPeriod(nextPeriod)}
+          activeSubmodule={activeSubmodule}
+          canManageCc={canManageCc}
+          actor={actor}
+        />
+      </div>
     )
   }
 
   if (isCcTab) {
     return (
-      <TesoreriaCcPanel
-        selectedPeriod={selectedPeriod}
-        onPeriodChange={(nextPeriod) => setSelectedPeriod(nextPeriod)}
-        activeSubmodule={activeSubmodule}
-        canManageCc={canManageCc}
-        actor={actor}
-      />
+      <div className="space-y-4">
+        {tesoreriaTray}
+        <TesoreriaCcPanel
+          selectedPeriod={selectedPeriod}
+          onPeriodChange={(nextPeriod) => setSelectedPeriod(nextPeriod)}
+          activeSubmodule={activeSubmodule}
+          canManageCc={canManageCc}
+          actor={actor}
+        />
+      </div>
     )
   }
 
   return (
     <div className="space-y-4 font-sans">
+      {tesoreriaTray}
       {/* ZONA 1: CONTEXTO Y ACCIONES PRINCIPALES */}
       <div className="alon-zone-context">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

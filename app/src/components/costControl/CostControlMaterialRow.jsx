@@ -21,6 +21,7 @@ export default function CostControlMaterialRow({
   onBatchUpdate,
   onValidateException,
   onRevokeReview,
+  onRequestClarification,
 }) {
   const [editingDate, setEditingDate] = useState(false)
   const [dateDraft, setDateDraft] = useState(row.dateIso || '')
@@ -245,19 +246,33 @@ export default function CostControlMaterialRow({
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setExceptionReason('')
-                  setEditingException(true)
-                }}
-                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 hover:bg-sky-950 text-sky-300 border border-sky-500/40 font-semibold cursor-pointer"
-                title="Autorizar este retiro sin carga de horas"
-              >
-                ✓ Excepción
-              </button>
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setExceptionReason('')
+                    setEditingException(true)
+                  }}
+                  className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 hover:bg-sky-950 text-sky-300 border border-sky-500/40 font-semibold cursor-pointer"
+                  title="Autorizar este retiro sin carga de horas"
+                >
+                  ✓ Excepción
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onRequestClarification?.({ mode: 'material', row, woObj })
+                  }}
+                  className="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/70 hover:bg-amber-900 text-amber-200 border border-amber-500/40 font-semibold cursor-pointer"
+                  title="Pedir aclaración con resumen combinado de Horas y Materiales"
+                >
+                  💬 Aclarar
+                </button>
+              </div>
             )}
           </div>
         )}

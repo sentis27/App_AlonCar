@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext.jsx'
 import { useModuleTab } from '../hooks/useModuleTab.js'
 import { useCostControlState } from '../hooks/useCostControlState.js'
 import CostControlHeaderAndRadar from '../components/costControl/CostControlHeaderAndRadar.jsx'
 import CostControlMaterialsTable from '../components/costControl/CostControlMaterialsTable.jsx'
 import CostControlHoursMirror from '../components/costControl/CostControlHoursMirror.jsx'
 import CostControlLaborOnlyPanel from '../components/costControl/CostControlLaborOnlyPanel.jsx'
+import CostControlClarificationModal from '../components/costControl/CostControlClarificationModal.jsx'
 import ShipWorkOrderPickerModal from '../components/ShipWorkOrderPickerModal.jsx'
 
 /**
@@ -13,11 +15,14 @@ import ShipWorkOrderPickerModal from '../components/ShipWorkOrderPickerModal.jsx
  * Arquetipo: CARGA_EDICION (Gallo).
  */
 export default function ControlGastos() {
+  const { profile, user } = useAuth()
   const { activeTab, activeSubmodule } = useModuleTab('control-gastos')
   const [pickerModal, setPickerModal] = useState(null)
+  const [clarifyCtx, setClarifyCtx] = useState(null)
+  const [clarifyFeedback, setClarifyFeedback] = useState('')
   const [hideMigrationBanner, setHideMigrationBanner] = useState(false)
 
-  const state = useCostControlState({ pauseRealtime: Boolean(pickerModal) })
+  const state = useCostControlState({ pauseRealtime: Boolean(pickerModal || clarifyCtx) })
   const { snapshot, raw, warnings, filteredMaterialRows, focusedRow, activeContractorEntity } = state
   const kpis = snapshot?.kpis || {}
 
@@ -52,10 +57,10 @@ export default function ControlGastos() {
         </div>
       )}
 
-      {state.feedbackMsg && (
+      {(state.feedbackMsg || clarifyFeedback) && (
         <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-500/60 text-emerald-200 text-xs font-bold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{state.feedbackMsg}</span>
+          <span>{clarifyFeedback || state.feedbackMsg}</span>
         </div>
       )}
 
@@ -104,6 +109,7 @@ export default function ControlGastos() {
               onBatchUpdate={state.updateMaterialsBatch}
               onValidateException={state.validateMaterialException}
               onRevokeReview={state.revokeReview}
+              onRequestClarification={setClarifyCtx}
               saving={state.saving}
             />
           </div>
@@ -148,8 +154,19 @@ export default function ControlGastos() {
           saving={state.saving}
           onApproveLaborOnly={state.approveLaborOnlyRow}
           onRevokeReview={state.revokeReview}
+          onRequestClarification={setClarifyCtx}
         />
       )}
+
+      <CostControlClarificationModal
+        isOpen={Boolean(clarifyCtx)}
+        context={clarifyCtx}
+        periodKey={state.periodKey}
+        laborLogs={raw.laborLogs}
+        actor={profile?.full_name || user?.email || 'Jorge Sentis'}
+        onClose={() => setClarifyCtx(null)}
+        onSubmitted={(msg) => setClarifyFeedback(msg)}
+      />
 
       <ShipWorkOrderPickerModal
         isOpen={Boolean(pickerModal)}

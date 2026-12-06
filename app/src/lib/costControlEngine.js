@@ -49,6 +49,12 @@ function indexLaborByPeriod(logs = [], periodKey, workerLookup, shipsById, wosBy
   const byKey = new Map()
   const otTitleIndex = new Map()
   for (const log of logs || []) {
+    if (
+      String(log.work_type || '').toUpperCase() === 'CONTROL' ||
+      String(log.approval_status || '').toUpperCase() === 'R'
+    ) {
+      continue
+    }
     const dateIso = toArIsoDate(log.date_logged)
     if (!dateIso || getQuincenaKeyFromDate(dateIso) !== periodKey) continue
     const { entity } = resolveContractorEntity({ workerId: log.worker_id, workerName: log.worker_name }, workerLookup)
@@ -145,6 +151,7 @@ export function buildCostControlSnapshot({
   const matPresentKeySet = new Set()
 
   for (const tx of transactions || []) {
+    if (tx.is_deletion_requested) continue
     const dateIso = toArIsoDate(tx.transaction_date || tx.created_at)
     if (!dateIso || getQuincenaKeyFromDate(dateIso) !== range.periodKey) continue
     if (tx.movement_type && NON_WITHDRAWAL_RE.test(String(tx.movement_type).trim())) continue
@@ -221,4 +228,8 @@ export function buildCostControlSnapshot({
   }
 
   return { periodKey: range.periodKey, prevPeriodKey, range, prevRange, materialRows, thirdPartyMaterialRows, contractorQueue, laborOnlyRows, kpis }
+}
+
+export function countOpenCostControlDeviations(snapshot) {
+  return Number(snapshot?.kpis?.pendingLines || 0)
 }
