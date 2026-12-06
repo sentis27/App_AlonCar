@@ -31,6 +31,8 @@ export const WorkerSchema = z
     notification_enabled: z.boolean().optional(),
     contract_type: z.string().nullable().optional(),
     contract_start_date: z.string().nullable().optional(),
+    inactive_from_date: z.string().nullable().optional(),
+    dni_not_required: z.boolean().default(false),
     notes: z.string().nullable().optional(),
     created_at: z.string().optional(),
     updated_at: z.string().optional(),

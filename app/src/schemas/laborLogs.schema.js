@@ -30,6 +30,10 @@ export const LaborLogSchema = z
     notes: z.string().nullable().optional(),
     review_reason: z.string().nullable().optional(),
     worker_response: z.string().nullable().optional(),
+    review_thread: z.array(z.any()).optional(),
+    review_opened_by: z.string().nullable().optional(),
+    review_resolved_by: z.string().nullable().optional(),
+    review_resolved_at: z.string().nullable().optional(),
     cell_formulas: z.record(z.string(), z.string()).nullable().optional(),
     created_at: z.string().optional(),
   })

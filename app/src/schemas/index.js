@@ -10,7 +10,8 @@ import { PurchaseOrderSchema } from './purchases.schema.js'
 import { ContractorPrcRegistrySchema } from './prcRegistry.schema.js'
 import { ContractorCcMovementSchema, ContractorSettlementClosureSchema } from './contractorCc.schema.js'
 import { AuditLogSchema } from './auditLogs.schema.js'
-import { CostControlReviewSchema } from './costControl.schema.js'
+import { CostControlReviewSchema, CostControlClarificationSchema } from './costControl.schema.js'
+import { FacialClockUploadSchema, FacialClockRecordSchema } from './facialClock.schema.js'
 import { ShipVisitSchema, ShipVisitPaymentSchema } from './shipVisits.schema.js'
 
 const TRAP_KEYS_REGISTRY = new WeakMap()
@@ -38,6 +39,9 @@ registerTrapKeys(ContractorCcMovementSchema, ['notes', 'monto', 'importe'], 'Usa
 registerTrapKeys(ContractorSettlementClosureSchema, ['notes', 'monto'], 'Usar "observations" y "net_payable_ars" en contractor_settlement_closures.')
 registerTrapKeys(ShipVisitSchema, ['visit_number', 'codigo_visita'], 'Usar "visit_seq" y "visit_code" en ship_visits.')
 registerTrapKeys(ShipVisitPaymentSchema, ['monto', 'cuota'], 'Usar "amount" e "installment_number" en ship_visit_payments.')
+registerTrapKeys(FacialClockUploadSchema, ['fecha', 'archivo'], 'Usar "upload_date" y "file_name" en facial_clock_uploads.')
+registerTrapKeys(FacialClockRecordSchema, ['empleado', 'entrada', 'salida'], 'Usar "worker_name", "entry_time" y "exit_time".')
+registerTrapKeys(CostControlClarificationSchema, ['notes', 'mensaje'], 'Usar "question" y "response" en cost_control_clarifications.')
 
 /**
  * Detecta instancias de eventos React/DOM o cadenas `[object Object]` antes de persistir (SKL-015).
@@ -154,3 +158,4 @@ export * from './complianceAlerts.schema.js'
 export * from './auditLogs.schema.js'
 export * from './profiles.schema.js'
 export * from './costControl.schema.js'
+export * from './facialClock.schema.js'

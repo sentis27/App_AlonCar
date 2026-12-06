@@ -83,3 +83,29 @@ export const CostControlReviewSchema = z
       })
     }
   })
+
+export const CLARIFICATION_STATUSES = ['PENDIENTE', 'RESPONDIDO', 'CERRADO']
+
+export const CostControlClarificationSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    period_key: z.string().trim().regex(/^\d{4}-\d{2}-(1Q|2Q)$/, 'period_key debe tener formato YYYY-MM-1Q o 2Q'),
+    review_key: z.string().trim().min(1, 'review_key es obligatorio'),
+    ship_id: z.string().uuid().nullable().optional(),
+    work_order_id: z.string().uuid().nullable().optional(),
+    worker_id: z.string().uuid().nullable().optional(),
+    contractor_name: z.string().nullable().optional(),
+    target_role: z.string().trim().min(1, 'target_role es obligatorio'),
+    target_person: z.string().nullable().optional(),
+    hours_summary: z.string().nullable().optional(),
+    materials_summary: z.string().nullable().optional(),
+    question: z.string().trim().min(1, 'La consulta es obligatoria'),
+    response: z.string().nullable().optional(),
+    status: z.enum(CLARIFICATION_STATUSES).default('PENDIENTE'),
+    requested_by: z.string().nullable().optional(),
+    responded_by: z.string().nullable().optional(),
+    responded_at: z.string().nullable().optional(),
+    created_at: z.string().optional(),
+    updated_at: z.string().optional(),
+  })
+  .passthrough()
