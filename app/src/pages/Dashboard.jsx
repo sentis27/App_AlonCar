@@ -21,7 +21,9 @@ import {
   fetchDashboardStatsService,
   fetchMacroVariablesService
 } from '../lib/dashboardService'
+import { fetchDashboardShipWorkflowService } from '../services/dashboardShipWorkflowService'
 import { useSupabaseRealtimeRefresh } from '../hooks/useSupabaseRealtimeRefresh'
+import DashboardShipWorkflowAlertsCard from '../components/dashboard/DashboardShipWorkflowAlertsCard'
 import MariaJoseBudgetAlertsCard from '../components/workOrders/MariaJoseBudgetAlertsCard'
 import MariaJoseContractAlertsCard from '../components/personal/MariaJoseContractAlertsCard'
 import BillingExpansionAlertsCard from '../components/workOrders/BillingExpansionAlertsCard'
@@ -36,7 +38,7 @@ const MONTH_NAMES = [
 ]
 
 export default function Dashboard() {
-  const { profile, user } = useAuth()
+  const { profile, user, orgRole, capabilities } = useAuth()
   const [stats, setStats] = useState({ shipsCount: 0, otsCount: 0, materialsCount: 0, hoursCount: 0 })
   const [loading, setLoading] = useState(true)
 
@@ -55,11 +57,12 @@ export default function Dashboard() {
   const [zeroCostAlerts, setZeroCostAlerts] = useState(null)
   const [comprasDeptAlerts, setComprasDeptAlerts] = useState(null)
   const [billingExpansionAlerts, setBillingExpansionAlerts] = useState({ requested: [], resolved: [] })
+  const [shipWorkflowData, setShipWorkflowData] = useState(null)
 
   const loadAllDashboard = useCallback(async ({ silent = false } = {}) => {
     try {
       if (!silent) setLoading(true)
-      const [statsData, macroData, budgetData, remitoBudgetData, contractData, zeroCostData, comprasAlertsData, expansionData] = await Promise.all([
+      const [statsData, macroData, budgetData, remitoBudgetData, contractData, zeroCostData, comprasAlertsData, expansionData, workflowData] = await Promise.all([
         fetchDashboardStatsService(),
         fetchMacroVariablesService(),
         fetchPendingBudgetAlertsForMariaService(),
@@ -67,7 +70,8 @@ export default function Dashboard() {
         fetchPendingContractAlertsForMariaService({ syncFirst: !silent }),
         fetchDashboardZeroCostAlerts(),
         fetchComprasDepartmentAlertsService(),
-        fetchBillingExpansionAlertsService()
+        fetchBillingExpansionAlertsService(),
+        fetchDashboardShipWorkflowService()
       ])
 
       setStats(statsData)
@@ -87,6 +91,7 @@ export default function Dashboard() {
       setZeroCostAlerts(zeroCostData)
       setComprasDeptAlerts(comprasAlertsData)
       setBillingExpansionAlerts(expansionData)
+      setShipWorkflowData(workflowData)
     } catch (err) {
       console.warn('Error cargando métricas del Dashboard:', err)
     } finally {
@@ -208,6 +213,8 @@ export default function Dashboard() {
           )
         })}
       </div>
+
+      <DashboardShipWorkflowAlertsCard data={shipWorkflowData} profile={profile} orgRole={orgRole} capabilities={capabilities} user={user} onUpdated={() => loadAllDashboard({ silent: true })} />
 
       <BillingExpansionAlertsCard
         requested={billingExpansionAlerts.requested}

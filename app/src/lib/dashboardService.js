@@ -18,6 +18,12 @@ export const DASHBOARD_REALTIME_TABLES = [
   'inventory_transactions',
   'purchase_orders',
   'third_party_services',
+  'ship_visits',
+  'ship_stays',
+  'ship_documents',
+  'owners',
+  'contractor_prc_registry',
+  'workflow_trigger_actions',
 ]
 
 export const ADMIN_DASHBOARD_REALTIME_TABLES = [
@@ -30,6 +36,9 @@ export const ADMIN_DASHBOARD_REALTIME_TABLES = [
   'work_orders',
   'workers',
   'macro_variables',
+  'ship_visits',
+  'workflow_trigger_actions',
+  'workflow_task_handoffs',
 ]
 
 /**

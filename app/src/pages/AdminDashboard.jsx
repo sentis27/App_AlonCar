@@ -17,6 +17,7 @@ import AdminRolesMatrixPanel from '../components/admin/AdminRolesMatrixPanel.jsx
 import AdminMacroPanel from '../components/admin/AdminMacroPanel.jsx'
 import AdminMaterialPricingPolicyCard from '../components/admin/AdminMaterialPricingPolicyCard.jsx'
 import AdminAlertsCompliancePanel from '../components/admin/AdminAlertsCompliancePanel.jsx'
+import AdminWorkflowTriggersMatrixPanel from '../components/admin/AdminWorkflowTriggersMatrixPanel.jsx'
 import AiGovernancePanel from '../components/AiGovernancePanel.jsx'
 import ComprasSettingsPanel from '../components/ComprasSettingsPanel.jsx'
 import TradesManagementPanel from '../components/TradesManagementPanel.jsx'
@@ -141,7 +142,12 @@ export default function AdminDashboard() {
           <AdminMacroPanel />
         </div>
       )}
-      {activeTab === 'alertas' && <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />}
+      {activeTab === 'alertas' && (
+        <div className="space-y-6">
+          <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />
+          <AdminWorkflowTriggersMatrixPanel />
+        </div>
+      )}
       {activeTab === 'ia' && <AiGovernancePanel />}
       {activeTab === 'compras' && <ComprasSettingsPanel />}
       {activeTab === 'rubros' && <TradesManagementPanel />}
