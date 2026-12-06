@@ -23,10 +23,11 @@ import { buildPrcLookupMaps, evaluateWorkItemPrcEligibility, formatPrcNumberLabe
 import { duplicateWorkItemWithSyncService } from '../lib/workOrderHeaderSync.js'
 import { WO_GRID_COLUMNS, filterUnifiedRows, calculateWorkOrderStats, computeOtMetricsAndDates, buildContractorCatalog, buildUnifiedRows, isRowLockedDec011, hasThirdPartyPermission } from '../lib/workOrdersConstants.js'
 import { isMergedWorkOrder } from '../lib/workOrderUnificationEngine.js'
+import { filterExpansionOrdersForViewer } from '../lib/billingExpansionRules.js'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 
 export default function WorkOrders() {
-  const { user, profile } = useAuth()
+  const { user, profile, orgRole, capabilities } = useAuth()
 
   // Datos principales
   const [ships, setShips] = useState([])
@@ -40,7 +41,7 @@ export default function WorkOrders() {
   const [purchaseOrders, setPurchaseOrders] = useState([])
   const [prcRegistry, setPrcRegistry] = useState([])
   const [macroVariables, setMacroVariables] = useState([])
-  const [pendingPrcConfirm, setPendingPrcConfirm] = useState(null)
+  const [pendingPrcConfirm, setPendingPrcConfirm] = useState(null); const [visitContext, setVisitContext] = useState({ shipVisits: [], shipStays: [] })
   const [loading, setLoading] = useState(true)
   const [statusMessage, setStatusMessage] = useState(null)
 
@@ -76,11 +77,9 @@ export default function WorkOrders() {
   const [submittingCloseTree, setSubmittingCloseTree] = useState(false)
   const [submittingReopen, setSubmittingReopen] = useState(false)
   const [isBillingExpansionOpen, setIsBillingExpansionOpen] = useState(false)
-  const requestedBillingExpansions = useMemo(() => workOrders.filter((w) => w.foreman_review_status === 'REQUESTED'), [workOrders])
+  const expansionView = useMemo(() => filterExpansionOrdersForViewer({ requested: workOrders.filter((w) => w.foreman_review_status === 'REQUESTED'), profile, orgRole, capabilities }), [workOrders, profile, orgRole, capabilities])
 
-  const showWoGridFeedback = useCallback((type, text) => {
-    setStatusMessage({ type, text }); setTimeout(() => setStatusMessage(null), 3500)
-  }, [])
+  const showWoGridFeedback = useCallback((type, text) => { setStatusMessage({ type, text }); setTimeout(() => setStatusMessage(null), 3500) }, [])
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
     try {
@@ -89,7 +88,7 @@ export default function WorkOrders() {
       setShips(d.ships); setWorkOrders(d.workOrders); setWorkItems(d.workItems)
       setWorkers(d.workers); setTemplates(d.templates); setThirdPartyServices(d.thirdPartyServices)
       setLaborLogs(d.laborLogs); setInventoryTx(d.inventoryTx); setPurchaseOrders(d.purchaseOrders)
-      setPrcRegistry(d.prcRegistry || []); setMacroVariables(d.macroVariables || [])
+      setPrcRegistry(d.prcRegistry || []); setMacroVariables(d.macroVariables || []); setVisitContext({ shipVisits: d.shipVisits || [], shipStays: d.shipStays || [] })
     } catch (err) {
       showWoGridFeedback('error', 'Error al cargar datos de OTs: ' + err.message)
     } finally { if (!silent) setLoading(false) }
@@ -97,7 +96,7 @@ export default function WorkOrders() {
 
   useSupabaseRealtimeRefresh({
     channelName: 'work_orders_live',
-    tables: ['work_orders', 'work_items', 'ships', 'workers', 'ot_templates', 'third_party_services', 'contractor_prc_registry', 'labor_logs', 'inventory_transactions', 'purchase_orders'],
+    tables: ['work_orders', 'work_items', 'ships', 'ship_visits', 'ship_stays', 'workers', 'ot_templates', 'third_party_services', 'contractor_prc_registry', 'labor_logs', 'inventory_transactions', 'purchase_orders'],
     onSync: () => loadData({ silent: true }),
     pauseWhen: Boolean(inlineWoEdit || isWorkModalOpen || separatingRow || isThirdPartyCascadeOpen || editingThirdParty || isTemplateModalOpen || closingTreeWo || reopeningWo || unifyingWo || pendingPrcConfirm)
   })
@@ -256,7 +255,7 @@ export default function WorkOrders() {
           setTabFilter('unificado', 'selectedStatusFilter', nextStatus)
           if (activeMainTab !== 'unificado') setActiveMainTab('unificado')
         }}
-        pendingBillingExpansionsCount={requestedBillingExpansions.length}
+        pendingBillingExpansionsCount={expansionView.access.canRespond ? expansionView.requested.length : 0}
         onOpenBillingExpansionModal={() => setIsBillingExpansionOpen(true)}
       />
 
@@ -310,7 +309,7 @@ export default function WorkOrders() {
       {/* MODAL CANÓNICO DE CIERRE DE ÁRBOL, REAPERTURA & UNIFICACIÓN */}
       <CloseWorkOrderTreeModal isOpen={Boolean(closingTreeWo)} onClose={() => setClosingTreeWo(null)} wo={closingTreeWo} items={closingTreeWo ? (itemsByWoMap[closingTreeWo.id] || []) : []} onConfirm={handleConfirmCloseTree} loading={submittingCloseTree} />
       <ReopenWorkOrderModal isOpen={Boolean(reopeningWo)} onClose={() => setReopeningWo(null)} wo={reopeningWo} items={reopeningWo ? (itemsByWoMap[reopeningWo.id] || []) : []} onConfirm={handleConfirmReopenWo} loading={submittingReopen} />
-      <ForemanBillingExpansionModal isOpen={isBillingExpansionOpen} onClose={() => setIsBillingExpansionOpen(false)} requestedOrders={requestedBillingExpansions} userName={profile?.full_name || user?.email || 'Jefe de Obra'} onResolved={async (wo) => { await loadData({ silent: true }); showWoGridFeedback('success', `Ampliación comercial de ${wo.ot_number || 'OT'} enviada a Gerencia.`) }} />
+      <ForemanBillingExpansionModal isOpen={isBillingExpansionOpen} onClose={() => setIsBillingExpansionOpen(false)} requestedOrders={expansionView.requested} userName={profile?.full_name || user?.email || 'Jefe de Obra'} moduleRoute="/ots" onRefresh={() => loadData({ silent: true })} onResolved={async (wo) => { await loadData({ silent: true }); showWoGridFeedback('success', `Ampliación de ${wo.ot_number || 'OT'} cerrada para Jefe de Obra y Admin.`) }} />
       {unifyingWo && (
         <WorkOrderUnifyModal key={unifyingWo.id} sourceWo={unifyingWo} ships={ships} workOrders={workOrders} workItems={workItems} user={user} onClose={() => setUnifyingWo(null)} onSuccess={() => loadData()} showFeedback={showWoGridFeedback} />
       )}
@@ -339,7 +338,7 @@ export default function WorkOrders() {
       />
 
       {/* CONTENEDOR INTEGRAL DE MODALES */}
-      <WorkOrdersModalsContainer isWorkModalOpen={isWorkModalOpen} setIsWorkModalOpen={setIsWorkModalOpen} editingWorkItem={editingWorkItem} preselectedWo={preselectedWo} separatingRow={separatingRow} setSeparatingRow={setSeparatingRow} isThirdPartyCascadeOpen={isThirdPartyCascadeOpen} setIsThirdPartyCascadeOpen={setIsThirdPartyCascadeOpen} editingThirdParty={editingThirdParty} setEditingThirdParty={setEditingThirdParty} selectedWoDetail={selectedWoDetail} setSelectedWoDetail={setSelectedWoDetail} isTemplateModalOpen={isTemplateModalOpen} setIsTemplateModalOpen={setIsTemplateModalOpen} templatePickerFromForm={templatePickerFromForm} setTemplatePickerFromForm={setTemplatePickerFromForm} ships={ships} workOrders={workOrders} workItems={workItems} templates={templates} workers={workers} foremenList={foremenList} contractorCatalog={contractorCatalog} activeExecutionRows={activeExecutionRows} itemsByWoMap={itemsByWoMap} otMetricsAndDatesMap={otMetricsAndDatesMap} thirdPartyByItemMap={thirdPartyByItemMap} prcMaps={prcMaps} prcRegistry={prcRegistry} macroVariables={macroVariables} user={user} loadData={loadData} showWoGridFeedback={showWoGridFeedback} onOpenNewWorkModal={handleOpenNewWorkModal} onOpenSeparateModal={handleOpenSeparateModal} onOpenUnifyModal={(wo) => wo && setUnifyingWo(wo)} />
+      <WorkOrdersModalsContainer isWorkModalOpen={isWorkModalOpen} setIsWorkModalOpen={setIsWorkModalOpen} editingWorkItem={editingWorkItem} preselectedWo={preselectedWo} separatingRow={separatingRow} setSeparatingRow={setSeparatingRow} isThirdPartyCascadeOpen={isThirdPartyCascadeOpen} setIsThirdPartyCascadeOpen={setIsThirdPartyCascadeOpen} editingThirdParty={editingThirdParty} setEditingThirdParty={setEditingThirdParty} selectedWoDetail={selectedWoDetail} setSelectedWoDetail={setSelectedWoDetail} isTemplateModalOpen={isTemplateModalOpen} setIsTemplateModalOpen={setIsTemplateModalOpen} templatePickerFromForm={templatePickerFromForm} setTemplatePickerFromForm={setTemplatePickerFromForm} ships={ships} shipVisits={visitContext.shipVisits} shipStays={visitContext.shipStays} workOrders={workOrders} workItems={workItems} templates={templates} workers={workers} foremenList={foremenList} contractorCatalog={contractorCatalog} activeExecutionRows={activeExecutionRows} itemsByWoMap={itemsByWoMap} otMetricsAndDatesMap={otMetricsAndDatesMap} thirdPartyByItemMap={thirdPartyByItemMap} prcMaps={prcMaps} prcRegistry={prcRegistry} macroVariables={macroVariables} profile={profile} orgRole={orgRole} capabilities={capabilities} user={user} loadData={loadData} showWoGridFeedback={showWoGridFeedback} onOpenNewWorkModal={handleOpenNewWorkModal} onOpenSeparateModal={handleOpenSeparateModal} onOpenUnifyModal={(wo) => wo && setUnifyingWo(wo)} />
     </div>
   )
 }

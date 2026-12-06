@@ -98,28 +98,48 @@ export function isShipExemptFromLocationLock(ship) {
     || cleanShipName(ship.name || '').toUpperCase() === SHIP_EXEMPT_FROM_LOCATION_LOCK
 }
 
-/** Candado `/ots`: exige visita `EN_ASTILLERO` + estadía abierta, salvo buque `ASTILLERO`. */
-export function evaluateOtOpeningEligibility({ ship, activeVisit = null, activeStay = null }) {
+/** Habilita apertura excepcional de OTs post-zarpe (Jorge Sentís / Admin) para desdoblar costos. */
+export function canUserOpenPostZarpeOt({ profile = null, orgRole = null, capabilities = null } = {}) {
+  if (capabilities?.isMasterAdmin === true) return true
+  if (String(orgRole?.security_level || '').trim().toUpperCase() === 'ADMINISTRADOR') return true
+  const roleKey = String(orgRole?.role_key || profile?.role_key || '').trim().toUpperCase()
+  if (['ADMIN_GENERAL', 'SUPERVISION_OBRA', 'SUPERVISOR_COMPRAS'].includes(roleKey)) return true
+  return /\bJORGE\b/i.test(String(orgRole?.holder_name || profile?.full_name || ''))
+}
+
+/** Resuelve visita activa, estadía abierta y última visita zarpada pendiente de cobro de un barco. */
+export function resolveShipVisitContext({ ship, shipVisits = [], shipStays = [] }) {
+  const shipId = typeof ship === 'string' ? ship : (ship?.id || null)
+  if (!shipId) return { activeVisit: null, activeStay: null, departedVisit: null }
+  const shipRows = (shipVisits || []).filter((v) => v && String(v.ship_id) === String(shipId))
+  const activeVisit = shipRows.find((v) => v.status === 'EN_ASTILLERO') || null
+  const activeStay = (shipStays || []).find(
+    (st) => st && String(st.ship_id) === String(shipId) && !st.end_date && (activeVisit ? (!st.ship_visit_id || st.ship_visit_id === activeVisit.id) : true)
+  ) || null
+  const departedVisit = activeVisit ? null : shipRows
+    .filter((v) => v.status === 'ZARPADO_PENDIENTE_COBRO')
+    .sort((a, b) => (Number(b.visit_seq) || 0) - (Number(a.visit_seq) || 0))[0] || null
+  return { activeVisit, activeStay, departedVisit }
+}
+
+/** Candado `/ots`: exige visita `EN_ASTILLERO` + estadía abierta, salvo `ASTILLERO` o excepción post-zarpe Jorge/Admin. */
+export function evaluateOtOpeningEligibility({ ship, activeVisit = null, activeStay = null, departedVisit = null, canOverrideDeparted = false }) {
   if (!ship) return { allowed: false, exempt: false, reason: 'Seleccioná un barco válido.' }
-  if (isShipExemptFromLocationLock(ship)) {
-    return { allowed: true, exempt: true, reason: '', defaultForemanName: DEFAULT_VISIT_FOREMAN_NAME, shipVisitId: null }
-  }
+  if (isShipExemptFromLocationLock(ship)) return { allowed: true, exempt: true, reason: '', defaultForemanName: DEFAULT_VISIT_FOREMAN_NAME, shipVisitId: null }
   const hasActiveStay = Boolean(activeStay && !activeStay.end_date && String(activeStay.location || '').trim())
-  if (!activeVisit || activeVisit.status !== 'EN_ASTILLERO' || !hasActiveStay) {
-    return {
-      allowed: false, exempt: false,
-      reason: 'Prohibido abrir OT: el barco no tiene una visita ni locación/estadía activa asignada en /barcos.',
-    }
+  if (activeVisit?.status === 'EN_ASTILLERO' && hasActiveStay) {
+    return { allowed: true, exempt: false, overrideDeparted: false, reason: '', defaultForemanName: activeVisit.foreman_name || DEFAULT_VISIT_FOREMAN_NAME, shipVisitId: activeVisit.id, visitCode: activeVisit.visit_code, activeLocation: cleanLocation(activeStay.location) }
   }
-  return {
-    allowed: true, exempt: false, reason: '',
-    defaultForemanName: activeVisit.foreman_name || DEFAULT_VISIT_FOREMAN_NAME,
-    shipVisitId: activeVisit.id, visitCode: activeVisit.visit_code, activeLocation: cleanLocation(activeStay.location),
+  if (departedVisit?.status === 'ZARPADO_PENDIENTE_COBRO') {
+    return canOverrideDeparted
+      ? { allowed: true, exempt: false, overrideDeparted: true, isDeparted: true, reason: 'Excepción Jorge / Admin: barco zarpado pendiente de cobro habilitado para desdoblar costos antes del cierre.', defaultForemanName: departedVisit.foreman_name || DEFAULT_VISIT_FOREMAN_NAME, shipVisitId: departedVisit.id, visitCode: departedVisit.visit_code, activeLocation: SHIP_LOCATION_ZARPE }
+      : { allowed: false, exempt: false, isDeparted: true, visitCode: departedVisit.visit_code, reason: 'Prohibido abrir OT: el barco ya zarpó (pendiente de cobro). Solo Jorge Sentís / Administración puede abrir una OT post-zarpe para desdoblar costos.' }
   }
+  return { allowed: false, exempt: false, reason: 'Prohibido abrir OT: el barco no tiene una visita ni locación/estadía activa asignada en /barcos.' }
 }
 
 /** Numeración de OT reiniciada por visita (`OT-1..N`). */
-export function getNextOtNumberForVisit(workOrders = [], { shipVisitId = null, shipId = null } = {}) {
+export function getNextOtNumberForVisit(workOrders = [], { shipVisitId = null, shipId = null, offset = 0 } = {}) {
   const scoped = (workOrders || []).filter((wo) =>
     wo && (shipVisitId ? wo.ship_visit_id === shipVisitId : wo.ship_id === shipId && !wo.ship_visit_id)
   )
@@ -128,7 +148,7 @@ export function getNextOtNumberForVisit(workOrders = [], { shipVisitId = null, s
     const num = match ? Number(match[1]) : 0
     return Number.isFinite(num) ? Math.max(max, num) : max
   }, 0)
-  return `OT-${maxNum + 1}`
+  return `OT-${maxNum + 1 + (Number(offset) || 0)}`
 }
 
 /** Evalúa datos faltantes de buque y armador respetando campos marcados en `na_fields`. */

@@ -100,16 +100,16 @@ export async function transferWorkOrderToNewOtService({
   const normalizedTitle = normalizeOtTitleKey(newOtTitle)
   if (!normalizedTitle) throw new Error('Ingresá el nombre de la nueva OT.')
 
-  await assertNoDuplicateOtTitleInDb({ shipId: sourceWo.ship_id, title: normalizedTitle })
+  await assertNoDuplicateOtTitleInDb({ shipId: sourceWo.ship_id, shipVisitId: sourceWo.ship_visit_id ?? undefined, title: normalizedTitle })
 
   const summary = await fetchWorkOrderTransferSummaryService(sourceWo.id)
   const newOtNum = typeof getNextOtNumberForShip === 'function'
-    ? getNextOtNumberForShip(sourceWo.ship_id)
+    ? getNextOtNumberForShip(sourceWo.ship_id, sourceWo.ship_visit_id || null)
     : `OT-${Date.now()}`
   const nowIso = new Date().toISOString()
 
   const { data: createdWo, error: createErr } = await workOrdersRepository.insertOne({
-    ship_id: sourceWo.ship_id,
+    ship_id: sourceWo.ship_id, ship_visit_id: sourceWo.ship_visit_id || null,
     ot_number: newOtNum,
     title: normalizedTitle,
     description: sourceWo.description || null,
@@ -176,12 +176,12 @@ export async function separateWorkItemCompleteService({
   if (separateForm.mode === 'new_ot') {
     const newTitle = normalizeOtTitleKey(separateForm.new_ot_title)
     if (!newTitle) throw new Error('Ingresá el nombre de la nueva OT.')
-    await assertNoDuplicateOtTitleInDb({ shipId, title: newTitle })
+    await assertNoDuplicateOtTitleInDb({ shipId, shipVisitId: sourceWo?.ship_visit_id ?? undefined, title: newTitle })
 
-    const newOtNum = getNextOtNumberForShip(shipId)
+    const newOtNum = getNextOtNumberForShip(shipId, sourceWo?.ship_visit_id || null)
     const originNote = `[${timestamp} - Separación por ${author}]: Independizada desde ${sourceWo?.ot_number} (${sourceWo?.title}). Motivo: ${separateForm.reason.trim()}`
     const { data: createdWo, error: createWoErr } = await workOrdersRepository.insertOne({
-      ship_id: shipId,
+      ship_id: shipId, ship_visit_id: sourceWo?.ship_visit_id || null,
       ot_number: newOtNum,
       title: newTitle,
       description: separatingRow.description || null,

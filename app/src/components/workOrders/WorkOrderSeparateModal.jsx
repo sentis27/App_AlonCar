@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { GitBranch, X, Plus, ArrowRight, AlertTriangle } from 'lucide-react'
-import { getNextOtNumberForShip } from '../../lib/workOrdersConstants'
+import { getNextOtNumberForVisit } from '../../lib/shipVisitsEngine'
 import { buildStandardShipWorkOrdersCatalog, findDuplicateOtNameConflict } from '../../lib/workOrderUnificationEngine'
 import { fetchWorkOrderTransferSummaryService } from '../../lib/workOrderSummaryService'
 import { separateWorkItemService } from '../../lib/workOrdersService'
@@ -17,15 +17,17 @@ export default function WorkOrderSeparateModal({
 }) {
   const shipId = separatingRow?.wo?.ship_id
   const sourceWoId = separatingRow?.work_order_id || null
+  const sourceVisitId = separatingRow?.wo?.ship_visit_id ?? null
 
   const existingTargets = useMemo(() => {
     if (!separatingRow || !shipId) return []
     return buildStandardShipWorkOrdersCatalog(workOrders, workItems, {
       shipId,
+      shipVisitId: sourceVisitId ?? undefined,
       includeEliminated: false,
       includeClosed: true
     }).filter((w) => String(w.id) !== String(sourceWoId))
-  }, [separatingRow, shipId, sourceWoId, workOrders, workItems])
+  }, [separatingRow, shipId, sourceWoId, sourceVisitId, workOrders, workItems])
 
   const [separateForm, setSeparateForm] = useState(() => {
     const firstLine = separatingRow?.description
@@ -35,7 +37,7 @@ export default function WorkOrderSeparateModal({
       mode: 'new_ot',
       ot_creation_type: 'libre',
       selected_template_id: '',
-      new_ot_number: getNextOtNumberForShip(workOrders, shipId),
+      new_ot_number: getNextOtNumberForVisit(workOrders, { shipVisitId: sourceVisitId, shipId }),
       new_ot_title: firstLine,
       target_existing_wo_id: existingTargets[0]?.id || '',
       migrate_all_wo_costs: true,
@@ -69,7 +71,9 @@ export default function WorkOrderSeparateModal({
 
   const duplicateConflict = useMemo(() => {
     if (!separatingRow || separateForm.mode !== 'new_ot' || !shipId) return null
-    return findDuplicateOtNameConflict(workOrders, workItems, shipId, separateForm.new_ot_title)
+    return findDuplicateOtNameConflict(workOrders, workItems, shipId, separateForm.new_ot_title, null, {
+      shipVisitId: separatingRow?.wo?.ship_visit_id ?? undefined
+    })
   }, [separatingRow, separateForm.mode, separateForm.new_ot_title, shipId, workOrders, workItems])
 
   if (!separatingRow) return null
@@ -87,7 +91,7 @@ export default function WorkOrderSeparateModal({
         separateForm,
         separatingRow,
         user,
-        getNextOtNumberForShip: (sId) => getNextOtNumberForShip(workOrders, sId),
+        getNextOtNumberForShip: (sId, visitId) => getNextOtNumberForVisit(workOrders, { shipVisitId: visitId ?? sourceVisitId, shipId: sId }),
         workOrders
       })
       onClose?.()

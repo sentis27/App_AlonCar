@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Combine, X, ArrowRight, AlertTriangle, Plus } from 'lucide-react'
-import { getNextOtNumberForShip } from '../../lib/workOrdersConstants'
+import { getNextOtNumberForVisit } from '../../lib/shipVisitsEngine'
 import { buildStandardShipWorkOrdersCatalog, findDuplicateOtNameConflict } from '../../lib/workOrderUnificationEngine'
 import { fetchWorkOrderTransferSummaryService } from '../../lib/workOrderSummaryService'
 import { unifyWorkOrdersService, transferWorkOrderToNewOtService } from '../../lib/workOrderTransferService'
@@ -27,11 +27,9 @@ export default function WorkOrderUnifyModal({
   const targetCandidates = useMemo(() => {
     if (!sourceWoId || !shipId) return []
     return buildStandardShipWorkOrdersCatalog(workOrders, workItems, {
-      shipId,
-      includeEliminated: false,
-      includeClosed: true
+      shipId, shipVisitId: sourceWo?.ship_visit_id ?? undefined, includeEliminated: false, includeClosed: true
     }).filter((w) => String(w.id) !== String(sourceWoId))
-  }, [sourceWoId, shipId, workOrders, workItems])
+  }, [sourceWoId, shipId, sourceWo?.ship_visit_id, workOrders, workItems])
 
   const [mode, setMode] = useState('new_ot')
   const [newOtTitle, setNewOtTitle] = useState('')
@@ -41,14 +39,14 @@ export default function WorkOrderUnifyModal({
   const [saving, setSaving] = useState(false)
 
   const nextOtNumber = useMemo(
-    () => (shipId ? getNextOtNumberForShip(workOrders, shipId) : 'OT-1'),
-    [workOrders, shipId]
+    () => (shipId ? getNextOtNumberForVisit(workOrders, { shipVisitId: sourceWo?.ship_visit_id || null, shipId }) : 'OT-1'),
+    [workOrders, shipId, sourceWo?.ship_visit_id]
   )
 
   const duplicateConflict = useMemo(() => {
     if (mode !== 'new_ot' || !shipId) return null
-    return findDuplicateOtNameConflict(workOrders, workItems, shipId, newOtTitle)
-  }, [mode, shipId, newOtTitle, workOrders, workItems])
+    return findDuplicateOtNameConflict(workOrders, workItems, shipId, newOtTitle, null, { shipVisitId: sourceWo?.ship_visit_id ?? undefined })
+  }, [mode, shipId, sourceWo?.ship_visit_id, newOtTitle, workOrders, workItems])
 
   useEffect(() => {
     if (!sourceWoId) return
@@ -92,7 +90,7 @@ export default function WorkOrderUnifyModal({
           newOtTitle,
           reason,
           user,
-          getNextOtNumberForShip: (sId) => getNextOtNumberForShip(workOrders, sId)
+          getNextOtNumberForShip: (sId, visitId) => getNextOtNumberForVisit(workOrders, { shipVisitId: visitId ?? (sourceWo?.ship_visit_id || null), shipId: sId })
         })
         if (onSuccess) await onSuccess(res)
         showFeedback?.('success', `${sourceWo.ot_number} trasladada a nueva OT ${res.targetLabel}.`)

@@ -11,17 +11,10 @@ import { syncWorkOrderHeaderStatusService } from './workOrderHeaderSync.js'
 import { normalizeOtTitleKey } from './workOrderUnificationEngine.js'
 import { buildWorkItemPayloadsFromTemplateSelection } from './otAbcCatalogConstants.js'
 import { getTodayArIso, formatDateTimeAr } from './dateTimeCanonical.js'
-export {
-  saveOtTemplateCompleteService as saveTemplateService,
-  deleteOtTemplateService as deleteTemplateService,
-  updateOtTemplateCategoryService,
-} from './otAbcCatalogService.js'
-import {
-  cleanWorkItemComment,
-  normalizeSpecificBudgetId,
-  formatSpecificBudgetLabel,
-  isBudgetPendingAlert,
-} from './workOrdersConstants.js'
+import { requestBillingExpansionService } from './billingExpansionService.js'
+import { fetchWorkOrdersVisitContextService, triggerOtVaraderoIfNeededService, validateAndResolveOtVisitForSaveService } from '../services/workOrdersVisitGuardService.js'
+export { saveOtTemplateCompleteService as saveTemplateService, deleteOtTemplateService as deleteTemplateService, updateOtTemplateCategoryService } from './otAbcCatalogService.js'
+import { cleanWorkItemComment, normalizeSpecificBudgetId, formatSpecificBudgetLabel, isBudgetPendingAlert } from './workOrdersConstants.js'
 import { workOrdersRepository } from '../repositories/workOrdersRepository.js'
 import { workItemsRepository } from '../repositories/workItemsRepository.js'
 import { dataRequirementsRepository, complianceAlertsRepository } from '../repositories/complianceAlertsRepository.js'
@@ -184,25 +177,19 @@ export async function fetchPendingBudgetAlertsForMariaService() {
 }
 
 export async function fetchWorkOrdersData() {
-  const [shipsRes, wosRes, itemsRes, workersRes, tplRes, tpRes, logsRes, invRes, poRes, prcRes, mvRes] = await Promise.all([
+  const [shipsRes, wosRes, itemsRes, workersRes, tplRes, tpRes, logsRes, invRes, poRes, prcRes, mvRes, visitCtx] = await Promise.all([
     shipsRepository.listShips(),
     workOrdersRepository.listWorkOrders({ select: '*, ships(name, client_name)' }),
     workItemsRepository.listWorkItems(),
     workersRepository.listWorkers({ orderBy: [{ column: 'name', ascending: true }] }),
     otTemplatesRepository.listTemplates(),
     thirdPartyServicesRepository.listServices(),
-    laborLogsRepository.listLaborLogs({
-      select: 'id, ship_id, work_order_id, work_item_id, hours_worked, hours_normal, hours_extra_50, hours_extra_100, worker_name, date_logged',
-      orderBy: [],
-      limit: null,
-    }),
-    inventoryTransactionsRepository.listTransactions({
-      select: 'id, ship_id, material_id, work_order_id, work_item_id, transaction_date, quantity_withdrawn, contractor_name, is_deletion_requested',
-      orderBy: [],
-    }),
+    laborLogsRepository.listLaborLogs({ select: 'id, ship_id, work_order_id, work_item_id, hours_worked, hours_normal, hours_extra_50, hours_extra_100, worker_name, date_logged', orderBy: [], limit: null }),
+    inventoryTransactionsRepository.listTransactions({ select: 'id, ship_id, material_id, work_order_id, work_item_id, transaction_date, quantity_withdrawn, contractor_name, is_deletion_requested', orderBy: [] }),
     purchaseOrdersRepository.listOrders({ select: 'id, ship_id, work_order_id, charge_type', orderBy: [] }),
     prcRegistryRepository.listCanonicalPrcs(),
     macroVariablesRepository.listMacroVariables(),
+    fetchWorkOrdersVisitContextService(),
   ])
 
   return {
@@ -217,6 +204,8 @@ export async function fetchWorkOrdersData() {
     purchaseOrders: poRes.data || [],
     prcRegistry: prcRes?.data || [],
     macroVariables: mvRes?.data || [],
+    shipVisits: visitCtx?.shipVisits || [],
+    shipStays: visitCtx?.shipStays || [],
   }
 }
 
@@ -265,12 +254,15 @@ export async function applyWoSinglePatchService({ rowId, colKey, cleanVal, targe
     }
 
     if (colKey === 'status' && targetRow.work_order_id) {
-      await syncWorkOrderHeaderStatusService({
-        workOrderId: targetRow.work_order_id,
-        user,
-        reason: 'Edición directa de estado en planilla',
-      })
+      await syncWorkOrderHeaderStatusService({ workOrderId: targetRow.work_order_id, user, reason: 'Edición directa de estado en planilla' })
     }
+  }
+
+  if (colKey === 'status' && cleanVal === 'En ejecución') {
+    await triggerOtVaraderoIfNeededService({
+      otTitle: targetRow.wo?.title, itemStatus: cleanVal, shipId: targetRow.wo?.ship_id,
+      shipVisitId: targetRow.wo?.ship_visit_id, workOrder: targetRow.wo, actor: user?.email || 'Supervisor',
+    })
   }
 
   await auditService.logCellChange({
@@ -294,7 +286,7 @@ export async function saveWorkOrderService({
   editingWorkItem,
   selectedBatchTemplates = [],
   workers = [],
-  user,
+  user, profile = null, orgRole = null, capabilities = null,
   getNextOtNumberForShip,
 }) {
   const todayIso = getTodayArIso()
@@ -304,6 +296,10 @@ export async function saveWorkOrderService({
     workForm.ot_creation_type === 'tabulada' &&
     selectedBatchTemplates.length > 1
 
+  const visitGuard = (isBatchMode || (!editingWorkItem && workForm.ot_mode === 'new'))
+    ? await validateAndResolveOtVisitForSaveService({ shipId: workForm.ship_id, profile, orgRole, capabilities, user })
+    : null
+  const resolvedForeman = workForm.foreman_name || visitGuard?.eligibility?.defaultForemanName || 'MARTIN OBREGOZO'
   const validFor3ros = workForm.contractors.length === 1 && Boolean(workForm.send_to_third_party_prc)
 
   if (isBatchMode) {
@@ -312,12 +308,12 @@ export async function saveWorkOrderService({
       const tKey = normalizeOtTitleKey(batchItem.ot_title)
       if (seenBatchTitles.has(tKey)) throw new Error('Esta orden ya existe')
       seenBatchTitles.add(tKey)
-      await assertNoDuplicateOtTitleInDb({ shipId: workForm.ship_id, title: tKey })
+      await assertNoDuplicateOtTitleInDb({ shipId: workForm.ship_id, shipVisitId: visitGuard.shipVisitId, title: tKey })
     }
     const createdOtNumbers = []
     for (let idx = 0; idx < selectedBatchTemplates.length; idx++) {
       const batchItem = selectedBatchTemplates[idx]
-      const consecutiveOtNum = getNextOtNumberForShip(workForm.ship_id, idx)
+      const consecutiveOtNum = visitGuard?.nextOtNumberForOffset ? visitGuard.nextOtNumberForOffset(idx) : getNextOtNumberForShip(workForm.ship_id, idx)
       createdOtNumbers.push(consecutiveOtNum)
 
       const itemStatus = batchItem.status || 'En ejecución'
@@ -326,10 +322,10 @@ export async function saveWorkOrderService({
       const normalizedBudget = normalizeSpecificBudgetId(workForm.assignment_type, workForm.specific_budget_id)
 
       const { data: newWo, error: woErr } = await workOrdersRepository.insertOne({
-        ship_id: workForm.ship_id, ot_number: consecutiveOtNum, title: itemTitle, description: itemDesc || null,
+        ship_id: workForm.ship_id, ship_visit_id: visitGuard.shipVisitId, ot_number: consecutiveOtNum, title: itemTitle, description: itemDesc || null,
         status: itemStatus === 'En ejecución' ? 'En Progreso' : itemStatus === 'Desestimado' ? 'Cancelada' : 'Pendiente',
         work_type: workForm.work_type, assignment_type: workForm.assignment_type, budget_code: normalizedBudget,
-        foreman_name: workForm.foreman_name, contractor_name: workForm.contractors.join(', ') || null,
+        foreman_name: resolvedForeman, contractor_name: workForm.contractors.join(', ') || null,
         is_tabulated: true, ot_template_id: batchItem.template_id || null, start_date: todayIso,
       })
       if (woErr) throw new Error(woErr)
@@ -377,6 +373,9 @@ export async function saveWorkOrderService({
         sheetName: 'Órdenes de Trabajo y Catálogo (OT.ABC)',
         user: user?.email || 'Supervisor',
       })
+      await triggerOtVaraderoIfNeededService({
+        otTitle: itemTitle, itemStatus, ship: visitGuard.ship, visit: visitGuard.visit, workOrder: newWo, actor: user?.email || 'Supervisor',
+      })
     }
 
     return { type: 'batch', count: createdOtNumbers.length, createdOtNumbers }
@@ -389,10 +388,10 @@ export async function saveWorkOrderService({
   let targetWoRecord = null
 
   if (workForm.ot_mode === 'new') {
-    await assertNoDuplicateOtTitleInDb({ shipId: workForm.ship_id, title: normalizedOtTitle })
-    const autoConsecutiveOt = getNextOtNumberForShip(workForm.ship_id, 0)
+    await assertNoDuplicateOtTitleInDb({ shipId: workForm.ship_id, shipVisitId: visitGuard.shipVisitId, title: normalizedOtTitle })
+    const autoConsecutiveOt = visitGuard?.nextOtNumberForOffset ? visitGuard.nextOtNumberForOffset(0) : getNextOtNumberForShip(workForm.ship_id, 0)
     const { data: newWo, error: woErr } = await workOrdersRepository.insertOne({
-      ship_id: workForm.ship_id,
+      ship_id: workForm.ship_id, ship_visit_id: visitGuard.shipVisitId,
       ot_number: autoConsecutiveOt,
       title: normalizedOtTitle,
       description: workForm.description.trim() || null,
@@ -400,7 +399,7 @@ export async function saveWorkOrderService({
       work_type: workForm.work_type,
       assignment_type: workForm.assignment_type,
       budget_code: normalizedBudget,
-      foreman_name: workForm.foreman_name,
+      foreman_name: resolvedForeman,
       contractor_name: workForm.contractors.join(', ') || null,
       is_tabulated: workForm.ot_creation_type === 'tabulada',
       ot_template_id: workForm.ot_creation_type === 'tabulada' ? (workForm.selected_template_id || null) : null,
@@ -410,13 +409,13 @@ export async function saveWorkOrderService({
     targetWoId = newWo.id
     targetWoRecord = newWo
   } else if (editingWorkItem && normalizedOtTitle) {
-    await assertNoDuplicateOtTitleInDb({ shipId: targetShipId, title: normalizedOtTitle, excludeWoId: targetWoId })
+    await assertNoDuplicateOtTitleInDb({ shipId: targetShipId, shipVisitId: editingWorkItem.wo?.ship_visit_id ?? undefined, title: normalizedOtTitle, excludeWoId: targetWoId })
     await workOrdersRepository.updateById(
       targetWoId,
       { title: normalizedOtTitle, foreman_name: workForm.foreman_name },
       { select: null }
     )
-    targetWoRecord = { id: targetWoId, ship_id: targetShipId, ot_number: editingWorkItem.wo?.ot_number || workForm.ot_number, title: normalizedOtTitle }
+    targetWoRecord = { id: targetWoId, ship_id: targetShipId, ship_visit_id: editingWorkItem.wo?.ship_visit_id ?? null, ot_number: editingWorkItem.wo?.ot_number || workForm.ot_number, title: normalizedOtTitle }
   }
 
   const existingEliminadaTag =
@@ -429,7 +428,7 @@ export async function saveWorkOrderService({
     work_order_id: targetWoId,
     description: workForm.description.trim(),
     status: workForm.status,
-    foreman_name: workForm.foreman_name,
+    foreman_name: resolvedForeman,
     work_type: workForm.work_type,
     assignment_type: workForm.assignment_type,
     specific_budget_id: normalizedBudget,
@@ -459,7 +458,7 @@ export async function saveWorkOrderService({
   const savedWorkItem = savedItems[0] || null
 
   if (savedItems.length > 0 && !targetWoRecord && targetWoId) {
-    const { data: woLookup } = await workOrdersRepository.findById(targetWoId, { select: 'id, ot_number, title, ship_id' })
+    const { data: woLookup } = await workOrdersRepository.findById(targetWoId, { select: 'id, ot_number, title, ship_id, ship_visit_id' })
     targetWoRecord = woLookup || { id: targetWoId, ot_number: workForm.ot_number, title: normalizedOtTitle, ship_id: targetShipId }
   }
   for (const wi of savedItems) {
@@ -508,6 +507,12 @@ export async function saveWorkOrderService({
       reason: editingWorkItem ? 'Edición desde ficha de trabajo (Lápiz)' : 'Alta de trabajo en OT',
     })
   }
+  await triggerOtVaraderoIfNeededService({
+    otTitle: normalizedOtTitle || targetWoRecord?.title, itemStatus: workForm.status,
+    ship: visitGuard?.ship, visit: visitGuard?.visit, shipId: targetShipId,
+    shipVisitId: visitGuard?.shipVisitId ?? editingWorkItem?.wo?.ship_visit_id ?? targetWoRecord?.ship_visit_id ?? null,
+    workOrder: targetWoRecord, actor: user?.email || 'Supervisor',
+  })
 
   return { type: 'single', savedWorkItem, validFor3ros }
 }
@@ -899,24 +904,16 @@ export async function saveThirdPartyEditService(editingThirdParty, user) {
   })
 }
 
-export async function submitAmpliarService(selectedWoDetail, ampliarText, user) {
-  const timestamp = formatDateTimeAr(new Date())
-  const author = user?.email?.split('@')[0] || 'Supervisor'
-  const appendedNote = `[${timestamp} - Consulta de ${author} a Jefe de Obra (${selectedWoDetail.foreman_name})]: ${ampliarText.trim()}`
-  const newNotes = selectedWoDetail.notes ? `${selectedWoDetail.notes}\n\n${appendedNote}` : appendedNote
-
-  const { error } = await workOrdersRepository.updateById(selectedWoDetail.id, { notes: newNotes }, { select: null })
-  if (error) throw new Error(error)
-
-  await auditService.logRowAction({
-    action: 'UPDATE',
-    entityType: 'work_orders',
-    entityId: selectedWoDetail.id,
-    entityName: `Consulta Ampliar · ${selectedWoDetail.ot_number}`,
-    details: { note: appendedNote },
-    sheetName: 'Órdenes de Trabajo y Catálogo (OT.ABC)',
-    user: user?.email || 'Supervisor',
+export async function submitAmpliarService(selectedWoDetail, ampliarText, user, { ship = null, workers = [] } = {}) {
+  const actorLabel = typeof user === 'string'
+    ? user
+    : (user?.full_name || user?.name || user?.email || 'Supervisor')
+  return requestBillingExpansionService({
+    wo: selectedWoDetail,
+    ship: ship || selectedWoDetail?.ships || null,
+    note: ampliarText,
+    origin: 'FICHA_360',
+    user: actorLabel,
+    workers,
   })
-
-  return newNotes
 }

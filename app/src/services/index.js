@@ -21,6 +21,7 @@ export * from './shipVisitWorkflowResponsesService.js'
 export * from './shipVisitPaymentsService.js'
 export * from './shipVisitDocumentsService.js'
 export * from './workflowTriggersService.js'
+export * from './workOrdersVisitGuardService.js'
 export * from './costControlService.js'
 
 // Servicios Unificados desde lib/ (Retrocompatibilidad e Indexación Central)

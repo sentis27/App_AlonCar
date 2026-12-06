@@ -548,7 +548,7 @@ export function getWorkOrderConsolidatedScope(wo, workItems = [], allWorkOrders 
   if (Array.isArray(allWorkOrders) && allWorkOrders.length > 0 && wo.ship_id && wo.ot_number) {
     allWorkOrders.forEach((w) => {
       if (
-        w.ship_id === wo.ship_id &&
+        w.ship_id === wo.ship_id && (!wo.ship_visit_id || !w.ship_visit_id || w.ship_visit_id === wo.ship_visit_id) &&
         String(w.ot_number || '').trim().toUpperCase() === String(wo.ot_number || '').trim().toUpperCase()
       ) {
         relatedWoIds.add(w.id)
@@ -737,7 +737,7 @@ export function deduplicateWorkOrdersWithScope(workOrders = [], workItems = []) 
     if (!wo || wo.merged_into_wo_id || String(wo.status || '').toUpperCase() === 'UNIFICADA') return
     if (wo.status === 'Cancelada' || String(wo.notes || '').toUpperCase().includes('[ELIMINADA]')) return
     const titleKey = String(wo.title || '').trim().toUpperCase()
-    const key = `${wo.ship_id || 'no_ship'}::${titleKey || String(wo.ot_number || wo.id).trim().toUpperCase()}`
+    const key = `${wo.ship_id || 'no_ship'}::${wo.ship_visit_id || 'no_visit'}::${titleKey || String(wo.ot_number || wo.id).trim().toUpperCase()}`
     if (!grouped.has(key)) {
       grouped.set(key, { master: { ...wo }, allWoIds: new Set([wo.id]) })
     } else {
