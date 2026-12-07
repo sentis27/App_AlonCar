@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Anchor, CheckCircle2, ClipboardCheck, FileUp, ShieldAlert, UserCheck } from 'lucide-react'
 import { DEFAULT_VISIT_FOREMAN_NAME } from '../../lib/shipVisitsEngine.js'
 import { cleanShipName } from '../../lib/shipsConstants.js'
 import { reassignVisitForemanService } from '../../services/shipVisitsService.js'
+import { syncPreUndockAlertsForActiveVisitsService } from '../../services/visitUndockAlertsService.js'
 import {
   respondVisitInaQueryService,
   respondVisitMooringQueryService,
@@ -11,6 +12,7 @@ import {
 import { uploadVisitDocumentService } from '../../services/shipVisitDocumentsService.js'
 import { resolveDashboardWorkflowVisibility } from '../../services/dashboardShipWorkflowService.js'
 import MariaJoseShipDocsAndPrcCard from './MariaJoseShipDocsAndPrcCard.jsx'
+import DashboardUndockAndZarpeAlertsBlock from './DashboardUndockAndZarpeAlertsBlock.jsx'
 
 export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole, capabilities, user, onUpdated }) {
   const visibility = resolveDashboardWorkflowVisibility({ profile, orgRole, capabilities })
@@ -20,6 +22,13 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
   const [foremanDrafts, setForemanDrafts] = useState({})
   const [notesDrafts, setNotesDrafts] = useState({})
   const [filesDrafts, setFilesDrafts] = useState({})
+
+  useEffect(() => {
+    if (!data?.visitsRaw?.length) return
+    syncPreUndockAlertsForActiveVisitsService({
+      visits: data.visitsRaw, ships: data.shipsRaw, pendingAlerts: data.alertsRaw,
+    }).catch(() => {})
+  }, [data])
 
   if (!data) return null
   if (!visibility.canSeeMartin && !visibility.canSeeHugo && !visibility.canSeeMariaJose && !visibility.canSeeForemanTasks) {
@@ -35,16 +44,21 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
   const hugoItems = visibility.canSeeHugo ? (data.inaPendingItems || []) : []
   const mooringItems = visibility.canSeeForemanTasks ? (data.mooringPendingItems || []).filter((x) => matchForeman(x.visit)) : []
   const navalItems = visibility.canSeeForemanTasks ? (data.navalDocsPendingItems || []).filter((x) => matchForeman(x.visit)) : []
+  const undockDateItems = visibility.canSeeForemanTasks ? (data.undockDatePendingItems || []).filter((x) => matchForeman(x.visit)) : []
+  const jorgePreUndock = visibility.isAdminAll ? (data.preUndockJorgeItems || []) : []
+  const jorgeZarpe = visibility.isAdminAll ? (data.zarpeCloseJorgeItems || []) : []
+  const jorgeCierreCount = jorgePreUndock.length + jorgeZarpe.length
   const mariaCount = visibility.canSeeMariaJose
     ? (data.missingDocsSummary?.incompleteShipsCount || 0) + (data.pendingContractorItems?.length || 0)
     : 0
-  const foremanTotal = mooringItems.length + navalItems.length
+  const foremanTotal = mooringItems.length + navalItems.length + undockDateItems.length
 
   const tabs = [
-    visibility.isAdminAll && { id: 'todos', label: 'Todos los Puestos', count: martinItems.length + hugoItems.length + foremanTotal + mariaCount },
+    visibility.isAdminAll && { id: 'todos', label: 'Todos los Puestos', count: martinItems.length + hugoItems.length + foremanTotal + mariaCount + jorgeCierreCount },
     visibility.canSeeMartin && { id: 'martin', label: 'Martín · Jefes de Obra', count: martinItems.length },
     visibility.canSeeHugo && { id: 'hugo', label: 'Hugo · INA Varadero', count: hugoItems.length },
     visibility.canSeeForemanTasks && { id: 'jefe_obra', label: 'Jefe de Obra · Varadero', count: foremanTotal },
+    visibility.isAdminAll && { id: 'jorge_cierre', label: 'Jorge · Varadero & Zarpe', count: jorgeCierreCount },
     visibility.canSeeMariaJose && { id: 'maria_jose', label: 'María José · Docs & PRC', count: mariaCount },
   ].filter(Boolean)
 
@@ -180,30 +194,9 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
                   <span className="ml-2 text-slate-400">¿Lleva costo INA por ingeniería (INGENIEROS NAVALES ASOCIADOS)?</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <input
-                    type="text"
-                    placeholder="Observación opcional..."
-                    value={note}
-                    onChange={(e) => setNotesDrafts((p) => ({ ...p, [`ina-${visit.id}`]: e.target.value }))}
-                    onBlur={() => setNotesDrafts((p) => ({ ...p, [`ina-${visit.id}`]: (p[`ina-${visit.id}`] || '').trim() }))}
-                    className="w-40 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"
-                  />
-                  <button
-                    type="button"
-                    disabled={busyKey === `ina-${visit.id}`}
-                    onClick={() => runAction(`ina-${visit.id}`, () => respondVisitInaQueryService({ visit, ship, answer: 'SI', notes: note, actor }), 'Consulta INA: SÍ · OT + PRC creados.')}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
-                  >
-                    Sí · OT + PRC INA
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyKey === `ina-${visit.id}`}
-                    onClick={() => runAction(`ina-${visit.id}`, () => respondVisitInaQueryService({ visit, ship, answer: 'NO', notes: note, actor }), 'Consulta INA registrada: NO.')}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-bold cursor-pointer"
-                  >
-                    No aplica
-                  </button>
+                  <input type="text" placeholder="Observación opcional..." value={note} onChange={(e) => setNotesDrafts((p) => ({ ...p, [`ina-${visit.id}`]: e.target.value }))} onBlur={() => setNotesDrafts((p) => ({ ...p, [`ina-${visit.id}`]: (p[`ina-${visit.id}`] || '').trim() }))} className="w-40 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white" />
+                  <button type="button" disabled={busyKey === `ina-${visit.id}`} onClick={() => runAction(`ina-${visit.id}`, () => respondVisitInaQueryService({ visit, ship, answer: 'SI', notes: note, actor }), 'Consulta INA: SÍ · OT + PRC creados.')} className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer">Sí · OT + PRC INA</button>
+                  <button type="button" disabled={busyKey === `ina-${visit.id}`} onClick={() => runAction(`ina-${visit.id}`, () => respondVisitInaQueryService({ visit, ship, answer: 'NO', notes: note, actor }), 'Consulta INA registrada: NO.')} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-bold cursor-pointer">No aplica</button>
                 </div>
               </div>
             )
@@ -267,7 +260,18 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
               </div>
             )
           })}
+          <DashboardUndockAndZarpeAlertsBlock
+            mode="jefe_obra" undockDatePendingItems={undockDateItems} actor={actor}
+            onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated}
+          />
         </div>
+      )}
+
+      {showSection('jorge_cierre') && visibility.isAdminAll && jorgeCierreCount > 0 && (
+        <DashboardUndockAndZarpeAlertsBlock
+          mode="jorge" preUndockJorgeItems={jorgePreUndock} zarpeCloseJorgeItems={jorgeZarpe} actor={actor}
+          onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated}
+        />
       )}
 
       {showSection('maria_jose') && visibility.canSeeMariaJose && (

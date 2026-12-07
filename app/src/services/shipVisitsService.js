@@ -9,6 +9,7 @@ import { cleanLocation, cleanShipName } from '../lib/shipsConstants.js'
 import { DEFAULT_VISIT_FOREMAN_NAME, SHIP_LOCATION_ZARPE, computeNextVisitMeta } from '../lib/shipVisitsEngine.js'
 import { closeComplianceAlertsByRequirement, dispatchWorkflowTriggerService } from './workflowTriggersService.js'
 import { createTramitesServiciosAutoBundleService } from './shipVisitWorkflowResponsesService.js'
+import { closeObsoleteUndockAlertsOnZarpeService, ensureUndockDatePromptForVisitService } from './visitUndockAlertsService.js'
 import { shipVisitsRepository } from '../repositories/shipVisitsRepository.js'
 import { shipStaysRepository } from '../repositories/shipStaysRepository.js'
 import { shipsRepository } from '../repositories/shipsRepository.js'
@@ -92,6 +93,7 @@ export async function openShipVisitService({
   })
   if (cleanLoc === 'VARADERO') {
     await dispatchWorkflowTriggerService({ triggerEvent: 'SHIP_MOVED_TO_VARADERO', ship, visit, owner, actor })
+    await ensureUndockDatePromptForVisitService({ visit, ship })
   }
   await logRowAction({
     action: 'ROW_INSERT', ...AUDIT_META, entityId: visit.id,
@@ -127,6 +129,7 @@ export async function registerShipZarpeService({ ship, visit, zarpeDate = getTod
 
   const resolvedVisit = updatedVisit || { ...visit, ...visitPatch }
   await dispatchWorkflowTriggerService({ triggerEvent: 'SHIP_ZARPE', ship, visit: resolvedVisit, actor })
+  await closeObsoleteUndockAlertsOnZarpeService({ visitId: visit.id, actor })
   await logRowAction({
     action: 'STATUS_CHANGE', ...AUDIT_META, entityId: visit.id,
     entityName: `${visit.visit_code} · ZARPE ${cleanShipName(ship.name)}`,
@@ -173,6 +176,7 @@ export async function changeShipLocationService({
 
   if (cleanLoc === 'VARADERO') {
     await dispatchWorkflowTriggerService({ triggerEvent: 'SHIP_MOVED_TO_VARADERO', ship, visit, owner, actor })
+    await ensureUndockDatePromptForVisitService({ visit, ship })
   }
   await logRowAction({
     action: 'STATUS_CHANGE', ...AUDIT_META, entityId: visit.id,

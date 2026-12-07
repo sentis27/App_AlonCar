@@ -189,6 +189,13 @@ async function executeTriggerAction({ act, ship, visit, owner, roleInfo, entityT
     const bundle = await handlers.onAutoCreateOtServicios?.({ action: act, ship, visit, actor })
     if (bundle?.workOrder?.ot_number) notes = `OT ${bundle.workOrder.ot_number} generada`
     outcome = 'AUTO_OT_SERVICIOS'
+  } else if (act.action_type === 'ALERT_DATE_ESTIMATED_UNDOCK') {
+    if (!visit?.id) return null
+    if (visit.estimated_undock_date) return { actionCode: act.action_code, outcome: 'UNDOCK_DATE_ALREADY_SET' }
+    alertReq = alertReq || 'REQ_BARCO_FECHA_BAJADA_VARADERO_JO'
+    alertEntityType = 'ship_visits'; alertEntityId = visit.id
+    notes = `Responsable: ${roleInfo.holderName} · Definir fecha estimada de bajada de varadero (avisa a Jorge ${Number(act.config?.leadDaysAlertJorge) || 7} días antes)`
+    outcome = 'UNDOCK_DATE_PENDING'
   } else if (!alertReq || !alertEntityId) {
     return { actionCode: act.action_code, outcome: 'EXECUTED_NO_ALERT' }
   }

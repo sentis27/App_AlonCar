@@ -6,6 +6,8 @@ import { DEFAULT_VISIT_FOREMAN_NAME, calculateStayDaysAr, summarizeVisitStayDays
 import { listShipDocumentsService } from '../../services/shipVisitDocumentsService'
 import { reassignVisitForemanService } from '../../services/shipVisitsService'
 import ShipVisitBitacoraDocsSection from './ShipVisitBitacoraDocsSection'
+import ShipVisitBitacoraRemitoCard from './ShipVisitBitacoraRemitoCard'
+import ShipVisitUndockDateCard from './ShipVisitUndockDateCard'
 
 const VISIT_STATUS_BADGES = {
   EN_ASTILLERO: 'bg-cyan-500/20 text-cyan-200 border-cyan-500/40',
@@ -267,6 +269,10 @@ export default function ShipVisitBitacoraModal({
                 )}
               </div>
             </div>
+
+            <ShipVisitUndockDateCard ship={activeShip} visit={selectedVisit} actor={actor} onRefresh={onRefresh} setStatusMessage={setStatusMessage} />
+
+            <ShipVisitBitacoraRemitoCard ship={activeShip} visit={selectedVisit} documents={documents} onCloseModal={onClose} />
 
             <ShipVisitBitacoraDocsSection
               ship={activeShip}

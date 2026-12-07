@@ -1,17 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Ship } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { FileText, Ship } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { computeShipManagerialSummary } from '../../lib/managerialSummaryService'
+import { formatUsd } from '../../lib/drydockCatalogConstants'
 import { evaluateShipWorkOrdersForGhostImport, matchOtToAbcTemplate } from '../../lib/billingMirrorEngine'
 import { computeBlockBillingBreakdown, paginateBillingBlocks, computePaginatedCumulativeBalances, computeA4AutoFitPlan } from '../../lib/billingSheetMath'
 import { buildOrderedBillingBlocks, isWorkOrderExcludedFromBilling } from '../../lib/billingWorkflowService'
+import { evaluateRemitoPreSendChecklist, resolveVisitRemitoLinkData } from '../../lib/billingVisitCloseRules'
 import { openCleanBillingPrintWindow } from '../../lib/billingPrintHelper'
 import { getTodayIsoDate } from '../../lib/aloncarLogoSvg'
+import { useBillingVisitContext } from '../../hooks/useBillingVisitContext'
 import { useBillingWorkspaceHandlers } from '../../hooks/useBillingWorkspaceHandlers'
 import BillingShipSidebarRail from './BillingShipSidebarRail'
 import BillingWorkspaceToolbar from './BillingWorkspaceToolbar'
 import BillingPrintableSheetPanel from './BillingPrintableSheetPanel'
 import BillingVisitPaymentsPanel from './BillingVisitPaymentsPanel'
+import BillingPreSendReviewModal from './BillingPreSendReviewModal'
 
 const BILLING_ACTIVE_SHIP_KEY = 'aloncar_independent_billing_ship_id'
 
@@ -22,17 +27,27 @@ export default function RemitoComercialAlfaPanel({
   jumpToShipTarget = null, onReloadData, showFeedback
 }) {
   const { user, profile, orgRole, capabilities } = useAuth()
+  const [searchParams] = useSearchParams()
+  const urlShipId = searchParams.get('shipId') || ''
   const actorName = profile?.full_name || user?.email || 'Gerencia'
 
   const [billingShipState, setBillingShipState] = useState(() => {
-    try { return { shipId: window.localStorage.getItem(BILLING_ACTIVE_SHIP_KEY) || '', handledJumpTs: 0 } }
-    catch { return { shipId: '', handledJumpTs: 0 } }
+    try { return { shipId: window.localStorage.getItem(BILLING_ACTIVE_SHIP_KEY) || '', handledJumpTs: 0, handledUrlShipId: '' } }
+    catch { return { shipId: '', handledJumpTs: 0, handledUrlShipId: '' } }
   })
   const billingShipId = jumpToShipTarget?.shipId && jumpToShipTarget.ts > billingShipState.handledJumpTs
     ? jumpToShipTarget.shipId
-    : billingShipState.shipId
-  const setBillingShipId = (nextId) => setBillingShipState({ shipId: nextId, handledJumpTs: jumpToShipTarget?.ts || Date.now() })
+    : urlShipId && urlShipId !== billingShipState.handledUrlShipId
+      ? urlShipId
+      : billingShipState.shipId
+  const setBillingShipId = (nextId) => setBillingShipState({
+    shipId: nextId,
+    handledJumpTs: jumpToShipTarget?.ts || Date.now(),
+    handledUrlShipId: urlShipId || billingShipState.handledUrlShipId,
+  })
   const [newBlockAutoFocusId, setNewBlockAutoFocusId] = useState(null)
+  const [showPreSendModal, setShowPreSendModal] = useState(false)
+  const [sendError, setSendError] = useState('')
 
   const activeFlushRef = useRef(null)
   const registerFlush = (fn) => {
@@ -71,9 +86,11 @@ export default function RemitoComercialAlfaPanel({
     return m
   }, [billingShipSummary])
 
-  const activeShipWos = useMemo(
-    () => (activeShip ? workOrders.filter((w) => w.ship_id === activeShip.id && !w.merged_into_wo_id) : []),
-    [activeShip, workOrders]
+  const visitCtx = useBillingVisitContext({ activeShip, allShips, workOrders, workItems })
+  const activeShipWos = visitCtx.visitScopedShipWos
+  const activeRemitoLink = useMemo(
+    () => resolveVisitRemitoLinkData({ visit: visitCtx.activeVisit, ship: activeShip, documents: visitCtx.remitoDocuments }),
+    [visitCtx.activeVisit, activeShip, visitCtx.remitoDocuments]
   )
 
   const matchedTemplateByWoId = useMemo(() => {
@@ -133,39 +150,46 @@ export default function RemitoComercialAlfaPanel({
     return map
   }, [allShips, workOrders, workItems])
 
+  const preSendChecklist = useMemo(() => evaluateRemitoPreSendChecklist({
+    activeShip, activeVisit: visitCtx.activeVisit, orderedBlocks, activeShipWos, otRowMap, thirdPartyRows, orphanSummary: billingShipSummary?.orphanSummary,
+  }), [activeShip, visitCtx.activeVisit, orderedBlocks, activeShipWos, otRowMap, thirdPartyRows, billingShipSummary?.orphanSummary])
+
   const h = useBillingWorkspaceHandlers({
-    allShips, activeShip, activeOwner, activeShipWos, workOrders, workItems, laborRows, materialRows,
+    allShips, activeShip, activeOwner, activeVisit: visitCtx.activeVisit, shipVisits: visitCtx.visits, effectiveBudgetNumber: visitCtx.effectiveBudgetNumber,
+    activeShipWos, workOrders, workItems, laborRows, materialRows,
     thirdPartyRows, workers, otTemplates, matchedTemplateByWoId, inPrepShips, effectiveShipId,
     orderedBlocks, pages, pageSummaries, grandTotal, otRowMap, ghostEval, printDensity, autoFitPreview,
-    activeIssueDate, actorName, activeFlushRef, setBillingShipId, setNewBlockAutoFocusId, onReloadData, showFeedback
+    activeIssueDate, actorName, activeFlushRef, setBillingShipId, setNewBlockAutoFocusId, onReloadData, onReloadVisits: visitCtx.refreshVisits, showFeedback
   })
 
   return (
     <div className="flex flex-col lg:flex-row gap-3 items-start">
       <BillingShipSidebarRail
-        ships={allShips}
-        activeShipId={effectiveShipId}
-        shipCardMetaMap={shipCardMetaMap}
-        onSelectShip={h.handleSwitchShip}
-        onAddShipToWorkspace={h.handleAddShipToWorkspace}
-        onReopenShipFromSent={h.handleAddShipToWorkspace}
-        onSetShipColor={h.handleSetShipColor}
+        ships={allShips} activeShipId={effectiveShipId} shipCardMetaMap={shipCardMetaMap}
+        onSelectShip={h.handleSwitchShip} onAddShipToWorkspace={h.handleAddShipToWorkspace}
+        onReopenShipFromSent={h.handleAddShipToWorkspace} onSetShipColor={h.handleSetShipColor}
         onRemoveShipFromWorkspace={h.handleRemoveShipFromWorkspace}
       />
 
       <div className="flex-1 min-w-0 space-y-3 w-full">
+        {visitCtx.urlShipObj && visitCtx.urlShipObj.billing_workspace_status === 'NONE' && (
+          <div className="p-3 rounded-xl bg-cyan-950/50 border border-cyan-500/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-cyan-100">
+              Seleccionaste <strong>{visitCtx.urlShipObj.name}</strong> desde Bitácora. Todavía no tiene hoja de Remito abierta en Mesa.
+            </span>
+            <button type="button" disabled={h.importing} onClick={() => h.handleAddShipToWorkspace(visitCtx.urlShipObj)} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black cursor-pointer">
+              Abrir Remito de {visitCtx.urlShipObj.name} en Mesa
+            </button>
+          </div>
+        )}
+
         <BillingVisitPaymentsPanel
-          allShips={allShips}
-          activeShip={activeShip}
-          billedTotalUsd={grandTotal?.totalUsd || 0}
-          profile={profile}
-          orgRole={orgRole}
-          capabilities={capabilities}
-          actorName={actorName}
-          onOpenShipInBilling={h.handleAddShipToWorkspace}
-          onSelectShip={h.handleSwitchShip}
-          onReloadData={onReloadData}
-          showFeedback={showFeedback}
+          allShips={allShips} activeShip={activeShip} billedTotalUsd={grandTotal?.totalUsd || 0}
+          profile={profile} orgRole={orgRole} capabilities={capabilities} actorName={actorName}
+          workOrders={workOrders} workItems={workItems}
+          selectedVisitIdExternal={visitCtx.activeVisit?.id || ''} onSelectedVisitChange={visitCtx.handleSelectVisit}
+          onOpenShipInBilling={h.handleAddShipToWorkspace} onSelectShip={h.handleSwitchShip}
+          onReloadData={() => { visitCtx.refreshVisits(); onReloadData?.() }} showFeedback={showFeedback}
         />
 
         {!activeShip ? (
@@ -179,60 +203,59 @@ export default function RemitoComercialAlfaPanel({
         ) : (
           <>
             <BillingWorkspaceToolbar
-              shipName={activeShip.name}
-              grandTotal={grandTotal}
-              readyToImportCount={ghostEval.readyToImport.length}
-              emptyDescriptionAlerts={ghostEval.emptyDescriptionAlerts}
-              orphanSummary={billingShipSummary?.orphanSummary}
-              importing={h.importing}
-              refreshingCosts={h.refreshingCosts}
-              sendingToBilling={h.sendingShip}
-              autoFitting={h.autoFitting}
-              printDensity={printDensity}
-              autoFitPreview={autoFitPreview}
+              shipName={activeShip.name} visitCode={visitCtx.activeVisit?.visit_code || ''} grandTotal={grandTotal}
+              readyToImportCount={ghostEval.readyToImport.length} emptyDescriptionAlerts={ghostEval.emptyDescriptionAlerts}
+              orphanSummary={billingShipSummary?.orphanSummary} importing={h.importing} refreshingCosts={h.refreshingCosts}
+              sendingToBilling={h.sendingShip} autoFitting={h.autoFitting} printDensity={printDensity} autoFitPreview={autoFitPreview}
               isSentMode={activeShip.billing_workspace_status === 'ENVIADO_A_FACTURACION'}
-              onImportAll={h.handleImportAll}
-              onRefreshCosts={h.handleRefreshCosts}
-              onNotifyEmptyOts={h.handleNotifyEmptyOts}
-              onAddRubroDelimiter={h.handleAddRubroDelimiter}
-              onAddFreeBlock={h.handleAddFreeBlock}
-              onAutoFitA4={h.handleAutoFitA4}
-              onPrintCleanPdf={() => openCleanBillingPrintWindow({
-                ship: activeShip, owner: activeOwner, budgetNumber: activeShip.billing_budget_number || '',
-                issueDate: activeIssueDate, pages, pageSummaries, otRowMap, printDensity
-              })}
-              onSendShipToFinalBilling={h.handleSendShipToFinalBilling}
+              onImportAll={h.handleImportAll} onRefreshCosts={h.handleRefreshCosts} onNotifyEmptyOts={h.handleNotifyEmptyOts}
+              onAddRubroDelimiter={h.handleAddRubroDelimiter} onAddFreeBlock={h.handleAddFreeBlock} onAutoFitA4={h.handleAutoFitA4}
+              onPrintCleanPdf={() => openCleanBillingPrintWindow({ ship: activeShip, owner: activeOwner, budgetNumber: visitCtx.effectiveBudgetNumber || '', issueDate: activeIssueDate, pages, pageSummaries, otRowMap, printDensity })}
+              onSendShipToFinalBilling={() => { setSendError(''); setShowPreSendModal(true) }}
             />
 
-            <BillingPrintableSheetPanel
-              ship={activeShip}
-              owner={activeOwner}
-              budgetNumber={activeShip.billing_budget_number || ''}
-              issueDate={activeIssueDate}
-              onChangeBudgetNumber={(val) => h.saveLayoutMeta(activeShip.billing_layout_meta || {}, val)}
-              onChangeIssueDate={h.handleChangeIssueDate}
-              pages={pages}
-              pageSummaries={pageSummaries}
-              otRowMap={otRowMap}
-              matchedTemplateByWoId={matchedTemplateByWoId}
-              rubroSubtotalsMap={rubroSubtotalsMap}
-              onCommitProse={h.handleCommitProse}
-              onCommitPriceField={h.handleCommitPriceField}
-              onCommitLineItems={h.handleCommitLineItems}
-              onCommitHeading={h.handleCommitHeading}
-              onToggleTax={h.handleToggleTax}
-              onChangePricingMode={h.handleChangePricingMode}
-              onRequestExpansion={h.handleRequestExpansion}
-              onRefreshFromCatalog={h.handleRefreshFromCatalog}
-              onRemoveBlock={h.handleRemoveBlock}
-              onAddFreeBlock={h.handleAddFreeBlock}
-              onReorderBlocks={h.handleReorderBlocks}
-              printDensity={printDensity}
-              registerFlush={registerFlush}
-            />
+            {activeShip.billing_workspace_status === 'ENVIADO_A_FACTURACION' && orderedBlocks.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-900/90 border border-cyan-500/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="space-y-1">
+                  <div className="font-black text-cyan-200 uppercase text-sm">Remito Enviado y Archivado</div>
+                  <div className="text-slate-300">
+                    {activeShip.name} · Visita {visitCtx.activeVisit?.visit_code || '—'} · Presupuesto Nº {activeRemitoLink.budgetNumber || 'PENDIENTE'} · Total {formatUsd(activeRemitoLink.totalUsd || 0)}
+                  </div>
+                  {activeRemitoLink.clarificationNote && <div className="text-amber-300 text-[11px]">Aclaración: {activeRemitoLink.clarificationNote}</div>}
+                </div>
+                {activeRemitoLink.pdfUrl && (
+                  <a href={activeRemitoLink.pdfUrl} target="_blank" rel="noopener noreferrer" className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-black inline-flex items-center gap-1.5">
+                    <FileText className="w-4 h-4" />
+                    <span>Ver PDF Archivado</span>
+                  </a>
+                )}
+              </div>
+            ) : (
+              <BillingPrintableSheetPanel
+                ship={activeShip} owner={activeOwner} budgetNumber={visitCtx.effectiveBudgetNumber || ''} issueDate={activeIssueDate}
+                onChangeBudgetNumber={(val) => h.saveLayoutMeta(activeShip.billing_layout_meta || {}, val)} onChangeIssueDate={h.handleChangeIssueDate}
+                pages={pages} pageSummaries={pageSummaries} otRowMap={otRowMap} matchedTemplateByWoId={matchedTemplateByWoId}
+                rubroSubtotalsMap={rubroSubtotalsMap} onCommitProse={h.handleCommitProse} onCommitPriceField={h.handleCommitPriceField}
+                onCommitLineItems={h.handleCommitLineItems} onCommitHeading={h.handleCommitHeading} onToggleTax={h.handleToggleTax}
+                onChangePricingMode={h.handleChangePricingMode} onRequestExpansion={h.handleRequestExpansion}
+                onRefreshFromCatalog={h.handleRefreshFromCatalog} onRemoveBlock={h.handleRemoveBlock} onAddFreeBlock={h.handleAddFreeBlock}
+                onReorderBlocks={h.handleReorderBlocks} printDensity={printDensity} registerFlush={registerFlush}
+              />
+            )}
           </>
         )}
       </div>
+
+      <BillingPreSendReviewModal
+        isOpen={showPreSendModal} ship={activeShip} visit={visitCtx.activeVisit} budgetNumber={visitCtx.effectiveBudgetNumber || ''}
+        grandTotal={grandTotal} checklist={preSendChecklist} sending={h.sendingShip} errorMessage={sendError}
+        onClose={() => { if (!h.sendingShip) { setShowPreSendModal(false); setSendError('') } }}
+        onConfirm={async (payload) => {
+          setSendError('')
+          try { await h.handleConfirmSafeSend(payload); setShowPreSendModal(false) }
+          catch (err) { setSendError(err?.message || 'Error archivando el PDF del Remito.') }
+        }}
+      />
     </div>
   )
 }

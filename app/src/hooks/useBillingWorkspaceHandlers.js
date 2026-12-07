@@ -6,19 +6,21 @@ import {
   normalizeBillingLineItems, replaceBlockHeadingInHtml, shouldTemplateDefaultToItemsMode
 } from '../lib/billingLineItemsHelper'
 import {
-  openShipInBillingWorkspaceService, sendShipToFinalBillingService, saveShipBillingLayoutMetaService,
+  openShipInBillingWorkspaceService, saveShipBillingLayoutMetaService,
   importShipWorkOrdersGhostService, saveWorkOrderBillingPatchService, saveWorkOrderBillingOrderBatchService,
   requestBillingExpansionService, setShipBillingColorService, removeShipFromBillingWorkspaceService,
   syncShipBillingCostsAndOtsService
 } from '../lib/billingWorkflowService'
-import { archiveShipRemitoPdfService } from '../lib/billingPdfArchiveEngine'
+import { executeSafeSendRemitoService } from '../services/billingVisitCloseService'
+import { filterWorkOrdersForVisitBilling } from '../lib/billingVisitCloseRules'
 
 /** Hook de acciones y persistencia de la Mesa Independiente Multi-Barco de Facturación. */
 export function useBillingWorkspaceHandlers({
-  allShips, activeShip, activeOwner, activeShipWos, workOrders, workItems, laborRows, materialRows,
+  allShips, activeShip, activeOwner, activeVisit, shipVisits, effectiveBudgetNumber,
+  activeShipWos, workOrders, workItems, laborRows, materialRows,
   thirdPartyRows, workers, otTemplates, matchedTemplateByWoId, inPrepShips, effectiveShipId,
   orderedBlocks, pages, pageSummaries, grandTotal, otRowMap, ghostEval, printDensity, autoFitPreview,
-  activeIssueDate, actorName, activeFlushRef, setBillingShipId, setNewBlockAutoFocusId, onReloadData, showFeedback
+  activeIssueDate, actorName, activeFlushRef, setBillingShipId, setNewBlockAutoFocusId, onReloadData, onReloadVisits, showFeedback
 }) {
   const [importing, setImporting] = useState(false)
   const [refreshingCosts, setRefreshingCosts] = useState(false)
@@ -27,7 +29,8 @@ export function useBillingWorkspaceHandlers({
 
   const saveLayoutMeta = async (nextMeta, nextBudget) => {
     if (!activeShip) return
-    await saveShipBillingLayoutMetaService({ shipId: activeShip.id, shipName: activeShip.name, layoutMeta: nextMeta, budgetNumber: nextBudget, user: actorName })
+    await saveShipBillingLayoutMetaService({ shipId: activeShip.id, shipName: activeShip.name, visit: activeVisit, layoutMeta: nextMeta, budgetNumber: nextBudget, user: actorName })
+    onReloadVisits?.()
     await onReloadData?.()
   }
 
@@ -50,22 +53,19 @@ export function useBillingWorkspaceHandlers({
 
   const handleAddShipToWorkspace = (ship) => runGuarded(setImporting, async () => {
     activeFlushRef.current?.()
-    const openedShip = (await openShipInBillingWorkspaceService({ ship, user: actorName })) || ship
-    const shipWos = (workOrders || []).filter((w) => w.ship_id === ship.id && !w.merged_into_wo_id)
+    const matchingVisit = ship.id === activeShip?.id ? activeVisit : null
+    const openedShip = (await openShipInBillingWorkspaceService({ ship, visit: matchingVisit, user: actorName })) || ship
+    const rawWos = (workOrders || []).filter((w) => w.ship_id === ship.id && !w.merged_into_wo_id)
+    const shipWos = filterWorkOrdersForVisitBilling({ shipWos: rawWos, activeVisit: matchingVisit, shipVisits: ship.id === activeShip?.id ? shipVisits : [], workItems })
     let autoMsg = `Barco ${ship.name} abierto en tu Mesa de Facturación.`
     if (!shipWos.some((w) => w.is_in_billing) && ship.billing_workspace_status !== 'ENVIADO_A_FACTURACION') {
-      const plan = evaluateShipWorkOrdersForGhostImport({
-        shipWos, workItems, laborRows, materialRows, thirdPartyRows, workers, otTemplates,
-        existingCustomBlocks: openedShip.billing_layout_meta?.customBlocks || []
-      })
+      const plan = evaluateShipWorkOrdersForGhostImport({ shipWos, workItems, laborRows, materialRows, thirdPartyRows, workers, otTemplates, existingCustomBlocks: openedShip.billing_layout_meta?.customBlocks || [] })
       if (plan.readyToImport.length > 0) {
         const { importedCount } = await importShipWorkOrdersGhostService({ ship: openedShip, ...plan, user: actorName })
         autoMsg = `Barco ${ship.name} abierto · ${importedCount} OT(s) importadas automáticamente en orden PDF.`
       }
     }
-    setBillingShipId(ship.id)
-    await onReloadData?.()
-    showFeedback?.('success', autoMsg)
+    setBillingShipId(ship.id); onReloadVisits?.(); await onReloadData?.(); showFeedback?.('success', autoMsg)
   })
 
   const handleRemoveShipFromWorkspace = async (ship) => {
@@ -74,31 +74,23 @@ export function useBillingWorkspaceHandlers({
       activeFlushRef.current?.()
       await removeShipFromBillingWorkspaceService({ ship, user: actorName })
       if (effectiveShipId === ship.id) setBillingShipId(inPrepShips.find((s) => s.id !== ship.id)?.id || '')
-      await onReloadData?.()
-      showFeedback?.('success', `${ship.name} quitado del panel de facturación.`)
+      await onReloadData?.(); showFeedback?.('success', `${ship.name} quitado del panel de facturación.`)
     })
   }
 
   const handleImportAll = async () => {
     if (!activeShip) return
-    if (ghostEval.readyToImport.length === 0) {
-      showFeedback?.('success', 'No hay nuevas OTs con descripción cargada pendientes de importar.')
-      return
-    }
+    if (ghostEval.readyToImport.length === 0) return showFeedback?.('success', 'No hay nuevas OTs con descripción cargada pendientes de importar.')
     await runGuarded(setImporting, async () => {
       const { importedCount } = await importShipWorkOrdersGhostService({ ship: activeShip, ...ghostEval, user: actorName })
-      await onReloadData?.()
-      showFeedback?.('success', `${importedCount} OT(s) importadas en modo fantasma y ordenadas según PDF.`)
+      await onReloadData?.(); showFeedback?.('success', `${importedCount} OT(s) importadas en modo fantasma y ordenadas según PDF.`)
     })
   }
 
   const handleRefreshCosts = () => activeShip && runGuarded(setRefreshingCosts, async () => {
     activeFlushRef.current?.()
-    const { reorderedCount } = await syncShipBillingCostsAndOtsService({
-      ship: activeShip, shipWos: activeShipWos, workItems, laborRows, materialRows, thirdPartyRows, workers, otTemplates, user: actorName
-    })
-    await onReloadData?.()
-    showFeedback?.('success', reorderedCount > 0 ? 'Costos actualizados y OTs ordenadas según PDF.' : 'Costos actualizados.')
+    const { reorderedCount } = await syncShipBillingCostsAndOtsService({ ship: activeShip, shipWos: activeShipWos, workItems, laborRows, materialRows, thirdPartyRows, workers, otTemplates, user: actorName })
+    await onReloadData?.(); showFeedback?.('success', reorderedCount > 0 ? 'Costos actualizados y OTs ordenadas según PDF.' : 'Costos actualizados.')
   })
 
   const handleNotifyEmptyOts = () => activeShip && runGuarded(null, async () => {
@@ -201,19 +193,22 @@ export function useBillingWorkspaceHandlers({
     showFeedback?.('success', feedbackMessage)
   })
 
-  const handleSendShipToFinalBilling = async () => {
-    if (!activeShip || !window.confirm(`¿Enviar "${activeShip.name}" a Listos para Facturar con saldo ${grandTotal.totalUsd.toFixed(2)} USD? Se archivará el PDF adjunto del remito.`)) return
-    await runGuarded(setSendingShip, async () => {
+  const handleConfirmSafeSend = async ({ selectedFacturadaWoIds = [], remainingOpenWoIds = [], preSendSummary = null, clarificationNote = '' } = {}) => {
+    if (!activeShip) return null
+    setSendingShip(true)
+    try {
       activeFlushRef.current?.()
-      let archivedPdfEntry = null
-      try {
-        archivedPdfEntry = await archiveShipRemitoPdfService({ ship: activeShip, owner: activeOwner, budgetNumber: activeShip.billing_budget_number || '', issueDate: activeIssueDate, pages, pageSummaries, otRowMap, grandTotal, user: actorName })
-      } catch (pdfErr) { console.warn('[archiveShipRemitoPdfService] Fallo adjuntando PDF:', pdfErr?.message) }
-      await sendShipToFinalBillingService({ ship: activeShip, totalSnapshotUsd: grandTotal.totalUsd, budgetNumber: activeShip.billing_budget_number || '', archivedPdfEntry, user: actorName })
-      setBillingShipId(inPrepShips.find((s) => s.id !== activeShip.id)?.id || '')
-      await onReloadData?.()
-      showFeedback?.('success', archivedPdfEntry?.fileUrl ? `${activeShip.name} enviado a Facturación y PDF archivado (${archivedPdfEntry.fileName}).` : `${activeShip.name} enviado a Facturación / Listos para Cobrar.`)
-    })
+      const res = await executeSafeSendRemitoService({
+        ship: activeShip, owner: activeOwner, visit: activeVisit,
+        budgetNumber: effectiveBudgetNumber || activeShip.billing_budget_number || '',
+        issueDate: activeIssueDate, pages, pageSummaries, otRowMap, grandTotal,
+        selectedFacturadaWoIds, remainingOpenWoIds, preSendSummary, clarificationNote, actor: actorName,
+      })
+      onReloadVisits?.(); await onReloadData?.()
+      showFeedback?.('success', `${activeShip.name} enviado a María José · ${res.billedCount} OT(s) facturadas, ${res.keptOpenCount} abiertas · PDF ${res.archivedPdfEntry.fileName}.`)
+      return res
+    } catch (err) { showFeedback?.('error', err.message); throw err }
+    finally { setSendingShip(false) }
   }
 
   return {
@@ -222,7 +217,7 @@ export function useBillingWorkspaceHandlers({
     handleAddShipToWorkspace, handleRemoveShipFromWorkspace,
     handleSetShipColor: (ship, color) => runGuarded(null, async () => { await setShipBillingColorService({ ship, color, user: actorName }); await onReloadData?.() }),
     handleImportAll, handleRefreshCosts, handleNotifyEmptyOts, handleAddRubroDelimiter, handleAddFreeBlock,
-    handleCommitProse, handleRefreshFromCatalog, handleRemoveBlock, handleReorderBlocks, handleAutoFitA4, handleSendShipToFinalBilling,
+    handleCommitProse, handleRefreshFromCatalog, handleRemoveBlock, handleReorderBlocks, handleAutoFitA4, handleConfirmSafeSend,
     handleCommitPriceField: (block, field, val) => patchBlock(block, { [field]: val }, field, block[field], val),
     handleCommitLineItems: (block, nextItems) => { const n = normalizeBillingLineItems(nextItems); return patchBlock(block, { billing_line_items: n }, 'billing_line_items', block.billing_line_items, n) },
     handleCommitHeading: (block, nextHeading) => activeShip && handleCommitProse({ shipId: activeShip.id, blockId: block.id, nextHtml: replaceBlockHeadingInHtml(block.billing_description || '', nextHeading), fontSizePx: block.fontSizePx || 12 }),

@@ -142,6 +142,15 @@ export async function triggerOtVaraderoIfNeededService({
     },
     actor,
   })
+  if (resolvedVisit.ina_status === 'NO_APLICA') {
+    await dispatchWorkflowTriggerService({
+      triggerEvent: 'SHIP_MOVED_TO_VARADERO',
+      ship: resolvedShip,
+      visit: resolvedVisit,
+      context: { entityType: 'ship_visits', entityId: resolvedVisit.id },
+      actor,
+    })
+  }
 
   if (res.triggeredCount > 0) {
     await logRowAction({

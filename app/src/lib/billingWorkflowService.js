@@ -5,10 +5,12 @@
  */
 import { workOrdersRepository } from '../repositories/workOrdersRepository.js'
 import { shipsRepository } from '../repositories/shipsRepository.js'
+import { shipVisitsRepository } from '../repositories/shipVisitsRepository.js'
 import { isInvalidEventOrObjectScalar, logCellChange, logRowAction } from './auditService.js'
 import { buildInitialGhostProse, inferOtChapterDeterministic, matchOtToAbcTemplate } from './billingMirrorEngine.js'
 import { buildOrderedImportWithDelimiters } from './billingImportOrderEngine.js'
 import { syncShipRemitoBudgetAlertForMariaService } from './billingRemitoBudgetAlertsService.js'
+import { resolvePrimaryVisitForShip } from './billingVisitCloseRules.js'
 
 export {
   requestBillingExpansionService, resolveBillingExpansionService,
@@ -26,7 +28,16 @@ export {
 const SHEET = 'Resumen Gerencial · Mesa de Facturación'
 const ROUTE = '/resumen-gerencial?tab=remito'
 
-export async function openShipInBillingWorkspaceService({ ship, user = 'Gerencia' }) {
+async function syncVisitBillingFields(shipId, visit, patch) {
+  let targetId = visit?.id || null
+  if (!targetId && shipId) {
+    const { data } = await shipVisitsRepository.listByShip(shipId)
+    targetId = resolvePrimaryVisitForShip(data || [])?.id || null
+  }
+  if (targetId) await shipVisitsRepository.updateById(targetId, patch, { select: null })
+}
+
+export async function openShipInBillingWorkspaceService({ ship, visit = null, user = 'Gerencia' }) {
   if (!ship?.id) throw new Error('Buque requerido para abrir proyecto de facturación.')
   const nowIso = new Date().toISOString()
   const existingMeta = ship.billing_layout_meta || {}
@@ -37,6 +48,7 @@ export async function openShipInBillingWorkspaceService({ ship, user = 'Gerencia
   }
   const { data, error } = await shipsRepository.updateById(ship.id, patch, { select: '*' })
   if (error) throw new Error(error)
+  await syncVisitBillingFields(ship.id, visit, { billing_workspace_status: 'EN_PREPARACION', billing_opened_at: visit?.billing_opened_at || nowIso })
   await syncShipRemitoBudgetAlertForMariaService({ ship: data || { ...ship, ...patch }, user })
   await logRowAction({
     action: 'BILLING_OPEN_SHIP', entityType: 'ships', entityId: ship.id,
@@ -72,7 +84,7 @@ export async function sendShipToFinalBillingService({ ship, totalSnapshotUsd = 0
   return data
 }
 
-export async function saveShipBillingLayoutMetaService({ shipId, shipName, layoutMeta, budgetNumber, user = 'Gerencia' }) {
+export async function saveShipBillingLayoutMetaService({ shipId, shipName, visit = null, layoutMeta, budgetNumber, user = 'Gerencia' }) {
   if (!shipId) throw new Error('shipId requerido.')
   const patch = {
     billing_layout_meta: layoutMeta || {},
@@ -80,6 +92,7 @@ export async function saveShipBillingLayoutMetaService({ shipId, shipName, layou
   }
   const { data, error } = await shipsRepository.updateById(shipId, patch, { select: '*' })
   if (error) throw new Error(error)
+  if (budgetNumber !== undefined) await syncVisitBillingFields(shipId, visit, { billing_budget_number: patch.billing_budget_number })
   if (budgetNumber !== undefined && data) await syncShipRemitoBudgetAlertForMariaService({ ship: data, user })
   await logRowAction({
     action: 'BILLING_LAYOUT_UPDATE', entityType: 'ships', entityId: shipId,

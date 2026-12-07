@@ -42,6 +42,7 @@ export async function recordVisitPaymentService({ visit, ship, paymentData = {},
     ship_visit_id: visit.id,
     ship_id: ship.id,
     installment_number: paymentData.installment_number ? Number(paymentData.installment_number) : null,
+    installments_total: paymentData.installments_total ? Number(paymentData.installments_total) : null,
     payment_date: toArIsoDate(paymentData.payment_date) || getTodayArIso(),
     due_date: paymentData.due_date ? toArIsoDate(paymentData.due_date) : null,
     payment_method: paymentData.payment_method || 'TRANSFERENCIA',
@@ -85,7 +86,7 @@ export async function annulVisitPaymentService({ payment, reason = 'Anulado desd
   return data || { ...payment, status: 'ANULADO', notes: nextNotes }
 }
 
-export async function closeVisitAsPaidService({ visit, ship, notes = '', actor = 'María José' }) {
+export async function closeVisitAsPaidService({ visit, ship, notes = '', pendingSummaryLines = [], actor = 'María José' }) {
   if (!visit?.id) throw new Error('Visita requerida para cerrar el cobro.')
   if (visit.status === 'EN_ASTILLERO') {
     throw new Error('El barco aún figura EN_ASTILLERO. Registrá el ZARPE antes de cerrar el cobro.')
@@ -93,11 +94,14 @@ export async function closeVisitAsPaidService({ visit, ship, notes = '', actor =
   if (visit.status === 'COBRADO_CERRADO') {
     throw new Error(`La visita ${visit.visit_code} ya se encuentra en estado COBRADO_CERRADO.`)
   }
+  const cleanPendings = Array.isArray(pendingSummaryLines) ? pendingSummaryLines.filter(Boolean) : []
+  const pendStamp = cleanPendings.length > 0 ? `[CIERRE MANUAL CON PENDIENTES: ${cleanPendings.join(' · ')}]` : ''
+  const combinedNotes = [notes?.trim(), pendStamp].filter(Boolean).join(' ')
   const patch = {
     status: 'COBRADO_CERRADO',
     closed_at: new Date().toISOString(),
     closed_by: actor,
-    ...(notes?.trim() ? { notes: notes.trim() } : {}),
+    ...(combinedNotes ? { notes: combinedNotes } : {}),
   }
   const { data: updatedVisit, error } = await shipVisitsRepository.updateById(visit.id, patch, { select: '*' })
   if (error) throw new Error(error)
@@ -107,7 +111,7 @@ export async function closeVisitAsPaidService({ visit, ship, notes = '', actor =
     entityType: 'ship_visits',
     entityId: visit.id,
     entityName: `${visit.visit_code} · ${cleanShipName(ship?.name || '')} -> COBRADO_CERRADO`,
-    changes: patch,
+    changes: { ...patch, ...(cleanPendings.length > 0 ? { pendingSummaryLines: cleanPendings } : {}) },
     sheetName: AUDIT_META.sheetName,
     moduleRoute: AUDIT_META.moduleRoute,
     changeOrigin: 'BILLING_VISIT_CLOSE',

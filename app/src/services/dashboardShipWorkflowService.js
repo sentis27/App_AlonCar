@@ -10,6 +10,7 @@ import {
   evaluateShipMissingDocs,
   isShipExemptFromLocationLock,
 } from '../lib/shipVisitsEngine.js'
+import { evaluateVisitVaraderoWorkflowState } from '../lib/visitCollectionsRules.js'
 import { cleanShipName } from '../lib/shipsConstants.js'
 import { shipVisitsRepository } from '../repositories/shipVisitsRepository.js'
 import { shipsRepository } from '../repositories/shipsRepository.js'
@@ -140,13 +141,19 @@ export async function fetchDashboardShipWorkflowService() {
   const missingDocsSummary = buildMissingDocsKpiSummary(ships)
   const foremenCatalog = workers.filter((w) => w.is_foreman && w.status !== 'INACTIVO')
   const thirdPartyContractorsCatalog = workers.filter((w) => w.can_charge_third_party && w.status !== 'INACTIVO')
+  const { undockDatePendingItems, preUndockJorgeItems, zarpeCloseJorgeItems } = evaluateVisitVaraderoWorkflowState({
+    visits, ships, pendingAlerts: alerts,
+  })
 
   return {
     foremanConfirmItems, inaPendingItems, mooringPendingItems, navalDocsPendingItems,
     missingDocsSummary, pendingContractorItems, foremenCatalog, thirdPartyContractorsCatalog,
+    undockDatePendingItems, preUndockJorgeItems, zarpeCloseJorgeItems,
+    visitsRaw: visits, shipsRaw: ships, alertsRaw: alerts,
     totalActionableCount:
       foremanConfirmItems.length + inaPendingItems.length + mooringPendingItems.length +
-      navalDocsPendingItems.length + missingDocsSummary.incompleteShipsCount + pendingContractorItems.length,
+      navalDocsPendingItems.length + missingDocsSummary.incompleteShipsCount + pendingContractorItems.length +
+      undockDatePendingItems.length + preUndockJorgeItems.length + zarpeCloseJorgeItems.length,
   }
 }
 

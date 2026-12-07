@@ -26,6 +26,7 @@ import { useSupabaseRealtimeRefresh } from '../hooks/useSupabaseRealtimeRefresh'
 import DashboardShipWorkflowAlertsCard from '../components/dashboard/DashboardShipWorkflowAlertsCard'
 import Stage3AlertsTray from '../components/canonical/Stage3AlertsTray'
 import CanonicalTercerosAlertsCard from '../components/canonical/CanonicalTercerosAlertsCard'
+import CanonicalRemitosReadyForBillingCard from '../components/canonical/CanonicalRemitosReadyForBillingCard'
 import MariaJoseBudgetAlertsCard from '../components/workOrders/MariaJoseBudgetAlertsCard'
 import MariaJoseContractAlertsCard from '../components/personal/MariaJoseContractAlertsCard'
 import BillingExpansionAlertsCard from '../components/workOrders/BillingExpansionAlertsCard'
@@ -232,6 +233,8 @@ export default function Dashboard() {
       <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} />
 
       <ComprasDepartmentAlertsCard alerts={comprasDeptAlerts} />
+
+      <CanonicalRemitosReadyForBillingCard capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} onUpdated={() => loadAllDashboard({ silent: true })} />
 
       <MariaJoseBudgetAlertsCard alerts={pendingBudgetAlerts} remitoAlerts={pendingRemitoBudgetAlerts} user={user} userName={profile?.full_name || user?.email || 'María José'} onResolved={() => loadAllDashboard({ silent: true })} />
 
