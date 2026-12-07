@@ -6,6 +6,7 @@
 import { logCellChange, logRowAction } from '../lib/auditService.js'
 import { fetchContractorDeductionsForPeriod } from '../lib/contractorDeductionsService.js'
 import { evaluateAstilleroCloseReadiness, evaluateContratistasCloseReadiness } from '../lib/quincenaClosureRules.js'
+import { evaluateCostControlZeroCostLines } from '../lib/costControlTesoreriaRules.js'
 import { fetchCostControlDataService } from './costControlService.js'
 import { emitStage3AlertService, resolveStage3AlertService } from './stage3AlertsCoreService.js'
 import { laborLogsRepository } from '../repositories/laborLogsRepository.js'
@@ -144,20 +145,47 @@ export async function closeQuincenaSettlementService({
     Array.isArray(laborLogs) ? Promise.resolve(laborLogs) : laborLogsRepository.listLaborLogs().then((r) => r.data || []),
   ])
   const openCostControlNoCount = Number(ccRes?.snapshot?.kpis?.pendingLines || 0)
-  const gate = evaluateContratistasCloseReadiness({ logs: logsData, settlementRows: rows, periodKey, openCostControlNoCount })
+  const zeroCostMaterialsCount = ccRes?.raw
+    ? evaluateCostControlZeroCostLines({
+      periodKey,
+      transactions: ccRes.raw.transactions || [],
+      materials: ccRes.raw.materials || [],
+      workOrders: ccRes.raw.workOrders || [],
+      excludedOtNames: ccRes.raw.excludedOtNames,
+    }).zeroCostCount
+    : 0
+  const gate = evaluateContratistasCloseReadiness({
+    logs: logsData,
+    settlementRows: rows,
+    periodKey,
+    openCostControlNoCount,
+    zeroCostMaterialsCount,
+  })
   if (gate.blockedByCostControl) {
-    await emitStage3AlertService({
-      code: 'REQ_CONTROL_GASTOS_FRENO_CIERRE', entityType: 'contractor_settlement_closures', entityId: `GATE:${periodKey}`,
-      responsibleRole: 'admin', escalatedToAdmin: true,
-      alertMessage: `Cierre Contratistas ${periodKey} frenado: ${openCostControlNoCount} desvío(s) abiertos en "NO" en Control de Gastos.`,
-    })
+    await Promise.all([
+      emitStage3AlertService({
+        code: 'REQ_CONTROL_GASTOS_FRENO_CIERRE', entityType: 'contractor_settlement_closures', entityId: `GATE:${periodKey}`,
+        responsibleRole: 'admin', escalatedToAdmin: true,
+        alertMessage: `Cierre Contratistas ${periodKey} frenado: ${openCostControlNoCount} desvío(s) "NO" y ${zeroCostMaterialsCount} material(es) en $0.`,
+      }),
+      emitStage3AlertService({
+        code: 'REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA', entityType: 'cost_control_reviews', entityId: `CG_VALIDATE:${periodKey}`,
+        responsibleRole: 'admin', escalatedToAdmin: true,
+        alertMessage: `Control de Gastos ${periodKey} requiere regularización (${openCostControlNoCount} en NO, ${zeroCostMaterialsCount} en $0) antes de Tesorería.`,
+      }),
+    ])
   }
   if (!gate.canClose) {
     throw new Error(`Cierre Contratistas ${periodKey} bloqueado: ${gate.blockers.join(' ')}`)
   }
-  await resolveStage3AlertService({
-    code: 'REQ_CONTROL_GASTOS_FRENO_CIERRE', entityType: 'contractor_settlement_closures', entityId: `GATE:${periodKey}`, completedBy: actor,
-  })
+  await Promise.all([
+    resolveStage3AlertService({
+      code: 'REQ_CONTROL_GASTOS_FRENO_CIERRE', entityType: 'contractor_settlement_closures', entityId: `GATE:${periodKey}`, completedBy: actor,
+    }),
+    resolveStage3AlertService({
+      code: 'REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA', entityType: 'cost_control_reviews', entityId: `CG_VALIDATE:${periodKey}`, completedBy: actor,
+    }),
+  ])
 
   const cleanSnapshotRows = (rows || []).map((r) => ({
     rowKey: r.rowKey, contractorLabel: r.contractorLabel, baseGroup: r.baseGroup, shipId: r.shipId, shipName: r.shipName,

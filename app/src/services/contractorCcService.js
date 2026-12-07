@@ -12,6 +12,7 @@ import {
   normalizeContractorKey,
 } from '../lib/contractorCcRules.js'
 import { getEligiblePrcContractors } from '../lib/prcRegistryRules.js'
+import { closeContractorDebeFacturaAlertService, syncContractorDebeFacturaAlertService } from './tesoreriaGovernanceService.js'
 import { contractorCcRepository } from '../repositories/contractorCcRepository.js'
 import { prcRegistryRepository } from '../repositories/prcRegistryRepository.js'
 import { workersRepository } from '../repositories/workersRepository.js'
@@ -101,6 +102,7 @@ export async function saveContractorCcMovementService({ id = null, payload = {},
   if (id) {
     const { data, error } = await contractorCcRepository.updateMovement(id, normalized)
     if (error) throw new Error(error)
+    await syncContractorDebeFacturaAlertService({ movement: data || { id, ...normalized }, actor })
     await logRowAction({
       ...AUDIT_META,
       action: 'MODAL_SAVE',
@@ -115,6 +117,7 @@ export async function saveContractorCcMovementService({ id = null, payload = {},
 
   const { data, error } = await contractorCcRepository.insertMovement(normalized)
   if (error) throw new Error(error)
+  await syncContractorDebeFacturaAlertService({ movement: data || normalized, actor })
   await logRowAction({
     ...AUDIT_META,
     action: 'ROW_INSERT',
@@ -131,6 +134,7 @@ export async function deleteContractorCcMovementService({ row, actor = 'TESORERI
   if (!row?.id) throw new Error('Movimiento inválido para eliminar.')
   const { error } = await contractorCcRepository.deleteMovement(row.id)
   if (error) throw new Error(error)
+  await closeContractorDebeFacturaAlertService({ movementId: row.id, actor })
 
   await logRowAction({
     ...AUDIT_META,
@@ -169,6 +173,10 @@ export async function absorbPanolBatchToCcService({
   const freshItems = (pendingBatch?.pendingItems || []).filter((item) => item?.id && !absorbedSet.has(String(item.id)))
   if (freshItems.length === 0) {
     throw new Error(`Todos los retiros de Pañol de ${pendingBatch?.contractorLabel || 'este contratista'} ya fueron imputados en CC.`)
+  }
+  const zeroItems = freshItems.filter((i) => Number(i?.classification?.deductArs || 0) <= 0 && Number(i?.classification?.deductUsd || 0) <= 0)
+  if (zeroItems.length > 0) {
+    throw new Error(`No se puede pasar Pañol de ${pendingBatch?.contractorLabel || 'este contratista'} a CC porque hay ${zeroItems.length} retiro(s) en $0. Regularizá el precio en Pañol/Compras antes de descontar.`)
   }
 
   const freshTxIds = freshItems.map((i) => i.id)

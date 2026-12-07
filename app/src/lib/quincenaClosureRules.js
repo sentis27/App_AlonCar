@@ -55,6 +55,7 @@ export function evaluateContratistasCloseReadiness({
   settlementRows = [],
   periodKey = '',
   openCostControlNoCount = 0,
+  zeroCostMaterialsCount = 0,
 } = {}) {
   const periodLogs = (logs || []).filter((l) => l && getFortnightPeriodKey(l.date_logged) === periodKey)
   const contractorLogs = periodLogs.filter((l) => normalizeUpper(l.worker_type) === 'CONTRATISTA')
@@ -73,13 +74,18 @@ export function evaluateContratistasCloseReadiness({
   if (openCostControlNoCount > 0) {
     blockers.push(`${openCostControlNoCount} desvío(s) abiertos en "NO" en Control de Gastos (bloquea cierre y notifica a Admin).`)
   }
+  const zeroCostCount = Number(zeroCostMaterialsCount || 0)
+  if (zeroCostCount > 0) {
+    blockers.push(`${zeroCostCount} retiro(s) de material en $0 en Control de Gastos (regularizar precio antes de Tesorería).`)
+  }
 
   return {
     canClose: blockers.length === 0,
     openReviewsCount: openReviews.length,
     zeroRateCount: zeroRateRows.length,
     openCostControlNoCount: Number(openCostControlNoCount || 0),
-    blockedByCostControl: openCostControlNoCount > 0,
+    zeroCostMaterialsCount: zeroCostCount,
+    blockedByCostControl: Number(openCostControlNoCount || 0) > 0 || zeroCostCount > 0,
     blockers,
   }
 }

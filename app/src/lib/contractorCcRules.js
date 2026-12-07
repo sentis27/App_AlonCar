@@ -76,6 +76,7 @@ export function buildPendingPanolBatches(deductionsData = null, movements = []) 
     let pendingConsumablesArs = 0
     let pendingSafetyArs = 0
     let pendingTotalUsd = 0
+    let zeroCostCount = 0
 
     for (const item of allItems) {
       totalPeriodTxCount += 1
@@ -87,6 +88,7 @@ export function buildPendingPanolBatches(deductionsData = null, movements = []) 
       pendingItems.push(item)
       const ars = Number(item?.classification?.deductArs || 0)
       const usd = Number(item?.classification?.deductUsd || 0)
+      if (ars <= 0 && usd <= 0) zeroCostCount += 1
       if (item?.classification?.bucket === 'SAFETY_CONTRACTOR_DEDUCTION') pendingSafetyArs += ars
       else pendingConsumablesArs += ars
       pendingTotalUsd += usd
@@ -96,6 +98,7 @@ export function buildPendingPanolBatches(deductionsData = null, movements = []) 
       contractorLabel: contractor.contractorLabel,
       pendingItems,
       pendingCount: pendingItems.length,
+      zeroCostCount,
       alreadyAbsorbedCount,
       totalItemsCount: allItems.length,
       pendingConsumablesArs: Number(pendingConsumablesArs.toFixed(2)),
@@ -115,6 +118,7 @@ export function buildPendingPanolBatches(deductionsData = null, movements = []) 
     totalPeriodTxCount,
     totalAlreadyAbsorbedCount,
     pendingContractorsCount: pendingBatches.length,
+    totalZeroCostCount: pendingBatches.reduce((s, b) => s + b.zeroCostCount, 0),
     pendingTotalArs: Number(pendingBatches.reduce((s, b) => s + b.pendingTotalArs, 0).toFixed(2)),
   }
 }

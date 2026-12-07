@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useModuleTab } from '../hooks/useModuleTab.js'
 import { useCostControlState } from '../hooks/useCostControlState.js'
 import CostControlHeaderAndRadar from '../components/costControl/CostControlHeaderAndRadar.jsx'
+import CostControlTesoreriaGateBar from '../components/costControl/CostControlTesoreriaGateBar.jsx'
 import CostControlMaterialsTable from '../components/costControl/CostControlMaterialsTable.jsx'
 import CostControlHoursMirror from '../components/costControl/CostControlHoursMirror.jsx'
 import CostControlLaborOnlyPanel from '../components/costControl/CostControlLaborOnlyPanel.jsx'
@@ -82,6 +83,14 @@ export default function ControlGastos() {
         loading={state.loading}
         onReload={state.reload}
         onStepNextContractor={state.stepNextContractor}
+      />
+
+      <CostControlTesoreriaGateBar
+        periodKey={state.periodKey}
+        readiness={state.readiness}
+        validationRecord={state.validationRecord}
+        saving={state.saving}
+        onValidatePeriod={state.validateQuincenaForTesoreria}
       />
 
       {activeTab === 'conciliacion' ? (

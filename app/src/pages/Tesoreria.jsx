@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useModuleTab } from '../hooks/useModuleTab'
 import CanonicalActiveSubmoduleBadge from '../components/canonical/CanonicalActiveSubmoduleBadge'
 import Stage3AlertsTray from '../components/canonical/Stage3AlertsTray'
+import TesoreriaGovernanceBanner from '../components/tesoreria/TesoreriaGovernanceBanner'
 import TesoreriaDeduccionesPanel from '../components/tesoreria/TesoreriaDeduccionesPanel'
 import TesoreriaCcPanel from '../components/tesoreria/TesoreriaCcPanel'
 import TesoreriaContratadosPanel from '../components/tesoreria/contratados/TesoreriaContratadosPanel'
@@ -39,6 +40,7 @@ export default function Tesoreria() {
 
   const [selectedPeriod, setSelectedPeriod] = useState(() => getCurrentQuincenaKey())
   const [data, setData] = useState(null)
+  const [govNonce, setGovNonce] = useState(0)
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState(null)
 
@@ -85,7 +87,17 @@ export default function Tesoreria() {
   }, [selectedPeriod, pauseDeductions])
 
   const tesoreriaTray = (
-    <Stage3AlertsTray scope="tesoreria" capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} />
+    <div className="space-y-3">
+      <Stage3AlertsTray scope="tesoreria" capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} onUpdated={() => setGovNonce((n) => n + 1)} />
+      <TesoreriaGovernanceBanner
+        selectedPeriod={selectedPeriod}
+        deductionsData={data}
+        canManageCc={canManageCc}
+        actor={actor}
+        refreshNonce={govNonce}
+        onResolved={() => { setGovNonce((n) => n + 1); loadPeriod(selectedPeriod, { silent: true }) }}
+      />
+    </div>
   )
 
   if (isContratadosTab) {

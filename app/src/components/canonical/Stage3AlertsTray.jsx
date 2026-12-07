@@ -14,6 +14,8 @@ function resolveAlertRoute(code = '') {
   if (c.startsWith('REQ_PERSONAL_')) return { to: '/personal', label: 'Ir a Personal' }
   if (c.startsWith('REQ_RELOJ_') || c.startsWith('REQ_HORAS_')) return { to: '/horas', label: 'Ir a Horas' }
   if (c.startsWith('REQ_CONTROL_GASTOS_')) return { to: '/control-gastos', label: 'Control de Gastos' }
+  if (c === 'REQ_TESORERIA_DEBE_FACTURA_GRACIELA') return { to: '/tesoreria?tab=movimientos', label: 'Ver CC Contratistas' }
+  if (c === 'REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA') return { to: '/terceros?tab=cuentas-corrientes', label: 'Ver CC Talleres' }
   if (c.startsWith('REQ_TESORERIA_')) return { to: '/tesoreria?tab=deducciones', label: 'Ver Descuentos' }
   return { to: '/admin?tab=alertas', label: 'Ir a Admin' }
 }

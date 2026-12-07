@@ -6,6 +6,7 @@ import {
   getCurrentQuincenaKeyAr,
   listRecentQuincenaOptions,
 } from '../lib/costControlPeriodHelpers.js'
+import { evaluateCostControlTesoreriaReadiness } from '../lib/costControlTesoreriaRules.js'
 import {
   fetchCostControlDataService,
   batchUpdateMaterialsAllocationService,
@@ -14,6 +15,10 @@ import {
   saveCostControlReviewService,
   revokeCostControlReviewService,
 } from '../services/costControlService.js'
+import {
+  fetchCostControlValidationContextService,
+  validateCostControlPeriodForTesoreriaService,
+} from '../services/costControlValidationService.js'
 
 const REALTIME_TABLES = ['inventory_transactions', 'labor_logs', 'cost_control_reviews', 'work_orders']
 
@@ -33,6 +38,7 @@ export function useCostControlState({ pauseRealtime = false } = {}) {
   const [focusedRowId, setFocusedRowId] = useState(null)
 
   const [data, setData] = useState(null)
+  const [validationCtx, setValidationCtx] = useState({ validationRecord: null, openClarificationsCount: 0, pendingClarifications: [] })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState(null)
@@ -42,8 +48,11 @@ export function useCostControlState({ pauseRealtime = false } = {}) {
     try {
       if (!silent) setLoading(true)
       setErrorMsg(null)
-      const res = await fetchCostControlDataService(targetKey)
-      setData(res)
+      const [res, valCtx] = await Promise.all([
+        fetchCostControlDataService(targetKey),
+        fetchCostControlValidationContextService(targetKey).catch(() => ({ validationRecord: null, openClarificationsCount: 0, pendingClarifications: [] })),
+      ])
+      setData(res); setValidationCtx(valCtx)
     } catch (err) {
       setErrorMsg(err?.message || 'Error al cargar datos de Control de Gastos.')
     } finally {
@@ -201,6 +210,29 @@ export function useCostControlState({ pauseRealtime = false } = {}) {
     'Fila de horas desdoblada (auditado).', 'No se pudo desdoblar la fila de horas.'
   )), [runMutation, userLabel])
 
+  const readiness = useMemo(
+    () => (snapshot ? evaluateCostControlTesoreriaReadiness({
+      periodKey: data?.periodKey || periodKey, snapshot, transactions: raw.transactions, materials: raw.materials,
+      workOrders: raw.workOrders, excludedOtNames: raw.excludedOtNames, openClarificationsCount: validationCtx.openClarificationsCount,
+    }) : null),
+    [snapshot, data?.periodKey, periodKey, raw.transactions, raw.materials, raw.workOrders, raw.excludedOtNames, validationCtx.openClarificationsCount]
+  )
+
+  const validateQuincenaForTesoreria = useCallback(async () => {
+    try {
+      setSaving(true); setErrorMsg(null)
+      const res = await validateCostControlPeriodForTesoreriaService({ periodKey, snapshot, raw, openClarificationsCount: validationCtx.openClarificationsCount, actor: userLabel })
+      if (!res.validated) {
+        setErrorMsg(`No se puede validar ${periodKey} (alerta emitida a Admin): ${res.evalRes.blockers.join(' · ')}`)
+        return res
+      }
+      setValidationCtx((prev) => ({ ...prev, validationRecord: res.validationRecord }))
+      setFeedbackMsg(`Quincena ${periodKey} validada oficialmente para Tesorería de Graciela.`)
+      return res
+    } catch (err) { setErrorMsg(err?.message || 'Error al validar la quincena para Tesorería.'); return null }
+    finally { setSaving(false) }
+  }, [periodKey, snapshot, raw, validationCtx.openClarificationsCount, userLabel])
+
   return {
     periodKey, quincenaOptions, handlePeriodChange, contractorFilter, setContractorFilter: handleSelectContractor,
     contractorOptions, shipFilter, setShipFilter, shipOptions, statusFilter, setStatusFilter,
@@ -209,5 +241,6 @@ export function useCostControlState({ pauseRealtime = false } = {}) {
     filteredMaterialRows, loading, saving, errorMsg, feedbackMsg, setErrorMsg, setFeedbackMsg,
     reload: () => loadPeriod(periodKey), stepNextContractor, clearAllFilters,
     updateMaterialsBatch, validateMaterialException, approveLaborOnlyRow, revokeReview, updateLaborLog, splitLaborLog,
+    validationRecord: validationCtx.validationRecord, readiness, openClarificationsCount: validationCtx.openClarificationsCount, validateQuincenaForTesoreria,
   }
 }

@@ -20,6 +20,7 @@ import { macroVariablesRepository } from '../repositories/macroVariablesReposito
 import { thirdPartyCcPaymentsRepository } from '../repositories/thirdPartyCcRepository.js'
 import { deleteContractorCcMovementService, saveContractorCcMovementService } from './contractorCcService.js'
 import { deleteCcPaymentService, fetchThirdPartyCcData, saveCcPaymentService } from './thirdPartyCcService.js'
+import { syncContractorDebeFacturaAlertService, syncWorkshopDebeFacturaAlertService } from './tesoreriaGovernanceService.js'
 
 const AUDIT_META_CC = {
   entityType: 'contractor_cc_movements',
@@ -172,6 +173,7 @@ export async function patchInlineLedgerCellService({ entity, row, field, value, 
       const clean = String(value || '').trim()
       patch.invoice_number = clean || null
       patch.has_invoice = Boolean(clean)
+      patch.invoice_status = clean ? 'CON_FACTURA' : 'DEBE_FACTURA'
       newVal = clean
     } else if (field === 'observations') {
       oldVal = p.observations || ''
@@ -181,6 +183,7 @@ export async function patchInlineLedgerCellService({ entity, row, field, value, 
 
     const { data, error } = await thirdPartyCcPaymentsRepository.updateById(p.id, patch)
     if (error) throw new Error(error)
+    if (field === 'invoiceNumber') await syncWorkshopDebeFacturaAlertService({ payment: data || { ...p, ...patch }, accountName: entity?.label || 'Taller', actor })
     await logCellChange({ ...AUDIT_META_WS, entityId: p.id, entityName: entity?.label || 'Taller', field, oldValue: oldVal, newValue: newVal, user: actor })
     return data
   }
@@ -224,6 +227,7 @@ export async function patchInlineLedgerCellService({ entity, row, field, value, 
 
     const { data, error } = await contractorCcRepository.updateMovement(m.id, patch)
     if (error) throw new Error(error)
+    if (field === 'invoiceNumber') await syncContractorDebeFacturaAlertService({ movement: data || { ...m, ...patch }, actor })
     await logCellChange({ ...AUDIT_META_CC, entityId: m.id, entityName: `${m.contractor_group} · ${m.category}`, field, oldValue: oldVal, newValue: newVal, user: actor })
     return data
   }

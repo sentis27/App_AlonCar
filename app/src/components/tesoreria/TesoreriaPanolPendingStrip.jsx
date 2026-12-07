@@ -19,7 +19,8 @@ export default function TesoreriaPanolPendingStrip({
   onAbsorbAll,
 }) {
   if (!pendingReport) return null
-  const { pendingBatches = [], totalPeriodTxCount = 0, totalAlreadyAbsorbedCount = 0, pendingTotalArs = 0 } = pendingReport
+  const { pendingBatches = [], totalPeriodTxCount = 0, totalAlreadyAbsorbedCount = 0, pendingTotalArs = 0, totalZeroCostCount = 0 } = pendingReport
+  const cleanBatches = pendingBatches.filter((b) => !(b.zeroCostCount > 0))
 
   if (pendingBatches.length === 0) {
     if (totalPeriodTxCount > 0) {
@@ -57,7 +58,7 @@ export default function TesoreriaPanolPendingStrip({
           <span className="text-[10px] font-mono text-slate-400">TC Materiales: AR$ {fortnightDollarRate}</span>
         </div>
 
-        {canManageCc && pendingBatches.length > 1 && (
+        {canManageCc && cleanBatches.length > 1 && (
           <button
             type="button"
             disabled={Boolean(absorbingKey)}
@@ -65,21 +66,35 @@ export default function TesoreriaPanolPendingStrip({
             className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-black text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowRightCircle className="w-3.5 h-3.5" />
-            <span>{absorbingKey === 'ALL' ? 'Pasando todos...' : `Confirmar y pasar todos (${pendingBatches.length})`}</span>
+            <span>{absorbingKey === 'ALL' ? 'Pasando todos...' : `Confirmar y pasar (${cleanBatches.length})`}</span>
           </button>
         )}
       </div>
 
+      {totalZeroCostCount > 0 && (
+        <div className="px-2.5 py-1.5 rounded-lg bg-rose-950/70 border border-rose-500/50 text-rose-200 text-[11px] font-bold">
+          ⚠ Hay {totalZeroCostCount} retiro(s) en $0. Se bloquea Pasar a CC en esos lotes hasta regularizar precios en Pañol/Compras.
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
         {pendingBatches.map((batch) => {
           const isBusy = absorbingKey === batch.contractorLabel || absorbingKey === 'ALL'
+          const hasZeroCost = Number(batch.zeroCostCount || 0) > 0
           return (
             <div
               key={batch.contractorLabel}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-700/90"
+              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/90 border ${hasZeroCost ? 'border-rose-500/60' : 'border-slate-700/90'}`}
             >
               <div>
-                <div className="font-bold text-white text-[11px] leading-tight">{batch.contractorLabel}</div>
+                <div className="font-bold text-white text-[11px] leading-tight flex items-center gap-1.5">
+                  <span>{batch.contractorLabel}</span>
+                  {hasZeroCost && (
+                    <span className="px-1.5 py-0.5 rounded bg-rose-900/80 border border-rose-500/60 text-rose-200 text-[9px] font-black">
+                      ⚠ {batch.zeroCostCount} en $0
+                    </span>
+                  )}
+                </div>
                 <div className="text-[10px] font-mono text-slate-400">
                   {batch.pendingCount} retiro(s) · <strong className="text-amber-300">{fmtArs(batch.pendingTotalArs)}</strong>
                   <span className="text-slate-500"> ({fmtUsd(batch.pendingTotalUsd)})</span>
@@ -91,12 +106,13 @@ export default function TesoreriaPanolPendingStrip({
               {canManageCc && (
                 <button
                   type="button"
-                  disabled={Boolean(absorbingKey)}
+                  disabled={Boolean(absorbingKey) || hasZeroCost}
                   onClick={() => onAbsorbOne?.(batch)}
-                  className="px-2.5 py-1 rounded-md bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-[10px] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  title={hasZeroCost ? 'Hay retiros con precio $0. Regularizar en Pañol/Compras antes de pasar a CC.' : 'Confirmar pase a Cuenta Corriente'}
+                  className="px-2.5 py-1 rounded-md bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-[10px] inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <ArrowRightCircle className="w-3 h-3" />
-                  <span>{isBusy ? 'Pasando...' : 'Pasar a CC'}</span>
+                  <span>{hasZeroCost ? 'Bloqueado ($0)' : isBusy ? 'Pasando...' : 'Pasar a CC'}</span>
                 </button>
               )}
             </div>

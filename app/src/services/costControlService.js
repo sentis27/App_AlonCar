@@ -43,7 +43,7 @@ export async function fetchCostControlDataService(periodKey = getCurrentQuincena
     shipsRepository.listShips({ select: 'id, name, status, is_active' }),
     workOrdersRepository.listCanonicalWorkOrders(),
     workItemsRepository.listCanonicalWorkItems(),
-    materialsRepository.listMaterials({ select: 'id, name, unit_measure, category, rubro' }),
+    materialsRepository.listMaterials({ select: 'id, name, unit_measure, category, rubro, cost_ars, cost_usd, security_factor' }),
     costControlReviewsRepository.listByPeriods([currentRange.periodKey, prevPeriodKey]),
     systemSettingsRepository.getByKey(COST_CONTROL_EXCLUDED_OTS_KEY),
   ])

@@ -31,7 +31,16 @@ export const STAGE3_ALERT_CODES = new Set([
   'REQ_HORAS_SIN_PRC',
   'REQ_CONTROL_GASTOS_FRENO_CIERRE',
   'REQ_CONTROL_GASTOS_ACLARACION',
+  'REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA',
   'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA',
+  'REQ_TESORERIA_DEBE_FACTURA_GRACIELA',
+  'REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA',
+])
+
+const TESORERIA_ONLY_CODES = new Set([
+  'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA',
+  'REQ_TESORERIA_DEBE_FACTURA_GRACIELA',
+  'REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA',
 ])
 
 const SABRINA_CODES = new Set([
@@ -66,7 +75,7 @@ export function filterStage3AlertsForRole(
   if (scope === 'tesoreria') {
     return stage3Only.filter((a) => {
       const code = String(a?.data_requirements?.code || '').toUpperCase()
-      return code === 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA' || code === 'REQ_CONTROL_GASTOS_FRENO_CIERRE'
+      return TESORERIA_ONLY_CODES.has(code) || code === 'REQ_CONTROL_GASTOS_FRENO_CIERRE' || code === 'REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA'
     })
   }
 
@@ -78,7 +87,7 @@ export function filterStage3AlertsForRole(
     if (rolePerspective === 'sabrina' || isHoursClockManager) return resp === 'sabrina' || SABRINA_CODES.has(code)
     if (rolePerspective === 'maria_jose') return resp === 'maria_jose' || MARIA_JOSE_CODES.has(code)
     if (rolePerspective === 'direccion') return resp === 'direccion' || code === 'REQ_PERSONAL_ALTA_VALOR_HUGO'
-    if (rolePerspective === 'tesoreria' || isTesoreria) return code === 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA'
+    if (rolePerspective === 'tesoreria' || isTesoreria) return TESORERIA_ONLY_CODES.has(code) || resp === 'tesoreria'
     if (rolePerspective === 'jefe_obra') return code === 'REQ_CONTROL_GASTOS_ACLARACION'
     return false
   })
