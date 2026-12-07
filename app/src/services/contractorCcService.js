@@ -12,6 +12,7 @@ import {
   normalizeContractorKey,
 } from '../lib/contractorCcRules.js'
 import { getEligiblePrcContractors } from '../lib/prcRegistryRules.js'
+import { buildPanolShipOtCcPayloads } from '../lib/contractorCcFormHelpers.js'
 import { closeContractorDebeFacturaAlertService, syncContractorDebeFacturaAlertService } from './tesoreriaGovernanceService.js'
 import { contractorCcRepository } from '../repositories/contractorCcRepository.js'
 import { prcRegistryRepository } from '../repositories/prcRegistryRepository.js'
@@ -179,58 +180,27 @@ export async function absorbPanolBatchToCcService({
     throw new Error(`No se puede pasar Pañol de ${pendingBatch?.contractorLabel || 'este contratista'} a CC porque hay ${zeroItems.length} retiro(s) en $0. Regularizá el precio en Pañol/Compras antes de descontar.`)
   }
 
-  const freshTxIds = freshItems.map((i) => i.id)
-  const consumablesArs = freshItems
-    .filter((i) => i?.classification?.bucket !== 'SAFETY_CONTRACTOR_DEDUCTION')
-    .reduce((s, i) => s + Number(i?.classification?.deductArs || 0), 0)
-  const safetyArs = freshItems
-    .filter((i) => i?.classification?.bucket === 'SAFETY_CONTRACTOR_DEDUCTION')
-    .reduce((s, i) => s + Number(i?.classification?.deductArs || 0), 0)
-  const totalArs = Number((consumablesArs + safetyArs).toFixed(2))
-  const totalUsd = Number(freshItems.reduce((s, i) => s + Number(i?.classification?.deductUsd || 0), 0).toFixed(2))
-  const fx = Number(fortnightDollarRate) > 0 ? Number(fortnightDollarRate) : null
-
   const today = getTodayArIso()
   const movementDate = periodEndDate && periodEndDate <= today ? periodEndDate : today
-  const workerId = matchWorkerIdByGroup(pendingBatch.contractorLabel, workers)
-  const obs = [
-    `Pase automático Pañol ${periodKey} (${freshItems.length} retiros)`,
-    consumablesArs > 0 ? `Consumibles AR$ ${consumablesArs.toFixed(2)}` : null,
-    safetyArs > 0 ? `EPP AR$ ${safetyArs.toFixed(2)}` : null,
-    fx ? `TC Quincenal AR$ ${fx}` : null,
-  ].filter(Boolean).join(' · ')
-
-  const payload = {
-    movement_date: movementDate,
-    period_key: periodKey,
-    contractor_worker_id: workerId,
-    contractor_group: pendingBatch.contractorLabel,
-    settlement_scope: 'HORA',
-    direction: 'DEBE',
-    category: 'RTO_PANOL',
-    payment_method: 'COMPENSACION_PANOL',
-    invoice_status: 'NO_APLICA',
-    inventory_transaction_ids: freshTxIds,
-    amount_ars: totalArs,
-    amount_usd: totalUsd,
-    exchange_rate: fx,
-    observations: obs,
-    source_module: 'PANOL_SYNC',
-    created_by: actor || 'TESORERIA',
-  }
-
-  const { data, error } = await contractorCcRepository.insertMovement(payload)
-  if (error) throw new Error(error)
-
-  await logRowAction({
-    ...AUDIT_META,
-    action: 'ROW_INSERT',
-    entityId: data?.id || null,
-    entityName: `${pendingBatch.contractorLabel} · RTO_PANOL (${freshTxIds.length} ítems)`,
-    rowData: payload,
-    changeOrigin: 'TESORERIA_PANOL_ABSORB',
-    user: actor,
+  const payloads = buildPanolShipOtCcPayloads({
+    contractorLabel: pendingBatch.contractorLabel, workerId: matchWorkerIdByGroup(pendingBatch.contractorLabel, workers),
+    periodKey, movementDate, fortnightDollarRate, items: freshItems, actor,
   })
 
-  return data
+  const createdRows = []
+  for (const payload of payloads) {
+    const { data, error } = await contractorCcRepository.insertMovement(payload)
+    if (error) throw new Error(error)
+    createdRows.push(data)
+    await logRowAction({
+      ...AUDIT_META,
+      action: 'ROW_INSERT',
+      entityId: data?.id || null,
+      entityName: `${pendingBatch.contractorLabel} · RTO_PANOL (${payload.inventory_transaction_ids.length} ítems)`,
+      rowData: payload,
+      changeOrigin: 'TESORERIA_PANOL_ABSORB',
+      user: actor,
+    })
+  }
+  return { ...createdRows[0], createdMovements: createdRows, createdCount: createdRows.length }
 }

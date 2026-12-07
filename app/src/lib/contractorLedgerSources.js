@@ -58,13 +58,21 @@ export function buildWorkshopLedgerRows({ entity, thirdPartyCcData, shipMap, woM
   }
 
   for (const p of ledger.haberRows) {
+    const pwo = p.work_order_id ? woMap.get(p.work_order_id) || null : null
+    const pShipId = p.ship_id || pwo?.ship_id || null
+    const pShip = pShipId ? shipMap.get(pShipId) || null : null
+    const pInvStatus = p.invoice_status || (p.has_invoice ? 'CON_FACTURA' : 'NO_APLICA')
     rows.push({
-      id: `WS_PAY:${p.id}`, shipId: null, shipRecord: null, shipName: 'GENERAL / CUENTA', workOrder: null,
+      id: `WS_PAY:${p.id}`, shipId: pShipId, shipRecord: pShip, shipName: pShip?.name || 'GENERAL / CUENTA', workOrder: pwo,
       entryDate: toArIsoDate(p.payment_date) || '',
       concept: `${String(p.payment_type || 'PAGO').replace(/_/g, ' ')}${p.panol_remito_number ? ` · Rto ${p.panol_remito_number}` : ''}`,
       paidAmount: round2(p.amount_usd), accruedAmount: 0, isPanolOrExpense: p.payment_type === 'COMPENSACION_PANOL',
-      invoiceStatus: p.has_invoice ? 'CON_FACTURA' : 'NO_APLICA', invoiceNumber: p.invoice_number || '',
-      refDisplay: p.invoice_number || (p.panol_remito_number ? `Rto ${p.panol_remito_number}` : ''),
+      invoiceStatus: pInvStatus, invoiceNumber: p.invoice_number || '',
+      refDisplay: [
+        pwo ? formatCanonicalOtNumberLabel(pwo.ot_number, { compact: true }) : '',
+        p.invoice_number || (pInvStatus === 'DEBE_FACTURA' ? 'DEBE FACTURA' : ''),
+        p.panol_remito_number ? `Rto ${p.panol_remito_number}` : '',
+      ].filter(Boolean).join(' · '),
       observations: p.observations || '', origin: 'WORKSHOP_PAYMENT',
       originLabel: p.source_module === 'TESORERIA' ? 'TESORERÍA' : 'PAMPA',
       isEditable: true, rawPayment: p, prcRecord: null, prcAdditionals: [], createdAt: p.created_at || '',
@@ -95,8 +103,12 @@ export function buildContractorLedgerRows({ entity, movements, prcs, laborLogs, 
     }
   }
 
+  const emittedPrcIds = new Set()
+  const emittedPrcNumbers = new Set()
   for (const p of prcs || []) {
     if (!p || p.status === 'ANULADO' || getBaseContractorGroup(p.contractor_name) !== baseGroup) continue
+    emittedPrcIds.add(p.id)
+    if (p.prc_number) emittedPrcNumbers.add(Number(p.prc_number))
     const wo = p.work_order_id ? woMap.get(p.work_order_id) || null : null
     const shipId = p.ship_id || wo?.ship_id || null
     const ship = shipId ? shipMap.get(shipId) || null : null
@@ -117,6 +129,7 @@ export function buildContractorLedgerRows({ entity, movements, prcs, laborLogs, 
   const closedMovKeys = new Set()
   for (const m of movements || []) {
     if (!m || getBaseContractorGroup(m.contractor_group) !== baseGroup) continue
+    if (m.category === 'DEVENGADO_PRC' && ((m.prc_id && emittedPrcIds.has(m.prc_id)) || (m.prc_number && emittedPrcNumbers.has(Number(m.prc_number))))) continue
     if (m.category === 'DEVENGADO_QUINCENA' && m.period_key) {
       closedMovKeys.add(`${m.period_key}|${m.ship_id || ''}`)
       if (!m.ship_id) closedMovKeys.add(`${m.period_key}|*`)
@@ -141,6 +154,7 @@ export function buildContractorLedgerRows({ entity, movements, prcs, laborLogs, 
       refDisplay: refParts.join(' · '), observations: m.observations || '', origin: 'CC_MOVEMENT',
       originLabel: m.category === 'RTO_PANOL' ? 'PAÑOL' : (m.source_module === 'LIQUIDACION_CIERRE' ? 'CIERRE' : 'TESORERÍA'),
       isEditable: true, rawMovement: m, createdAt: m.created_at || '',
+      amountUsd: round2(m.amount_usd), isUsdOnly: amt <= 0 && round2(m.amount_usd) > 0,
     })
   }
 

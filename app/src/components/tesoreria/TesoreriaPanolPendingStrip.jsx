@@ -96,7 +96,7 @@ export default function TesoreriaPanolPendingStrip({
                   )}
                 </div>
                 <div className="text-[10px] font-mono text-slate-400">
-                  {batch.pendingCount} retiro(s) · <strong className="text-amber-300">{fmtArs(batch.pendingTotalArs)}</strong>
+                  {batch.pendingCount} retiro(s){batch.shipOtGroupsCount > 1 ? ` · ${batch.shipOtGroupsCount} Barco/OT` : ''} · <strong className="text-amber-300">{fmtArs(batch.pendingTotalArs)}</strong>
                   <span className="text-slate-500"> ({fmtUsd(batch.pendingTotalUsd)})</span>
                   {batch.alreadyAbsorbedCount > 0 && (
                     <span className="text-emerald-400 ml-1">({batch.alreadyAbsorbedCount} ya en CC)</span>

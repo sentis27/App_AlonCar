@@ -15,6 +15,7 @@ import { formatDateAr } from '../../lib/dateTimeCanonical'
 import { CC_SCOPE_LABELS, CONTRACTOR_CC_SHEET_COLUMNS } from '../../lib/contractorCcRules'
 
 const fmtArs = (v) => `AR$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const fmtUsd = (v) => `US$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export default function TesoreriaCcTable({
   rows = [],
@@ -47,7 +48,7 @@ export default function TesoreriaCcTable({
           <span className="text-slate-400 font-mono">({rows.length} de {totalCount})</span>
         </div>
         <div className="text-[10px] text-slate-400">
-          Clic para seleccionar · Doble clic en encabezado para ordenar
+          Perspectiva CC Graciela: HABER = trabajos · DEBE = pagos/Pañol · Solo referencia (no altera costos) · Clic para seleccionar
         </div>
       </div>
 
@@ -163,11 +164,13 @@ export default function TesoreriaCcTable({
                         </div>
                       )}
                     </td>
-                    <td {...cDebe.domProps} className={`py-2 px-2 text-right font-mono font-bold whitespace-nowrap ${row.debeArs > 0 ? 'text-rose-300' : 'text-slate-600'} ${cDebe.className}`}>
-                      {row.debeArs > 0 ? fmtArs(row.debeArs) : '—'}
+                    <td {...cDebe.domProps} className={`py-2 px-2 text-right font-mono font-bold whitespace-nowrap ${row.debeArs > 0 || row.debeUsd > 0 ? 'text-rose-300' : 'text-slate-600'} ${cDebe.className}`}>
+                      {row.debeArs > 0 ? fmtArs(row.debeArs) : (row.debeUsd > 0 ? '' : '—')}
+                      {row.debeUsd > 0 && <div className="text-[10px] text-cyan-300">{fmtUsd(row.debeUsd)}</div>}
                     </td>
-                    <td {...cHaber.domProps} className={`py-2 px-2 text-right font-mono font-bold whitespace-nowrap ${row.haberArs > 0 ? 'text-emerald-300' : 'text-slate-600'} ${cHaber.className}`}>
-                      {row.haberArs > 0 ? fmtArs(row.haberArs) : '—'}
+                    <td {...cHaber.domProps} className={`py-2 px-2 text-right font-mono font-bold whitespace-nowrap ${row.haberArs > 0 || row.haberUsd > 0 ? 'text-emerald-300' : 'text-slate-600'} ${cHaber.className}`}>
+                      {row.haberArs > 0 ? fmtArs(row.haberArs) : (row.haberUsd > 0 ? '' : '—')}
+                      {row.haberUsd > 0 && <div className="text-[10px] text-cyan-300">{fmtUsd(row.haberUsd)}</div>}
                     </td>
                     <td {...cObs.domProps} className={`py-2 px-2 max-w-[230px] text-[11px] text-slate-300 ${cObs.className}`}>
                       <HighlightText text={row.observations || '—'} query={searchTerm} />
@@ -209,7 +212,13 @@ export default function TesoreriaCcTable({
                   Totales filtrados ({rows.length} mov.) · Saldo Neto (HABER − DEBE):{' '}
                   <span className={summary.netBalanceArs >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
                     {fmtArs(summary.netBalanceArs)}
+                  </span>{' '}
+                  <span className="text-[10px] text-slate-400 normal-case">
+                    {summary.netBalanceArs > 0.005 ? '(a pagar al contratista)' : summary.netBalanceArs < -0.005 ? '(adelanto / a favor del astillero)' : '(saldado)'}
                   </span>
+                  {(summary.totalDebeUsd > 0 || summary.totalHaberUsd > 0) && (
+                    <span className="text-cyan-300"> · US$ neto {fmtUsd(summary.netBalanceUsd)}</span>
+                  )}
                 </td>
                 <td className="py-2 px-2 text-right text-rose-300 whitespace-nowrap">{fmtArs(summary.totalDebeArs)}</td>
                 <td className="py-2 px-2 text-right text-emerald-300 whitespace-nowrap">{fmtArs(summary.totalHaberArs)}</td>

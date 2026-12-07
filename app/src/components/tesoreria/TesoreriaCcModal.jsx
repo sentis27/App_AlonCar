@@ -77,10 +77,8 @@ export default function TesoreriaCcModal({
   const handleArsChange = (val) => {
     const numArs = Number(val)
     const fx = Number(form.exchange_rate)
-    const nextUsd = Number.isFinite(numArs) && numArs > 0 && Number.isFinite(fx) && fx > 0
-      ? (numArs / fx).toFixed(2)
-      : (val === '' ? '' : form.amount_usd)
-    setForm((prev) => ({ ...prev, amount_ars: val, amount_usd: nextUsd }))
+    const canConvert = Number.isFinite(numArs) && numArs > 0 && Number.isFinite(fx) && fx > 0
+    setForm((prev) => ({ ...prev, amount_ars: val, amount_usd: canConvert ? (numArs / fx).toFixed(2) : prev.amount_usd }))
   }
 
   const handlePrcSelect = (prcId) => {
@@ -204,16 +202,17 @@ export default function TesoreriaCcModal({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <Field label="Importe AR$ *">
+            <Field label="Importe AR$ (opc. si es US$)">
               <input type="number" step="0.01" min="0" value={form.amount_ars} onChange={(e) => handleArsChange(e.target.value)} placeholder="0.00" className="w-full bg-slate-950 border border-emerald-700/60 rounded-lg px-2.5 py-1.5 text-emerald-300 font-mono font-bold" />
             </Field>
             <Field label="Cotización Dólar">
               <input type="number" step="0.01" min="0" value={form.exchange_rate} onChange={(e) => updateField('exchange_rate', e.target.value)} className={`${INPUT_CLS} font-mono`} />
             </Field>
-            <Field label="Equiv. US$">
+            <Field label="Importe US$ (directo o auto)">
               <input type="number" step="0.01" min="0" value={form.amount_usd} onChange={(e) => updateField('amount_usd', e.target.value)} placeholder="Auto" className={`${INPUT_CLS} font-mono`} />
             </Field>
           </div>
+          <p className="text-[10px] text-cyan-300/80">Si el movimiento es en dólares, cargá directo en US$ y dejá AR$ en blanco.</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <Field label="Medio de Pago">

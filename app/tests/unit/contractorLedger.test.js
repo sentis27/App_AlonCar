@@ -90,6 +90,29 @@ describe('Libro de Cuenta Corriente por Contratista y Barcos (3. Contratados)', 
     expect(wsBook.globalKpis.currentBalance).toBe(-750)
   })
 
+  it('no duplica DEVENGADO_PRC ya mostrado desde la Base de PRC y ubica pagos de taller por barco/OT con DEBE FACTURA', () => {
+    const entity = { id: 'CONTR:ALDO', entityType: 'CONTRACTOR', baseGroup: 'ALDO COBRANA', label: 'ALDO COBRANA', currency: 'ARS' }
+    const prcs = [{ id: 'prc-1', prc_number: 2001, contractor_name: 'ALDO COBRANA', ship_id: 'ship-triton', issue_date: '2026-07-31', amount_ars: 7000000, status: 'ACTIVO' }]
+    const movements = [{ id: 'dup', movement_date: '2026-08-01', period_key: '2026-08-1Q', contractor_group: 'ALDO COBRANA', ship_id: 'ship-triton', direction: 'HABER', category: 'DEVENGADO_PRC', prc_id: 'prc-1', prc_number: 2001, amount_ars: 7000000 }]
+    const book = buildContractorBook({ entity, movements, prcs, ships })
+    expect(book.globalKpis.totalAccrued).toBe(7000000)
+
+    const wsEntity = {
+      id: 'WORKSHOP:acc-9', entityType: 'WORKSHOP_CC', baseGroup: 'INA', label: 'PAMPA', currency: 'USD',
+      ccAccount: { id: 'acc-9', operational_name: 'INA', legal_name: 'PAMPA', pricing_mode: 'PER_KG', current_rate_usd: 1, opening_balance_usd: 0, material_categories: ['MATERIALES'] },
+    }
+    const wsBook = buildContractorBook({
+      entity: wsEntity, ships, workOrders: [{ id: 'wo-1', ship_id: 'ship-caliz', ot_number: '5', title: 'Eje' }],
+      thirdPartyCcData: {
+        rateHistory: [], savedEntries: [], panolRemitoTx: [], materials: [], thirdPartyServices: [], workOrders: [], ships,
+        payments: [{ id: 'p9', account_id: 'acc-9', payment_date: '2026-11-10', payment_type: 'EFECTIVO_USD', amount_usd: 300, ship_id: 'ship-caliz', work_order_id: 'wo-1', invoice_status: 'DEBE_FACTURA' }],
+      },
+    })
+    expect(wsBook.rowsByTab['ship-caliz']).toHaveLength(1)
+    expect(wsBook.rowsByTab['ship-caliz'][0].workOrder.id).toBe('wo-1')
+    expect(wsBook.globalKpis.debeFacturaCount).toBe(1)
+  })
+
   it('infiere método de pago y remito desde texto rápido inline (+ Fila en Blanco)', () => {
     expect(parseInlineConceptSmart('ch 0664')).toMatchObject({ category: 'ADELANTO', payment_method: 'CHEQUE' })
     expect(parseInlineConceptSmart('remito pañol 1962')).toMatchObject({ category: 'RTO_PANOL', payment_method: 'COMPENSACION_PANOL', panol_remito_number: '1962' })

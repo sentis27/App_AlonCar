@@ -161,7 +161,7 @@ export default function TesoreriaGovernanceBanner({
                     <span className="font-mono text-[10px] text-slate-400">{item.dateAr}</span>
                   </div>
                   <div className="text-[11px] font-mono text-amber-300 mt-0.5">
-                    {item.kind === 'WORKSHOP' ? fmtUsd(item.amountUsd) : fmtArs(item.amountArs)}
+                    {item.kind === 'WORKSHOP' || (item.amountArs <= 0 && item.amountUsd > 0) ? fmtUsd(item.amountUsd) : fmtArs(item.amountArs)}
                     {item.observations ? <span className="font-sans text-slate-400 ml-1.5">· {item.observations}</span> : null}
                   </div>
                 </div>

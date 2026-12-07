@@ -23,17 +23,17 @@ export async function syncContractorDebeFacturaAlertService({ movement, actor = 
   if (!movement?.id) return { skipped: true }
   const invStatus = String(movement.invoice_status || '').trim().toUpperCase()
   if (invStatus === 'DEBE_FACTURA') {
-    const arsLabel = Number(movement.amount_ars || 0).toLocaleString('es-AR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
+    const usdOnly = Number(movement.amount_ars || 0) <= 0 && Number(movement.amount_usd || 0) > 0
+    const arsLabel = usdOnly
+      ? `US$ ${Number(movement.amount_usd).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : `AR$ ${Number(movement.amount_ars || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     return upsertComplianceAlertIdempotent({
       requirementCode: 'REQ_TESORERIA_DEBE_FACTURA_GRACIELA',
       shipId: movement.ship_id || null,
       entityType: 'contractor_cc_movements',
       entityId: movement.id,
       responsibleRole: 'tesoreria',
-      alertMessage: `DEBE FACTURA · ${movement.contractor_group || 'Contratista'} (AR$ ${arsLabel})`,
+      alertMessage: `DEBE FACTURA · ${movement.contractor_group || 'Contratista'} (${arsLabel})`,
       notes: movement.observations || movement.payment_reference || 'Reclamar factura fiscal del movimiento en CC.',
     })
   }

@@ -2,21 +2,14 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSupabaseRealtimeRefresh } from './useSupabaseRealtimeRefresh.js'
 import { matchesUniversalSearch } from '../lib/searchEngine.js'
-import {
-  getCurrentQuincenaKeyAr,
-  listRecentQuincenaOptions,
-} from '../lib/costControlPeriodHelpers.js'
+import { getCurrentQuincenaKeyAr, listRecentQuincenaOptions } from '../lib/costControlPeriodHelpers.js'
 import { evaluateCostControlTesoreriaReadiness } from '../lib/costControlTesoreriaRules.js'
 import {
-  fetchCostControlDataService,
-  batchUpdateMaterialsAllocationService,
-  updateLaborLogFromCostControlService,
-  splitLaborLogForMaterialService,
-  saveCostControlReviewService,
-  revokeCostControlReviewService,
+  fetchCostControlDataService, batchUpdateMaterialsAllocationService, updateLaborLogFromCostControlService,
+  splitLaborLogForMaterialService, saveCostControlReviewService, revokeCostControlReviewService,
 } from '../services/costControlService.js'
 import {
-  fetchCostControlValidationContextService,
+  fetchCostControlValidationContextService, syncCostControlAutoTriggerAfterMutationService,
   validateCostControlPeriodForTesoreriaService,
 } from '../services/costControlValidationService.js'
 
@@ -53,16 +46,16 @@ export function useCostControlState({ pauseRealtime = false } = {}) {
         fetchCostControlValidationContextService(targetKey).catch(() => ({ validationRecord: null, openClarificationsCount: 0, pendingClarifications: [] })),
       ])
       setData(res); setValidationCtx(valCtx)
+      return { res, valCtx }
     } catch (err) {
       setErrorMsg(err?.message || 'Error al cargar datos de Control de Gastos.')
+      return null
     } finally {
       if (!silent) setLoading(false)
     }
   }, [])
 
-  useEffect(() => {
-    loadPeriod(periodKey)
-  }, [periodKey, loadPeriod])
+  useEffect(() => { loadPeriod(periodKey) }, [periodKey, loadPeriod])
 
   useEffect(() => {
     if (!feedbackMsg) return undefined
@@ -118,17 +111,8 @@ export function useCostControlState({ pauseRealtime = false } = {}) {
 
   const activeContractorEntity = contractorFilter || focusedRow?.entity || snapshot?.contractorQueue?.[0]?.entity || ''
 
-  const handlePeriodChange = useCallback((nextKey) => {
-    setSelectedTxIds(new Set())
-    setFocusedRowId(null)
-    setPeriodKey(nextKey)
-  }, [])
-
-  const handleSelectContractor = useCallback((nextEntity) => {
-    setContractorFilter(nextEntity)
-    setSelectedTxIds(new Set())
-    setFocusedRowId(null)
-  }, [])
+  const handlePeriodChange = useCallback((nextKey) => { setSelectedTxIds(new Set()); setFocusedRowId(null); setPeriodKey(nextKey) }, [])
+  const handleSelectContractor = useCallback((nextEntity) => { setContractorFilter(nextEntity); setSelectedTxIds(new Set()); setFocusedRowId(null) }, [])
 
   const stepNextContractor = useCallback(() => {
     const queue = snapshot?.contractorQueue || []
@@ -155,26 +139,30 @@ export function useCostControlState({ pauseRealtime = false } = {}) {
   }, [])
 
   const clearSelection = useCallback(() => setSelectedTxIds(new Set()), [])
-
-  const clearAllFilters = useCallback(() => {
-    setContractorFilter('')
-    setShipFilter('')
-    setStatusFilter('NO')
-    setSearchQuery('')
-  }, [])
+  const clearAllFilters = useCallback(() => { setContractorFilter(''); setShipFilter(''); setStatusFilter('NO'); setSearchQuery('') }, [])
 
   const runMutation = useCallback(async (workFn, formatSuccess, fallbackErr) => {
     try {
       setSaving(true); setErrorMsg(null)
       const res = await workFn()
       setFeedbackMsg(typeof formatSuccess === 'function' ? formatSuccess(res) : formatSuccess)
-      await loadPeriod(periodKey, { silent: true })
+      const fresh = await loadPeriod(periodKey, { silent: true })
+      if (fresh?.res?.snapshot) {
+        const auto = await syncCostControlAutoTriggerAfterMutationService({
+          periodKey, snapshot: fresh.res.snapshot, raw: fresh.res.raw, validationRecord: fresh.valCtx?.validationRecord,
+          openClarificationsCount: fresh.valCtx?.openClarificationsCount || 0, actor: userLabel,
+        }).catch(() => null)
+        if (auto?.triggered === 'AUTO_VALIDATED') {
+          setValidationCtx((prev) => ({ ...prev, validationRecord: auto.validationRecord }))
+          setFeedbackMsg(`Quincena ${periodKey} quedó limpia: validada automáticamente y avisados Graciela y María José.`)
+        }
+      }
       return res
     } catch (err) {
       setErrorMsg(err?.message || fallbackErr)
       return null
     } finally { setSaving(false) }
-  }, [loadPeriod, periodKey])
+  }, [loadPeriod, periodKey, userLabel])
 
   const updateMaterialsBatch = useCallback(({ txIds, patch }) => runMutation(async () => {
     const previousRows = (snapshot?.materialRows || []).filter((r) => txIds.includes(r.id))

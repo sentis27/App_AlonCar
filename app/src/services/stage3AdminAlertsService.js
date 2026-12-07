@@ -75,6 +75,8 @@ export function filterStage3AlertsForRole(
   if (scope === 'tesoreria') {
     return stage3Only.filter((a) => {
       const code = String(a?.data_requirements?.code || '').toUpperCase()
+      const resp = String(a?.responsible_role || '').toLowerCase()
+      if (code === 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA' && resp === 'maria_jose') return false
       return TESORERIA_ONLY_CODES.has(code) || code === 'REQ_CONTROL_GASTOS_FRENO_CIERRE' || code === 'REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA'
     })
   }
@@ -87,7 +89,10 @@ export function filterStage3AlertsForRole(
     if (rolePerspective === 'sabrina' || isHoursClockManager) return resp === 'sabrina' || SABRINA_CODES.has(code)
     if (rolePerspective === 'maria_jose') return resp === 'maria_jose' || MARIA_JOSE_CODES.has(code)
     if (rolePerspective === 'direccion') return resp === 'direccion' || code === 'REQ_PERSONAL_ALTA_VALOR_HUGO'
-    if (rolePerspective === 'tesoreria' || isTesoreria) return TESORERIA_ONLY_CODES.has(code) || resp === 'tesoreria'
+    if (rolePerspective === 'tesoreria' || isTesoreria) {
+      if (code === 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA' && resp === 'maria_jose') return false
+      return TESORERIA_ONLY_CODES.has(code) || resp === 'tesoreria'
+    }
     if (rolePerspective === 'jefe_obra') return code === 'REQ_CONTROL_GASTOS_ACLARACION'
     return false
   })

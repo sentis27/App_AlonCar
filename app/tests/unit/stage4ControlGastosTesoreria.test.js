@@ -46,7 +46,10 @@ import {
 } from '../../src/lib/costControlTesoreriaRules.js'
 import { evaluateContratistasCloseReadiness } from '../../src/lib/quincenaClosureRules.js'
 import { buildPendingPanolBatches } from '../../src/lib/contractorCcRules.js'
-import { validateCostControlPeriodForTesoreriaService } from '../../src/services/costControlValidationService.js'
+import {
+  syncCostControlAutoTriggerAfterMutationService,
+  validateCostControlPeriodForTesoreriaService,
+} from '../../src/services/costControlValidationService.js'
 import {
   absorbPanolBatchToCcService,
   deleteContractorCcMovementService,
@@ -62,6 +65,7 @@ const REQ_MAP = {
   REQ_CONTROL_GASTOS_FRENO_CIERRE: 'req-cg-freno',
   REQ_TESORERIA_DEBE_FACTURA_GRACIELA: 'req-tes-debe',
   REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA: 'req-tes-taller',
+  REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA: 'req-tes-cierre',
 }
 
 describe('Etapa 4.5 — Control de Gastos -> Tesorería de Graciela', () => {
@@ -131,6 +135,7 @@ describe('Etapa 4.5 — Control de Gastos -> Tesorería de Graciela', () => {
     expect(mocks.complianceRepo.insertOne).toHaveBeenCalledWith(expect.objectContaining({
       requirement_id: 'req-cg-err',
       responsible_role: 'admin',
+      alert_message: expect.stringContaining('Error en coincidencia de materiales y horas'),
     }))
 
     vi.clearAllMocks()
@@ -140,7 +145,10 @@ describe('Etapa 4.5 — Control de Gastos -> Tesorería de Graciela', () => {
     }))
     mocks.sysSettingsRepo.getByKey.mockResolvedValue({ data: { value: {} }, error: null })
     mocks.sysSettingsRepo.saveByKey.mockResolvedValue({ data: { key: 'cost_control_period_validations' }, error: null })
-    mocks.complianceRepo.listPending.mockResolvedValue({ data: [{ id: 'al-open-1' }], error: null })
+    mocks.complianceRepo.listPending.mockImplementation(async ({ filters }) => ({
+      data: filters?.requirement_id === 'req-tes-cierre' ? [] : [{ id: 'al-open-1' }],
+      error: null,
+    }))
     mocks.complianceRepo.closeByIds.mockResolvedValue({ error: null })
 
     const okRes = await validateCostControlPeriodForTesoreriaService({
@@ -157,7 +165,23 @@ describe('Etapa 4.5 — Control de Gastos -> Tesorería de Graciela', () => {
       { updatedBy: 'Jorge Sentis' }
     )
     expect(mocks.complianceRepo.closeByIds).toHaveBeenCalledTimes(2)
+    expect(mocks.complianceRepo.insertOne).toHaveBeenCalledWith(expect.objectContaining({ requirement_id: 'req-tes-cierre', responsible_role: 'tesoreria' }))
+    expect(mocks.complianceRepo.insertOne).toHaveBeenCalledWith(expect.objectContaining({ requirement_id: 'req-tes-cierre', responsible_role: 'maria_jose' }))
     expect(mocks.logRowAction).toHaveBeenCalledWith(expect.objectContaining({ changeOrigin: 'COST_CONTROL_VALIDATE_PERIOD' }))
+
+    vi.clearAllMocks()
+    mocks.dataReqRepo.findOne.mockImplementation(async ({ filters }) => ({ data: REQ_MAP[filters?.code] ? { id: REQ_MAP[filters.code] } : null, error: null }))
+    mocks.complianceRepo.listPending.mockResolvedValue({ data: [], error: null })
+    mocks.sysSettingsRepo.getByKey.mockResolvedValue({ data: { value: {} }, error: null })
+    mocks.sysSettingsRepo.saveByKey.mockResolvedValue({ data: { key: 'cost_control_period_validations' }, error: null })
+    const autoOk = await syncCostControlAutoTriggerAfterMutationService({
+      periodKey: '2026-12-1Q', snapshot: { kpis: { pendingLines: 0, totalMaterialLines: 2 } }, raw: { transactions: [], materials: [], workOrders: [] }, actor: 'Jorge Sentis',
+    })
+    expect(autoOk.triggered).toBe('AUTO_VALIDATED')
+    const autoErr = await syncCostControlAutoTriggerAfterMutationService({
+      periodKey: '2026-12-1Q', snapshot: { kpis: { pendingLines: 1, totalMaterialLines: 2 } }, raw: { transactions: [], materials: [], workOrders: [] }, actor: 'Jorge Sentis',
+    })
+    expect(autoErr.triggered).toBe('ERROR_ALERT')
   })
 
   it('sincroniza ciclo DEBE_FACTURA -> CON_FACTURA / eliminación para Contratistas CC y Talleres CC', async () => {
@@ -251,6 +275,24 @@ describe('Etapa 4.5 — Control de Gastos -> Tesorería de Graciela', () => {
       actor: 'Graciela',
     })
     expect(created.id).toBe('mov-ok')
+
+    mocks.ccRepo.insertMovement.mockClear()
+    mocks.ccRepo.insertMovement
+      .mockResolvedValueOnce({ data: { id: 'mov-s1' }, error: null })
+      .mockResolvedValueOnce({ data: { id: 'mov-s2' }, error: null })
+    const splitBatches = buildPendingPanolBatches({
+      summaryByContractor: [{
+        contractorLabel: 'RAMON ARANDA',
+        items: [
+          { id: 't-a', shipId: 'ship-1', shipName: 'TRITON', workOrderId: 'wo-1', otLabel: 'OT-1', classification: { bucket: 'CONSUMABLES_CONTRACTOR', deductArs: 10000, deductUsd: 10 } },
+          { id: 't-b', shipId: 'ship-2', shipName: 'CALIZ', workOrderId: 'wo-2', otLabel: 'OT-2', classification: { bucket: 'CONSUMABLES_CONTRACTOR', deductArs: 20000, deductUsd: 20 } },
+        ],
+      }],
+    }, [])
+    const splitRes = await absorbPanolBatchToCcService({ pendingBatch: splitBatches.pendingBatches[0], periodKey: '2026-12-1Q', fortnightDollarRate: 1500, actor: 'Graciela' })
+    expect(splitRes.createdCount).toBe(2)
+    expect(mocks.ccRepo.insertMovement).toHaveBeenCalledWith(expect.objectContaining({ ship_id: 'ship-1', work_order_id: 'wo-1' }))
+    expect(mocks.ccRepo.insertMovement).toHaveBeenCalledWith(expect.objectContaining({ ship_id: 'ship-2', work_order_id: 'wo-2' }))
   })
 
   it('filtra alertas Etapa 4.5 por rol sin mezclar y cumple límites e higiene arquitectónica', () => {
@@ -259,12 +301,15 @@ describe('Etapa 4.5 — Control de Gastos -> Tesorería de Graciela', () => {
       { id: '2', responsible_role: 'tesoreria', data_requirements: { code: 'REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA' } },
       { id: '3', responsible_role: 'admin', data_requirements: { code: 'REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA' } },
       { id: '4', responsible_role: 'direccion', data_requirements: { code: 'REQ_PERSONAL_ALTA_VALOR_HUGO' } },
+      { id: '5', responsible_role: 'maria_jose', data_requirements: { code: 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA' } },
     ]
     expect(filterStage3AlertsForRole(sampleAlerts, { rolePerspective: 'tesoreria', isTesoreria: true, scope: 'dashboard' }).map((a) => a.id)).toEqual(['1', '2'])
     expect(filterStage3AlertsForRole(sampleAlerts, { rolePerspective: 'tesoreria', isTesoreria: true, scope: 'tesoreria' }).map((a) => a.id)).toEqual(['1', '2', '3'])
-    expect(filterStage3AlertsForRole(sampleAlerts, { rolePerspective: 'admin', isMasterAdmin: true, scope: 'dashboard' }).map((a) => a.id)).toEqual(['1', '2', '3', '4'])
+    expect(filterStage3AlertsForRole(sampleAlerts, { rolePerspective: 'maria_jose', scope: 'dashboard' }).map((a) => a.id)).toEqual(['5'])
+    expect(filterStage3AlertsForRole(sampleAlerts, { rolePerspective: 'admin', isMasterAdmin: true, scope: 'dashboard' }).map((a) => a.id)).toEqual(['1', '2', '3', '4', '5'])
     expect(filterStage3AlertsForRole(sampleAlerts, { rolePerspective: 'direccion', scope: 'dashboard' }).map((a) => a.id)).toEqual(['4'])
     expect(filterStage3AlertsForRole(sampleAlerts, { rolePerspective: 'sabrina', isHoursClockManager: true, scope: 'dashboard' })).toEqual([])
+    expect(fs.readFileSync(path.join(APP_ROOT, 'src/components/tesoreria/TesoreriaDeduccionesPanel.jsx'), 'utf8')).not.toMatch(/Hoja de Ruta/)
 
     const checks = [
       { rel: 'src/lib/costControlTesoreriaRules.js', limit: 250, ui: false },

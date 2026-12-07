@@ -45,6 +45,7 @@ export async function validateCostControlPeriodForTesoreriaService({
   raw = {},
   openClarificationsCount = 0,
   actor = 'Jorge Sentis',
+  isAutomatic = false,
 } = {}) {
   if (!periodKey) throw new Error('Seleccioná una quincena válida para validar Control de Gastos.')
 
@@ -65,7 +66,7 @@ export async function validateCostControlPeriodForTesoreriaService({
       entityId: `CG_VALIDATE:${periodKey}`,
       responsibleRole: 'admin',
       escalatedToAdmin: true,
-      alertMessage: `Control de Gastos ${periodKey}: ${evalRes.blockers.join(' · ')}`,
+      alertMessage: `Error en coincidencia de materiales y horas (${periodKey}): ${evalRes.blockers.join(' · ')}`,
       notes: evalRes.summaryText,
       actor,
     })
@@ -95,6 +96,7 @@ export async function validateCostControlPeriodForTesoreriaService({
   })
   if (saveErr) throw new Error(saveErr)
 
+  const autoTag = isAutomatic ? ' (auto)' : ''
   await Promise.all([
     resolveStage3AlertService({
       code: 'REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA',
@@ -110,6 +112,24 @@ export async function validateCostControlPeriodForTesoreriaService({
       completedBy: actor,
       notes: `Control de Gastos ${periodKey} regularizado y validado.`,
     }).catch(() => 0),
+    emitStage3AlertService({
+      code: 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA',
+      entityType: 'cost_control_reviews',
+      entityId: `CG_READY_GRACIELA:${periodKey}`,
+      responsibleRole: 'tesoreria',
+      alertMessage: `Control de Gastos ${periodKey} cerrado por ${actor}${autoTag}: materiales y desvíos OK, listo para Tesorería.`,
+      notes: evalRes.summaryText,
+      actor,
+    }).catch(() => null),
+    emitStage3AlertService({
+      code: 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA',
+      entityType: 'cost_control_reviews',
+      entityId: `CG_READY_MJ:${periodKey}`,
+      responsibleRole: 'maria_jose',
+      alertMessage: `Control de Gastos ${periodKey} cerrado por ${actor}${autoTag}: materiales y desvíos OK para cierre de horas y presupuestos.`,
+      notes: evalRes.summaryText,
+      actor,
+    }).catch(() => null),
   ])
 
   await logRowAction({
@@ -120,9 +140,55 @@ export async function validateCostControlPeriodForTesoreriaService({
     changes: validationRecord,
     sheetName: 'Control de Gastos · Validación Quincena',
     moduleRoute: '/control-gastos',
-    changeOrigin: 'COST_CONTROL_VALIDATE_PERIOD',
+    changeOrigin: isAutomatic ? 'COST_CONTROL_AUTO_VALIDATE' : 'COST_CONTROL_VALIDATE_PERIOD',
     user: actor,
   })
 
   return { validated: true, validationRecord, evalRes }
+}
+
+export async function syncCostControlAutoTriggerAfterMutationService({
+  periodKey,
+  snapshot = null,
+  raw = {},
+  validationRecord = null,
+  openClarificationsCount = 0,
+  actor = 'Jorge Sentis',
+} = {}) {
+  if (!periodKey || Number(snapshot?.kpis?.totalMaterialLines || 0) <= 0) {
+    return { triggered: 'NONE', evalRes: null }
+  }
+  const evalRes = evaluateCostControlTesoreriaReadiness({
+    periodKey,
+    snapshot,
+    transactions: raw.transactions || [],
+    materials: raw.materials || [],
+    workOrders: raw.workOrders || [],
+    excludedOtNames: raw.excludedOtNames,
+    openClarificationsCount,
+  })
+  if (evalRes.isReady) {
+    if (validationRecord?.status === 'VALIDATED') return { triggered: 'ALREADY_VALIDATED', evalRes }
+    const res = await validateCostControlPeriodForTesoreriaService({
+      periodKey,
+      snapshot,
+      raw,
+      openClarificationsCount,
+      actor,
+      isAutomatic: true,
+    })
+    return { triggered: 'AUTO_VALIDATED', validationRecord: res.validationRecord, evalRes }
+  }
+
+  await emitStage3AlertService({
+    code: 'REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA',
+    entityType: 'cost_control_reviews',
+    entityId: `CG_VALIDATE:${periodKey}`,
+    responsibleRole: 'admin',
+    escalatedToAdmin: true,
+    alertMessage: `Error en coincidencia de materiales y horas (${periodKey}): ${evalRes.blockers.join(' · ')}`,
+    notes: evalRes.summaryText,
+    actor,
+  })
+  return { triggered: 'ERROR_ALERT', evalRes }
 }

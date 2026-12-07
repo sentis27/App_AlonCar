@@ -64,7 +64,7 @@ export default function CostControlTesoreriaGateBar({
         type="button"
         disabled={saving}
         onClick={onValidatePeriod}
-        title={`Validar quincena ${periodKey} sin desvíos ni $0 para habilitar a Tesorería de Graciela`}
+        title={`Validar quincena ${periodKey} (también se dispara automático al quedar limpio) y avisar a Graciela y María José`}
         className={`px-3.5 py-1.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 ${
           readiness.isReady
             ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
@@ -72,7 +72,7 @@ export default function CostControlTesoreriaGateBar({
         }`}
       >
         <ShieldCheck className="w-4 h-4" />
-        <span>{saving ? 'Validando...' : 'Validar Quincena para Tesorería'}</span>
+        <span>{saving ? 'Validando...' : 'Validar y Avisar (Graciela / MJ)'}</span>
       </button>
     </div>
   )

@@ -8,7 +8,7 @@ import { respondCostControlClarificationService } from '../../services/costContr
 import { resolveAdminComplianceAlertService } from '../../services/adminGovernanceService.js'
 import { formatDateAr } from '../../lib/dateTimeCanonical.js'
 
-function resolveAlertRoute(code = '') {
+function resolveAlertRoute(code = '', actorRole = '') {
   const c = String(code || '').toUpperCase()
   if (c.startsWith('REQ_TARIFARIO_')) return { to: '/personal?tab=tarifario', label: 'Ir a Tarifario' }
   if (c.startsWith('REQ_PERSONAL_')) return { to: '/personal', label: 'Ir a Personal' }
@@ -16,6 +16,9 @@ function resolveAlertRoute(code = '') {
   if (c.startsWith('REQ_CONTROL_GASTOS_')) return { to: '/control-gastos', label: 'Control de Gastos' }
   if (c === 'REQ_TESORERIA_DEBE_FACTURA_GRACIELA') return { to: '/tesoreria?tab=movimientos', label: 'Ver CC Contratistas' }
   if (c === 'REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA') return { to: '/terceros?tab=cuentas-corrientes', label: 'Ver CC Talleres' }
+  if (c === 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA' && actorRole === 'maria_jose') {
+    return { to: '/horas?tab=resumen', label: 'Ver Resumen Horas' }
+  }
   if (c.startsWith('REQ_TESORERIA_')) return { to: '/tesoreria?tab=deducciones', label: 'Ver Descuentos' }
   return { to: '/admin?tab=alertas', label: 'Ir a Admin' }
 }
@@ -118,7 +121,7 @@ export default function Stage3AlertsTray({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {alerts.map((al) => {
               const code = al?.data_requirements?.code || ''
-              const route = resolveAlertRoute(code)
+              const route = resolveAlertRoute(code, actorRole)
               const canAck = code === 'REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA' || capabilities?.isMasterAdmin || actorRole === 'admin'
               return (
                 <div key={al.id} className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex flex-col justify-between gap-2">

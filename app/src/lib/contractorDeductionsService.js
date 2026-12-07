@@ -141,8 +141,8 @@ export function evaluateContractorDeductions({
       category: mat?.category || (tx.movement_type === 'ENTREGA_EPP' ? 'ELEM.SEGURIDAD' : 'SIN CATEGORÍA'),
       quantity: Number(tx.quantity_withdrawn || 0),
       unitMeasure: mat?.unit_measure || 'un.',
-      shipName: ship?.name || (tx.ship_id ? 'Buque' : 'ASTILLERO / PAÑOL'),
-      otLabel: wo ? `${wo.ot_number} · ${wo.title}` : 'Sin OT',
+      shipName: ship?.name || (tx.ship_id ? 'Buque' : 'ASTILLERO / PAÑOL'), shipId: tx.ship_id || wo?.ship_id || null,
+      otLabel: wo ? `${wo.ot_number} · ${wo.title}` : 'Sin OT', workOrderId: tx.work_order_id || null, voucherNumber: tx.voucher_number || null,
       classification,
       notes: tx.notes || ''
     }
@@ -228,7 +228,7 @@ export async function fetchContractorDeductionsForPeriod(periodKey) {
     materialsRepository.listMaterials({ select: 'id, name, category, rubro, unit_measure, cost_ars, cost_usd, security_factor', orderBy: [] }),
     workersRepository.listWorkers({ select: 'id, name, admin_center, work_group, safety_items, consumables, consumables_discount_pct, status', orderBy: [] }),
     shipsRepository.listShips({ select: 'id, name', orderBy: [] }),
-    workOrdersRepository.listWorkOrders({ select: 'id, ot_number, title', orderBy: [] }),
+    workOrdersRepository.listWorkOrders({ select: 'id, ot_number, title, ship_id', orderBy: [] }),
     rateCardsRepository.listRateCards({ select: 'period, year, month, quincena', limit: 200 }),
     macroVariablesRepository.listMacroVariables(),
     systemSettingsRepository.getByKey(MATERIAL_PRICING_POLICY_KEY, { select: 'value' }),

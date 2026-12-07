@@ -12,6 +12,7 @@ import {
   summarizeContractorCcRows,
 } from '../../src/lib/contractorCcRules.js'
 import { buildPrcLookupMaps } from '../../src/lib/prcRegistryRules.js'
+import { validateCcMovementForm } from '../../src/lib/contractorCcFormHelpers.js'
 import { getVisibleNavigationModules, resolveModuleTab } from '../../src/lib/navigationCatalog.js'
 import { isRouteAllowed, resolveUserCapabilities } from '../../src/lib/permissionsEngine.js'
 
@@ -143,6 +144,18 @@ describe('Cuenta Corriente & Pagos de Contratistas (Etapa 3)', () => {
 
     const onlyDebtInv = filterContractorCcRows(enriched, { onlyCurrentPeriod: false, onlyDebeFactura: true })
     expect(onlyDebtInv.map((r) => r.id)).toEqual(['m2'])
+  })
+
+  it('acepta movimientos CC solo en US$ (sin pesos) y resume saldos en dólares', () => {
+    expect(validateCcMovementForm({ contractor_group: 'TANO', period_key: '2026-12-1Q', amount_ars: '', amount_usd: '500' })).toBeNull()
+    expect(validateCcMovementForm({ contractor_group: 'TANO', period_key: '2026-12-1Q', amount_ars: '', amount_usd: '' })).toMatch(/mayor a 0/)
+    const rows = enrichContractorCcMovements([
+      { id: 'u1', movement_date: '2026-12-02', period_key: '2026-12-1Q', contractor_group: 'TANO', category: 'ADELANTO', direction: 'DEBE', amount_ars: 0, amount_usd: 500 },
+      { id: 'u2', movement_date: '2026-12-03', period_key: '2026-12-1Q', contractor_group: 'TANO', category: 'DEVENGADO_QUINCENA', direction: 'HABER', amount_ars: 0, amount_usd: 800 },
+    ])
+    expect(rows[0]).toMatchObject({ isUsdOnly: true, debeUsd: 500 })
+    const sum = summarizeContractorCcRows(rows)
+    expect(sum).toMatchObject({ totalDebeUsd: 500, totalHaberUsd: 800, netBalanceUsd: 300 })
   })
 
   it('habilita submódulos acordeón en /tesoreria exclusivamente para puestos autorizados', () => {

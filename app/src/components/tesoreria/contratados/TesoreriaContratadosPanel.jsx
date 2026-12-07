@@ -204,7 +204,7 @@ export default function TesoreriaContratadosPanel({
       )}
       <KpiRadar
         title={`TOTALES DE CUENTA · ${selectedEntity?.label || 'CONTRATISTA'} (${activeTabLabel})`}
-        subtitle="Clic para filtrar por concepto · Saldo negativo = debe el astillero"
+        subtitle="Perspectiva Contratados (María José): saldo negativo = debe el astillero · positivo = adelanto a favor · no altera costos"
         cards={kpiCards} activeFilterId={kpiFilter}
         onCardClick={(id) => setKpiFilter((prev) => (prev === id || id === 'todos' ? 'todos' : id))}
       />
@@ -257,7 +257,9 @@ export default function TesoreriaContratadosPanel({
           onChangeEditValue={(val) => setEditingCell((prev) => (prev ? { ...prev, value: val } : null))}
           onCommitEditCell={handleCommitEditCell} onCancelEditCell={() => setEditingCell(null)}
           onEditRow={handleEditRow} onDeleteRow={handleDeleteRow}
-          onQuickResolveInvoice={(row) => row.rawMovement && setCcModal({ isOpen: true, initialRow: row.rawMovement, presetInvoiceOnly: true, presetDefaults: null })}
+          onQuickResolveInvoice={(row) => (row.origin === 'WORKSHOP_PAYMENT' && row.rawPayment
+            ? setWsPayModal({ isOpen: true, editingPayment: row.rawPayment })
+            : row.rawMovement && setCcModal({ isOpen: true, initialRow: row.rawMovement, presetInvoiceOnly: true, presetDefaults: null }))}
         />
       </div>
       <TesoreriaContratadosModals

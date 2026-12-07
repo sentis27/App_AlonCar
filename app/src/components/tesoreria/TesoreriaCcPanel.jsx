@@ -153,11 +153,11 @@ export default function TesoreriaCcPanel({
     if (!window.confirm(msg)) return
     try {
       setAbsorbingKey(batch.contractorLabel)
-      await absorbPanolBatchToCcService({
+      const created = await absorbPanolBatchToCcService({
         pendingBatch: batch, periodKey: selectedPeriod, periodEndDate: raw.deductionsData?.range?.endDate,
         fortnightDollarRate, workers: raw.workers, existingMovements: raw.movements, actor,
       })
-      showFeedback('ok', `Pañol de ${batch.contractorLabel} pasado a Cuenta Corriente sin duplicados.`)
+      showFeedback('ok', `Pañol de ${batch.contractorLabel} pasado a Cuenta Corriente sin duplicados${created?.createdCount > 1 ? ` (${created.createdCount} mov. por Barco/OT)` : ''}.`)
       await loadData({ silent: true })
     } catch (err) {
       showFeedback('error', err?.message || 'Error al pasar retiros de Pañol a CC.')
@@ -179,7 +179,7 @@ export default function TesoreriaCcPanel({
           pendingBatch: batch, periodKey: selectedPeriod, periodEndDate: raw.deductionsData?.range?.endDate,
           fortnightDollarRate, workers: raw.workers, existingMovements: latestMovements, actor,
         })
-        if (created) latestMovements = [created, ...latestMovements]
+        if (created) latestMovements = [...(created.createdMovements || [created]), ...latestMovements]
       }
       showFeedback('ok', `${count} lotes de Pañol (${selectedPeriod}) pasados a Cuenta Corriente.`)
       await loadData({ silent: true })

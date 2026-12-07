@@ -106,6 +106,7 @@ export function buildPendingPanolBatches(deductionsData = null, movements = []) 
       pendingTotalArs: Number((pendingConsumablesArs + pendingSafetyArs).toFixed(2)),
       pendingTotalUsd: Number(pendingTotalUsd.toFixed(2)),
       pendingTxIds: pendingItems.map((i) => i.id).filter(Boolean),
+      shipOtGroupsCount: new Set(pendingItems.map((i) => `${i.shipId || ''}|${i.workOrderId || ''}`)).size,
       fullyAbsorbed: allItems.length > 0 && pendingItems.length === 0,
     })
   }
@@ -133,11 +134,10 @@ export function enrichContractorCcMovements(movements = [], { ships = [], workOr
     const prcById = mv.prc_id && prcMaps?.byId ? prcMaps.byId.get(mv.prc_id) : null
     const prcByNum = !prcById && mv.prc_number && prcMaps?.byNumber ? prcMaps.byNumber.get(Number(mv.prc_number)) : null
     const prcRecord = prcById || prcByNum || null
-    const prcAdditionals = prcRecord && prcMaps?.additionalsByParentId
-      ? (prcMaps.additionalsByParentId.get(prcRecord.id) || [])
-      : []
+    const prcAdditionals = prcRecord && prcMaps?.additionalsByParentId ? (prcMaps.additionalsByParentId.get(prcRecord.id) || []) : []
 
     const amountArs = Number(mv.amount_ars || 0)
+    const amountUsd = Number(mv.amount_usd || 0)
     const isHaber = mv.direction === 'HABER'
     const catMeta = CC_CATEGORY_META[mv.category] || CC_CATEGORY_META.AJUSTE
     const invMeta = CC_INVOICE_STATUS_META[mv.invoice_status] || CC_INVOICE_STATUS_META.NO_APLICA
@@ -148,6 +148,9 @@ export function enrichContractorCcMovements(movements = [], { ships = [], workOr
       debeArs: isHaber ? 0 : amountArs,
       haberArs: isHaber ? amountArs : 0,
       signedAmountArs: isHaber ? amountArs : -amountArs,
+      debeUsd: isHaber ? 0 : amountUsd,
+      haberUsd: isHaber ? amountUsd : 0,
+      isUsdOnly: amountArs <= 0 && amountUsd > 0,
       shipRecord: ship,
       shipName: ship?.name || (mv.settlement_scope === 'GENERAL' ? 'Cuenta General' : '—'),
       workOrder: wo,
@@ -193,9 +196,7 @@ export function filterContractorCcRows(rows = [], filters = {}) {
 }
 
 export function summarizeContractorCcRows(rows = []) {
-  let totalDebeArs = 0
-  let totalHaberArs = 0
-  let debeFacturaCount = 0
+  let totalDebeArs = 0, totalHaberArs = 0, totalDebeUsd = 0, totalHaberUsd = 0, debeFacturaCount = 0
   const byContractorMap = new Map()
 
   for (const row of rows || []) {
@@ -203,6 +204,8 @@ export function summarizeContractorCcRows(rows = []) {
     const haber = row.direction === 'HABER' ? Number(row.amount_ars || 0) : 0
     totalDebeArs += debe
     totalHaberArs += haber
+    totalDebeUsd += Number(row.debeUsd || 0)
+    totalHaberUsd += Number(row.haberUsd || 0)
     if (row.invoice_status === 'DEBE_FACTURA') debeFacturaCount += 1
 
     const key = normalizeContractorKey(row.contractor_group)
@@ -222,6 +225,9 @@ export function summarizeContractorCcRows(rows = []) {
     totalDebeArs: Number(totalDebeArs.toFixed(2)),
     totalHaberArs: Number(totalHaberArs.toFixed(2)),
     netBalanceArs: Number((totalHaberArs - totalDebeArs).toFixed(2)),
+    totalDebeUsd: Number(totalDebeUsd.toFixed(2)),
+    totalHaberUsd: Number(totalHaberUsd.toFixed(2)),
+    netBalanceUsd: Number((totalHaberUsd - totalDebeUsd).toFixed(2)),
     debeFacturaCount,
     byContractor: Array.from(byContractorMap.values()).sort((a, b) => a.contractorGroup.localeCompare(b.contractorGroup, 'es')),
   }

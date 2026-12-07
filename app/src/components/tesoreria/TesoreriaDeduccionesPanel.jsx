@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Download, Shield, Package, Users, Layers, CheckCircle2, Info } from 'lucide-react'
+import { Download, Shield, Package, Users, Layers, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useModuleFilterMemory, resolveInitialModuleFilters } from '../../hooks/useModuleFilterMemory'
 import { useProgressiveRows } from '../../hooks/useProgressiveRows'
@@ -412,14 +412,6 @@ export default function TesoreriaDeduccionesPanel({
             <GridStatusBarBottom isFixed={false} filteredCount={activeDetailRows.length} totalCount={activeDetailRows.length} entityName="retiros" hasActiveFilter={Boolean(searchTerm || categoryFilter !== 'ALL' || selectedContractor !== 'ALL')} onClearFilters={clearFilters} selectionStats={detailSheet.selectionStats} onClearSelection={detailSheet.clearSelection} />
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Nota hoja de ruta futura de Tesorería */}
-      <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 flex items-start gap-2.5 text-xs text-slate-400">
-        <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-        <div>
-          <strong className="text-slate-200">Hoja de Ruta — Tesorería (Graciela):</strong> Este módulo comienza con la extracción quincenal filtrada de Consumibles y Elementos de Seguridad para descontar a contratistas. Próximas funciones planificadas: control de pagos quincenales, registro de adelantos y validación contra Terceros.
         </div>
       </div>
     </div>

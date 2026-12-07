@@ -148,7 +148,9 @@ export default function TesoreriaContratadosRow({
             onKeyDown={onInputKey}
             className={`${CELL_INPUT_CLS} text-right font-mono`}
           />
-        ) : formatLedgerMoney(row.paidAmount, currency, { showZeroAsDash: true })}
+        ) : (row.isUsdOnly && row.rawMovement?.direction !== 'HABER' && currency === 'ARS')
+          ? `US$ ${Number(row.amountUsd).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+          : formatLedgerMoney(row.paidAmount, currency, { showZeroAsDash: true })}
       </td>
 
       <td
@@ -168,7 +170,9 @@ export default function TesoreriaContratadosRow({
             onKeyDown={onInputKey}
             className={`${CELL_INPUT_CLS} text-right font-mono`}
           />
-        ) : formatLedgerMoney(row.accruedAmount, currency, { showZeroAsDash: true })}
+        ) : (row.isUsdOnly && row.rawMovement?.direction === 'HABER' && currency === 'ARS')
+          ? `US$ ${Number(row.amountUsd).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+          : formatLedgerMoney(row.accruedAmount, currency, { showZeroAsDash: true })}
       </td>
 
       <td {...cBal.domProps} className={`py-1.5 px-2 text-right font-mono font-black whitespace-nowrap ${balCls} ${cBal.className}`}>
