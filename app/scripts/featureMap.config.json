@@ -133,6 +133,7 @@
         "matriz": { "smoke": true },
         "macro": { "smoke": true },
         "alertas": { "smoke": true },
+        "integraciones": { "smoke": true },
         "ia": { "smoke": true },
         "compras": { "smoke": true },
         "rubros": { "smoke": true },

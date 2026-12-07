@@ -49,11 +49,65 @@ export const ComplianceAlertSchema = z
     completed_by: z.string().nullable().optional(),
     escalated_to_admin: z.boolean().optional(),
     escalated_at: z.string().nullable().optional(),
+    escalation_count: z.coerce.number().int().min(0).optional(),
+    silence_reason: z.string().nullable().optional(),
+    last_escalation_sent_at: z.string().nullable().optional(),
     notes: z.string().nullable().optional(),
     created_at: z.string().optional(),
     updated_at: z.string().optional(),
   })
   .passthrough()
+
+export const ComplianceNoticeLogSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    alert_id: z.string().uuid().nullable().optional(),
+    ship_id: z.string().uuid().nullable().optional(),
+    recipient_phone: z.string().trim().min(1),
+    message_body: z.string().trim().min(1),
+    attempt_number: z.coerce.number().int().min(0),
+    sent_at: z.string().optional(),
+    status: z.string().trim().min(1).default('ENVIADO'),
+    notice_kind: z.enum(['REMINDER', 'ESCALATION_ADMIN', 'ADMIN_CYCLE_REMINDER', 'TEST']).default('REMINDER'),
+    execution_mode: z.enum(['DRY_RUN', 'TEST_PHONE', 'LIVE']).default('LIVE'),
+    batch_id: z.string().uuid().nullable().optional(),
+    cycle_number: z.coerce.number().int().min(1).default(1),
+    evolution_api_response: z.any().optional(),
+    error_message: z.string().nullable().optional(),
+  })
+  .passthrough()
+
+const SECRET_TRAP_KEYS = ['api_key', 'apikey', 'evolution_api_key', 'token', 'secret']
+const HHMM_RE = /^\d{2}:\d{2}$/
+
+export const WhatsappIntegrationConfigSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    mode: z.enum(['DRY_RUN', 'TEST_PHONE', 'LIVE']).default('DRY_RUN'),
+    evolution_base_url: z.string().trim().default(''),
+    evolution_instance_name: z.string().trim().min(1, 'Nombre de instancia requerido').default('OnliwAI Oficial'),
+    test_phone: z.string().trim().default(''),
+    admin_escalation_role_key: z.string().trim().default('SUPERVISOR_COMPRAS'),
+    admin_fallback_phone: z.string().trim().default(''),
+    window_start_art: z.string().regex(HHMM_RE, 'Formato horario HH:mm requerido').default('08:00'),
+    window_end_art: z.string().regex(HHMM_RE, 'Formato horario HH:mm requerido').default('18:00'),
+    allowed_weekdays: z.array(z.coerce.number().int().min(1).max(7)).min(1).default([1, 2, 3, 4, 5]),
+    cron_interval_minutes: z.coerce.number().int().min(15).max(1440).default(60),
+    group_messages_by_recipient: z.boolean().default(true),
+    supabase_functions_base_url: z.string().trim().default('https://rlisvmlqlgvpofoqzvjf.supabase.co'),
+  })
+  .passthrough()
+  .superRefine((val, ctx) => {
+    for (const k of SECRET_TRAP_KEYS) {
+      if (k in val) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [k],
+          message: `Credencial prohibida en config de texto plano ("${k}"). Usar Supabase Vault.`,
+        })
+      }
+    }
+  })
 
 export const WorkerPermissionRequestSchema = z
   .object({

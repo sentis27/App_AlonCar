@@ -30,6 +30,7 @@ import {
   History,
   ArrowDownUp,
   Scale,
+  MessageSquare,
 } from 'lucide-react'
 
 const NAV_ICONS = {
@@ -63,6 +64,7 @@ const NAV_ICONS = {
   History,
   ArrowDownUp,
   Scale,
+  MessageSquare,
 }
 
 function NavIcon({ iconKey, className = 'w-4 h-4 shrink-0' }) {

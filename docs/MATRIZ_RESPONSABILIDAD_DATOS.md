@@ -1,8 +1,8 @@
 ---
-version: 1.7
-last_updated: 2026-11-13
+version: 1.8
+last_updated: 2026-12-07
 status: DOCUMENTO_VIVO_ACTIVO
-evolution_api_status: CONECTADO_LISTO
+evolution_api_status: MOTOR_ERP_IMPLEMENTADO_0064
 ---
 
 # Matriz de Responsabilidad de Datos y Motor de Alertas Proactivas (Alon Car ERP)
@@ -447,4 +447,27 @@ Reglas operativas y de responsabilidad incorporadas al implementar `/resumen-ger
 * **Responsable (`responsible_role`):** `admin` / Dirección General (Nivel Alfa).
 * **Trazabilidad:** Cada edición de celda o fila registra auditoría en `audit_logs` (`saveRemitoCellChangeWithAudit`, `saveRemitoActionWithAudit`).
 * **Pendiente a definir con Dirección:** Disparador formal de cierre/emisión de Remito Comercial hacia Tesorería (Graciela) y notificación eventual vía Evolution API.
+
+---
+
+## 10. Motor Automático WhatsApp (Evolution API v2.3.1 · Migración `0064`)
+
+Implementado de forma nativa en **AlonCar ERP + Supabase** sin dependencia de n8n (gestionado desde `/admin?tab=integraciones`):
+
+- **Arquitectura Server-Side Zero Trust:**
+  - `supabase/functions/dispatch-compliance-alerts/` (Edge Function Deno) invocada cada **1 hora** (`0 * * * *`) por `pg_cron` (`compliance_whatsapp_dispatch_hourly`) vía `pg_net` (`invoke_compliance_dispatch_cron()`).
+  - La configuración no secreta vive en `system_settings` (`compliance_whatsapp_config`); la **API Key de Evolution API v2.3.1** (instancia `OnliwAI Oficial` en VPS Hostinger) y el token interno del cron viven cifrados en **`Supabase Vault`** (`vault.secrets`), jamás expuestos en texto plano al navegador ni en el repositorio.
+  - Guardar/rotar la API Key (`set_evolution_api_secret`) y ejecutar pruebas manuales desde UI exigen sesión autenticada real de Supabase Auth.
+- **Horarios (`UTC-3`), Frecuencias y Agrupación:**
+  - Ventana operativa por defecto: **Lunes a Viernes de `08:00` a `18:00` ART (`America/Argentina/Buenos_Aires`)**, configurable desde `/admin?tab=integraciones`.
+  - Herencia automática vía trigger `BEFORE INSERT` en `compliance_alerts` desde `data_requirements` (`DIARIO`, `CADA_48HS`, `LUNES_Y_JUEVES`, `SEMANAL`) y cálculo de `next_notice_scheduled_at` en ART.
+  - **1 mensaje consolidado y ordenado por destinatario** con todas sus alertas vencidas en el ciclo (`sortAndGroupDueAlerts` + `formatGroupedWhatsappMessage`).
+- **Modos Seguros de Operación:**
+  - `DRY_RUN`: simula envíos y registra en `compliance_notice_logs` (`SIMULADO_DRY_RUN`) sin contactar Evolution API ni alterar contadores.
+  - `TEST_PHONE`: envía WhatsApp reales redirigidos a un único número de prueba sin alterar contadores productivos.
+  - `LIVE`: envía a destinatarios reales (prioridad: `compliance_alerts.recipient_phone` → `workers.phone` respetando `notification_enabled` → `organization_roles.phone` → `data_requirements.default_phone`) y registra auditoría en `compliance_notice_logs`.
+- **Regla Inviolable de Cierre Formal y Escalado Cíclico:**
+  - Ninguna alerta desaparece ni se cierra automáticamente por superar intentos: solo sale de `PENDIENTE` al resolverse (`COMPLETADO`) o apagarse manualmente (`CANCELADO`) con **justificación obligatoria** (`SilenceComplianceAlertModal.jsx` ➔ `silence_reason` + `audit_logs`).
+  - Al alcanzar `max_attempts` sin cierre formal en modo `LIVE`, se incluye en el **aviso consolidado de escalado a Jorge Sentis (`admin`)**, se incrementa `escalation_count`, **se reinicia `notices_sent_count = 0`** y la alerta continúa `PENDIENTE` en ciclo hasta su cierre formal (aplica por igual si el responsable inicial ya era `admin`).
+
 

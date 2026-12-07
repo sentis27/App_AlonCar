@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Package, ShieldAlert } from 'lucide-react'
+import { ArrowUpRight, MessageSquare, Package, ShieldAlert, VolumeX } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
   loadAdminAlertsComplianceService, resolveAdminComplianceAlertService,
@@ -26,6 +26,7 @@ import MariaJoseBudgetAlertsCard from '../workOrders/MariaJoseBudgetAlertsCard.j
 import MariaJoseContractAlertsCard from '../personal/MariaJoseContractAlertsCard.jsx'
 import BillingExpansionAlertsCard from '../workOrders/BillingExpansionAlertsCard.jsx'
 import ForemanBillingExpansionModal from '../workOrders/ForemanBillingExpansionModal.jsx'
+import SilenceComplianceAlertModal from './SilenceComplianceAlertModal.jsx'
 import CanonicalTercerosAlertsCard from '../canonical/CanonicalTercerosAlertsCard.jsx'
 
 export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
@@ -42,6 +43,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
   const [roleFilter, setRoleFilter] = useState('TODOS')
   const [alertSearch, setAlertSearch] = useState('')
   const [activeExpansionWo, setActiveExpansionWo] = useState(null)
+  const [silenceTarget, setSilenceTarget] = useState(null)
   const [panelError, setPanelError] = useState('')
 
   useEffect(() => {
@@ -184,7 +186,10 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-amber-400" />Bandeja Integral de Cumplimiento & Alertas por Puesto (Etapas 1–4)</h3>
             <p className="text-xs text-slate-400">Solicitudes operativas en tiempo real de Barcos, Pañol, Horas, Control de Gastos, Terceros y Tesorería.</p>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-amber-950 border border-amber-800 text-amber-300 text-xs font-bold">{visibleTableAlerts.length} / {tableAlerts.length} pendiente(s)</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link to="/admin?tab=integraciones" className="px-2.5 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-500/40 text-emerald-300 text-xs font-bold inline-flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5" /><span>WhatsApp & Auto</span></Link>
+            <span className="px-2.5 py-1 rounded-full bg-amber-950 border border-amber-800 text-amber-300 text-xs font-bold">{visibleTableAlerts.length} / {tableAlerts.length} pendiente(s)</span>
+          </div>
         </div>
         <AdminComplianceFilterBar alerts={tableAlerts} roleFilter={roleFilter} onRoleFilterChange={setRoleFilter} searchTerm={alertSearch} onSearchChange={setAlertSearch} />
         {visibleTableAlerts.length === 0 ? (
@@ -214,7 +219,11 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
                       <td className="py-2.5 px-3 text-slate-400 font-mono text-[11px] whitespace-nowrap">{alert.created_at ? formatDateAr(alert.created_at) : '—'}</td>
                       <td className="py-2.5 px-3 space-y-1">
                         <div><span className={`px-2 py-0.5 rounded border font-bold text-[10px] ${meta.badgeClass}`}>{meta.badgeLabel}</span></div>
-                        <div className="text-[10px] text-slate-300 font-semibold">{meta.roleLabel}</div>
+                        <div className="text-[10px] text-slate-300 font-semibold flex flex-wrap items-center gap-1">
+                          <span>{meta.roleLabel}</span>
+                          <span className="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-700 font-mono text-[9px] text-cyan-300">WA {alert.notices_sent_count || 0}/{alert.max_attempts || 5}</span>
+                          {Number(alert.escalation_count) > 0 && <span className="px-1.5 py-0.2 rounded bg-rose-950 border border-rose-600 font-mono text-[9px] text-rose-200">Esc. #{alert.escalation_count}</span>}
+                        </div>
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-white">{alert.ships?.name || 'Astillero General'}</td>
                       <td className="py-2.5 px-3 text-slate-200">{alert.alert_message}</td>
@@ -229,6 +238,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
                           ) : (
                             <button type="button" onClick={() => handleResolveComplianceAlert(alert, meta.isOtOpening ? 'OT Creada / Asignada' : 'Auditado por Administrador')} className="px-2.5 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg text-xs cursor-pointer">✓ Resolver</button>
                           )}
+                          <button type="button" onClick={() => setSilenceTarget(alert)} title="Silenciar / apagar alerta con justificación obligatoria" className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/70 border border-slate-700 hover:border-rose-500/50 text-slate-300 hover:text-rose-200 cursor-pointer"><VolumeX className="w-3.5 h-3.5" /></button>
                         </div>
                       </td>
                     </tr>
@@ -280,6 +290,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
         )}
       </div>
       <ForemanBillingExpansionModal isOpen={Boolean(activeExpansionWo)} onClose={() => setActiveExpansionWo(null)} requestedOrders={activeExpansionWo ? [activeExpansionWo] : []} userName={profile?.full_name || user?.email || 'Jorge Sentis'} moduleRoute="/admin?tab=alertas" onRefresh={() => loadAlertData()} onResolved={() => { setActiveExpansionWo(null); loadAlertData() }} />
+      <SilenceComplianceAlertModal isOpen={Boolean(silenceTarget)} alertItem={silenceTarget} actorName={profile?.full_name || user?.email || 'Jorge Sentis'} onClose={() => setSilenceTarget(null)} onSilenced={() => loadAlertData()} />
     </div>
   )
 }

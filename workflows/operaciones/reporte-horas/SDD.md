@@ -1,3 +1,7 @@
+> [!WARNING]
+> **ESTADO: ARCHIVADO / DEPRECADO (2026-12-07)**  
+> Reemplazado nativamente por **AlonCar ERP + Supabase** (`/horas`, `parse-crew-message`, `facial_clock_uploads`, `supabase/functions/dispatch-compliance-alerts`, `pg_cron` y `/admin?tab=integraciones`, Migración `0064`). Conservar este SDD únicamente como referencia histórica (apagar en n8n al activar modo `LIVE` en el ERP).
+
 # SDD: reporte-horas (RegistroHoras_Aloncar_V2_WA)
 
 **Cliente:** Aloncar · **Versión fuente:** 3.0 (Julio 2026) · **Estado:** Producción — canal migrado a WhatsApp (Evolution API) · **Fuente:** `SDD_RegistroHoras_Aloncar_V2_WA_v3.0.pdf`

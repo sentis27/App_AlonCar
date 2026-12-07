@@ -1,7 +1,7 @@
 # Índice de Metadatos — App_AlonCar
 
 > **schema-version:** 1.1
-> **Última actualización:** 2026-12-06
+> **Última actualización:** 2026-12-07
 > **Propósito:** Tabla máquina para consumo exclusivo del Agente IA. Para navegación humana, usar `INDICE_CENTRAL.md`.
 
 ## Vocabularios Controlados
@@ -38,7 +38,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | GUIA_ANTIGRAVITY.md | instrucciones-agente | ninguno | ignorar | transversal | deprecado | 2026-11-13 | GEMINI.md |
 | INDICE_CENTRAL.md | indice | consultar-siempre | completo | transversal | activo | 2026-11-13 | ninguno |
 | INDICE_METADATOS.md | indice | consultar-siempre | completo | transversal | activo | 2026-11-13 | INDICE_CENTRAL.md |
-| TAREAS_PENDIENTES.md | pendientes | auditar-tareas | cambios | transversal | activo | 2026-11-27 | INDICE_CENTRAL.md |
+| TAREAS_PENDIENTES.md | pendientes | auditar-tareas | cambios | transversal | activo | 2026-12-07 | INDICE_CENTRAL.md |
 | PLAN_OPTIMIZACION_IA.md | roadmap | auditar-avances | cambios | transversal | activo | 2026-11-13 | GEMINI.md |
 | INDICE_PLANILLAS.md | indice | consultar-siempre | completo | fase-2 | activo | 2026-11-27 | INDICE_CENTRAL.md \| TAREAS_PENDIENTES.md |
 | ROADMAP_NEGOCIO.md | roadmap | auditar-avances | completo | transversal | activo | 2026-06-10 | INDICE_CENTRAL.md |
@@ -51,11 +51,11 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/01_infraestructura/03_seguridad_credenciales.md | protocolo | ninguno | completo | fase-1 | activo | 2026-06-10 | ninguno |
 | docs/01_infraestructura/04_arquitectura_mcp.md | documentacion-tecnica | ninguno | completo | fase-1 | activo | 2026-06-10 | docs/01_infraestructura/01_stack_tecnico.md |
 | docs/01_infraestructura/04_servidor_mcp.md | documentacion-tecnica | ninguno | completo | fase-1 | activo | 2026-11-13 | docs/01_infraestructura/01_stack_tecnico.md |
-| docs/01_infraestructura/05_integraciones_n8n.md | documentacion-tecnica | ninguno | completo | fase-1 | activo | 2026-07-19 | workflows/_meta/INDEX.md |
+| docs/01_infraestructura/05_integraciones_n8n.md | documentacion-tecnica | ninguno | completo | fase-1 | activo | 2026-12-07 | workflows/_meta/INDEX.md |
 | docs/02_producto/README.md | indice | ninguno | ignorar | transversal | activo | 2026-11-15 | INDICE_CENTRAL.md |
 | docs/02_producto/registro_paso_a_paso.md | registro | auditar-decisiones | cambios | transversal | activo | 2026-06-10 | ninguno |
 | docs/02_producto/ESTANDARES_MODULOS_UI_UX.md | documentacion-tecnica | ninguno | ignorar | transversal | deprecado | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
-| docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md | protocolo | consultar-siempre | completo | transversal | activo | 2026-11-27 | INDICE_CENTRAL.md |
+| docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md | protocolo | consultar-siempre | completo | transversal | activo | 2026-12-07 | INDICE_CENTRAL.md |
 | docs/02_producto/estandares/01_CLASIFICACION_FUNCIONAL_GALLO_O_GALLINA.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/02_ARQUITECTURA_VISUAL_4_ZONAS_Y_COLORES.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/03_BUSCADOR_OMNICANAL_CRAWLER_PROFUNDO.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
@@ -111,7 +111,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/03_negocio/proyecto_perfil_puesto_y_matriz_responsabilidades.md | documentacion-negocio | auditar-reglas | completo | fase-2 | activo | 2026-10-09 | INDICE_CENTRAL.md |
 | docs/03_negocio/revision_planillas.md | documentacion-negocio | auditar-reglas | completo | fase-2 | activo | 2026-08-21 | docs/03_negocio/README.md |
 | docs/03_negocio/tarifario_puesta_en_seco_alfa.md | catalogo-negocio | ninguno | completo | fase-2 | confirmado | 2026-08-21 | docs/planillas/resumen-gerencial.md |
-| docs/MATRIZ_RESPONSABILIDAD_DATOS.md | documentacion-negocio | auditar-reglas | cambios | fase-2+ | activo | 2026-11-13 | INDICE_CENTRAL.md |
+| docs/MATRIZ_RESPONSABILIDAD_DATOS.md | documentacion-negocio | auditar-reglas | cambios | fase-2+ | activo | 2026-12-07 | INDICE_CENTRAL.md |
 | docs/spec_tabla_de_tablas_v7.md | documentacion-tecnica | auditar-reglas | completo | fase-2 | activo | 2026-08-21 | docs/03_negocio/README.md |
 | docs/plan_desarrollo_aloncar.md | roadmap | ninguno | ignorar | fase-2 | activo | 2026-07-24 | ROADMAP_NEGOCIO.md |
 | docs/manual_de_usuario_aloncar.md | guia | ninguno | cambios | fase-2+ | activo | 2026-11-13 | INDICE_CENTRAL.md |
@@ -129,13 +129,13 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/planillas/reconciliacion-horas-materiales.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-11-27 | .agents/skills/transversal/legacy-mapping/SKILL.md |
 | docs/planillas/compras-planilla-registro.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-08-21 | .agents/skills/transversal/legacy-mapping/SKILL.md |
 | docs/planillas/stock-planilla-registro.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-08-21 | .agents/skills/transversal/legacy-mapping/SKILL.md |
-| workflows/_meta/INDEX.md | indice | consultar-siempre \| auditar-dependencias | completo | transversal | activo | 2026-07-19 | GEMINI.md |
-| workflows/_meta/PLANTILLA.md | protocolo | auditar-reglas | primera-vez | transversal | activo | 2026-07-19 | workflows/_meta/INDEX.md |
-| workflows/_meta/migracion.md | guia | ninguno | primera-vez | fase-1 | activo | 2026-07-19 | workflows/_meta/INDEX.md |
-| workflows/operaciones/reporte-horas/README.md | guia | ninguno | primera-vez | fase-2 | activo | 2026-07-19 | workflows/_meta/INDEX.md |
-| workflows/operaciones/reporte-horas/SDD.md | documentacion-tecnica | auditar-reglas | cambios | fase-2 | activo | 2026-07-19 | workflows/_meta/PLANTILLA.md |
-| workflows/operaciones/reporte-ordenes-trabajo/README.md | guia | ninguno | primera-vez | fase-2 | activo | 2026-07-19 | workflows/_meta/INDEX.md |
-| workflows/operaciones/reporte-ordenes-trabajo/SDD.md | documentacion-tecnica | auditar-reglas | cambios | fase-2 | activo | 2026-07-19 | workflows/_meta/PLANTILLA.md |
+| workflows/_meta/INDEX.md | indice | consultar-siempre \| auditar-dependencias | completo | transversal | activo | 2026-12-07 | GEMINI.md |
+| workflows/_meta/PLANTILLA.md | protocolo | auditar-reglas | primera-vez | transversal | activo | 2026-12-07 | workflows/_meta/INDEX.md |
+| workflows/_meta/migracion.md | guia | ninguno | primera-vez | fase-1 | activo | 2026-12-07 | workflows/_meta/INDEX.md |
+| workflows/operaciones/reporte-horas/README.md | guia | ninguno | primera-vez | fase-2 | activo | 2026-12-07 | workflows/_meta/INDEX.md |
+| workflows/operaciones/reporte-horas/SDD.md | documentacion-tecnica | auditar-reglas | cambios | fase-2 | activo | 2026-12-07 | workflows/_meta/PLANTILLA.md |
+| workflows/operaciones/reporte-ordenes-trabajo/README.md | guia | ninguno | primera-vez | fase-2 | activo | 2026-12-07 | workflows/_meta/INDEX.md |
+| workflows/operaciones/reporte-ordenes-trabajo/SDD.md | documentacion-tecnica | auditar-reglas | cambios | fase-2 | activo | 2026-12-07 | workflows/_meta/PLANTILLA.md |
 | workflows/legacy/Reporte_Retiros_diarioMateriales.json | codigo | ninguno | ignorar | transversal | archivado | 2026-07-23 | ninguno |
 | .agents/skills/README.md | guia | ninguno | primera-vez | transversal | activo | 2026-11-13 | SKILLS_REGISTRY.md |
 | .agents/skills/SKILLS_REGISTRY.md | indice | consultar-siempre | completo | transversal | activo | 2026-11-28 | INDICE_CENTRAL.md |

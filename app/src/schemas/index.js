@@ -14,6 +14,7 @@ import { AuditLogSchema } from './auditLogs.schema.js'
 import { CostControlReviewSchema, CostControlClarificationSchema } from './costControl.schema.js'
 import { FacialClockUploadSchema, FacialClockRecordSchema } from './facialClock.schema.js'
 import { ShipVisitSchema, ShipVisitPaymentSchema } from './shipVisits.schema.js'
+import { WhatsappIntegrationConfigSchema } from './complianceAlerts.schema.js'
 
 const TRAP_KEYS_REGISTRY = new WeakMap()
 
@@ -44,6 +45,11 @@ registerTrapKeys(ShipVisitPaymentSchema, ['monto', 'cuota'], 'Usar "amount" e "i
 registerTrapKeys(FacialClockUploadSchema, ['fecha', 'archivo'], 'Usar "upload_date" y "file_name" en facial_clock_uploads.')
 registerTrapKeys(FacialClockRecordSchema, ['empleado', 'entrada', 'salida'], 'Usar "worker_name", "entry_time" y "exit_time".')
 registerTrapKeys(CostControlClarificationSchema, ['notes', 'mensaje'], 'Usar "question" y "response" en cost_control_clarifications.')
+registerTrapKeys(
+  WhatsappIntegrationConfigSchema,
+  ['api_key', 'apikey', 'evolution_api_key', 'token', 'secret'],
+  'Guardar credenciales exclusivamente en Supabase Vault (03_seguridad_credenciales.md).'
+)
 
 /**
  * Detecta instancias de eventos React/DOM o cadenas `[object Object]` antes de persistir (SKL-015).

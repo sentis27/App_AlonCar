@@ -1,8 +1,4 @@
-/**
- * navigationCatalog.js
- * Capa 1 (SKL-019): Fuente Única de Verdad para módulos, submódulos (?tab=),
- * grupos visuales, alias heredados y claves de permiso del Menú Lateral Acordeón.
- */
+/** Capa 1 (SKL-019): Fuente Única de Verdad para módulos, submódulos (?tab=) y permisos del Sidebar Acordeón. */
 
 export const NAVIGATION_MODULES = [
   { id: 'dashboard', name: 'Dashboard', path: '/', iconKey: 'LayoutDashboard', archetype: 'METRICAS_ANALISIS', permissionKey: 'dashboard', defaultTab: null, children: [] },
@@ -160,6 +156,7 @@ export const NAVIGATION_MODULES = [
       { id: 'matriz', label: 'Matriz de Puestos & Permisos', shortLabel: 'Matriz de Puestos', iconKey: 'Building2', permissionKey: 'admin.matriz', theme: 'purple' },
       { id: 'macro', label: 'Variables Macro & Cierre', shortLabel: 'Variables Macro', iconKey: 'DollarSign', permissionKey: 'admin.macro', theme: 'emerald' },
       { id: 'alertas', label: 'Alertas & Cumplimiento', shortLabel: 'Alertas', iconKey: 'ShieldAlert', permissionKey: 'admin.alertas', theme: 'amber' },
+      { id: 'integraciones', label: 'WhatsApp & Automatizaciones', shortLabel: 'WhatsApp & Auto', iconKey: 'MessageSquare', permissionKey: 'admin.integraciones', theme: 'emerald' },
       { id: 'ia', label: 'Gobernanza IA & Prompts', shortLabel: 'Gobernanza IA', iconKey: 'Brain', permissionKey: 'admin.ia', theme: 'cyan' },
       { id: 'compras', label: 'Config. Compras & WhatsApp', shortLabel: 'Config. Compras', iconKey: 'ShoppingCart', permissionKey: 'admin.compras', theme: 'sky' },
       { id: 'rubros', label: 'Gestión de Rubros & Oficios', shortLabel: 'Rubros & Oficios', iconKey: 'Wrench', permissionKey: 'admin.rubros', theme: 'amber' },

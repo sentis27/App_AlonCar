@@ -42,21 +42,11 @@ Lista de trabajo activa priorizada por fase y criticidad.
 
 ---
 
-## ⚙️ Pendientes n8n, Arquitectura y Negocio
+## ⚙️ Workflows n8n Históricos (Archivados `2026-12-07` · Reemplazados por AlonCar ERP)
 
-  - [ ] D-02: Respaldar `workflow.json` reales de n8n en el repo (Postergado a próxima sesión por usuario)
-  - [ ] D-02: Respaldar `workflow.json` reales de n8n en el repo (Postergado a próxima sesión por usuario — registro duplicado en origen, conservado para paridad exacta de conteo E3)
-- [ ] Diagnosticar "R en todas las filas"
-  - Prioridad: Crítica — traer mensaje simple (2-3 líneas) y output de E4 (`tareas` con `needs_review` y `motivo_revision`).
-- [ ] Definir regla de negocio: bifurcación OT con adicionales
-  - Prioridad: Alta — decidir si "trabajo base + adicional de la misma OT" va en fila separada, OT distinta o campo extra.
-- [ ] Ajustar mensaje de respuesta (E9a - PrepararRespuesta)
-  - Prioridad: Media — revisar texto, formato y datos mostrados al emisor.
-- [ ] Prompt: agregar CONTRATISTA HINT en Caso 5 (Set - PromptConfig)
-  - Prioridad: Media — extracción de `contratista_hint` desde "para [nombre]" y few-shot MSG5.
-- [ ] **PENDIENTE — 1.6 Refinamiento y Ordenamiento del Mensaje al Usuario WhatsApp (`E9a - PrepararRespuesta`)**
-  - Archivo/Lugar: Workflow n8n (`E9a - PrepararRespuesta`) / `PRO-003-alertas-humanizadas-e9a.md` — Prioridad: Alta.
-- [ ] **Relevamiento de personal y tareas:** Carga de lista de personal, procesamiento de actividades, construcción de Matriz RACI y perfiles laborales de puesto ([proyecto_perfil_puesto_y_matriz_responsabilidades.md](docs/03_negocio/proyecto_perfil_puesto_y_matriz_responsabilidades.md)).
+- **Estado (`0064`):** `reporte-ordenes-trabajo` y `reporte-horas` quedaron marcados como `archivado` / `deprecado` en `workflows/_meta/INDEX.md` y `workflows/_meta/migracion.md`, reemplazados nativamente por AlonCar ERP + Supabase (`dispatch-compliance-alerts`, `pg_cron`, `Vault`, `/admin?tab=integraciones`).
+- [ ] **Post-Despliegue Producción WhatsApp (`0064`):** Desplegar Edge Function `dispatch-compliance-alerts`, cargar URL/Instancia/API Key en `/admin?tab=integraciones`, validar `DRY_RUN` + `TEST_PHONE`, apagar los 2 flujos en n8n y activar modo `LIVE`.
+- [ ] **Relevamiento de personal y tareas:** Carga de lista de personal, teléfonos WhatsApp en `/admin?tab=integraciones`, Matriz RACI y perfiles laborales de puesto ([proyecto_perfil_puesto_y_matriz_responsabilidades.md](docs/03_negocio/proyecto_perfil_puesto_y_matriz_responsabilidades.md)).
 
 ### Otros ítems heredados sin viñeta `-`
 [ ] Instalar y configurar database-optimizer (Trigger: modelo relacional en Supabase — `agency-agents/engineering/engineering-database-optimizer.md`)
@@ -68,11 +58,11 @@ Lista de trabajo activa priorizada por fase y criticidad.
 
 ## ✅ Últimos 5 Ítems Completados Recientemente
 
+- [x] **Motor Automático WhatsApp Evolution API v2.3.1, Vault, `pg_cron` y Archivado n8n (`2026-12-07`):** Migración `0064` aplicada en vivo (`pg_net`, Vault RPCs, trigger de herencia, backfill `16/16`, cron horario); Edge Function `dispatch-compliance-alerts` (agrupación por destinatario, `DRY_RUN`/`TEST_PHONE`/`LIVE`, escalado cíclico a Jorge Sentis con reinicio de contador); submódulo `/admin?tab=integraciones`; silenciado justificado (`CANCELADO`) en `/admin?tab=alertas`; y archivo formal de workflows n8n.
 - [x] **Base Única de PRC (`#2000+`), Cuenta Corriente de Contratistas (`/tesoreria?tab=movimientos`) y Submódulo Privado `4. Resumen Horas` (`/horas?tab=resumen_horas`, `2026-11-27`):** Migraciones `0056`–`0059` aplicadas en vivo; libreta digital inmutable `contractor_prc_registry` + doble confirmación y check `✓ PRC` en `/ots` y `/terceros` (solo María José, Graciela y Admin); CC de Contratistas con `DEBE FACTURA` y pase 1-clic de Pañol sin duplicados (`d662d98` + etapas 1–5); y hoja privada `Resumen Horas` (`Resumen`, `Horas Astillero` = Sábana, `Contratados` 14 col. con `% AVANCE PRC` automático y cierre inmutable, solo María José y Admin).
 - [x] **Menú Lateral Acordeón + Limpieza de Zona 1 (`FL-021`) y Motor Real de Permisos por Puesto (`FL-022`, `2026-11-24`):** Migrados los 30 submódulos al Sidebar Acordeón colapsable (`navigationCatalog.js` + `useModuleTab.js`), eliminados 37 botones redundantes de Zona 1 (incl. selectores manuales de Terminal/Rol), normalizados los 10 puestos de `organization_roles` en Supabase y conectado `AuthContext` + `ProtectedRoute` + Matriz de 11 módulos/30 submódulos en `/admin` + acceso por puesto en `Login.jsx`.
 - [x] **Migración SQL `0037` aplicada en vivo en Supabase (`2026-11-17`):** Agregadas columnas `workers.contract_type` y `workers.contract_start_date`, saneado `safety_items` y actualizado `REQ_PERSONAL_CONTRATO_POR_VENCER`. Eliminados los HTTP `400` en `/` Dashboard.
 - [x] **Validación QA Autenticada en Navegador (`2026-11-17`):** Verificados en vivo `/` Dashboard (`0` HTTP 400), `/panol` (4 pestañas), `/resumen-gerencial` (4 pestañas con cifras reales) y `/personal` (`w-full` confirmado; `Acciones` visible en `1920px` y accesible por scroll horizontal en `<=1440px`).
-- [x] **Fix `/barcos` (`ShipsBarcosPanel.jsx`) y `/ots` (`WorkOrdersHeader.jsx`) (`0d0debb`, `2026-11-16`):** Importado `X` faltante de `lucide-react` (corrige pantalla en blanco en `/barcos`) y ajustado wrap responsive en Zona 1 de `/ots`.
 
 ---
 
@@ -83,4 +73,4 @@ Lista de trabajo activa priorizada por fase y criticidad.
 
 📝 Cómo Actualizar Este Archivo
 Cuando cierres una tarea: `- [x] **HECHO** — Descripción` (conservar solo últimos 5 `[x]`).
-Responsable: Tú + Antigravity (colaborativo) · Última actualización: 2026-11-27
+Responsable: Tú + Antigravity (colaborativo) · Última actualización: 2026-12-07
