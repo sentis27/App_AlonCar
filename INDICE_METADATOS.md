@@ -183,7 +183,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | app/src/components/canonical/CanonicalMaterialPicker.jsx | codigo | ninguno | ignorar | transversal | activo | 2026-11-20 | app/src/lib/canonicalHelpers.js |
 | app/src/pages/ControlGastos.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | app/src/hooks/useCostControlState.js \| docs/02_producto/01_decisiones/DEC-025-reconciliacion-horas-materiales-inbox.md |
 | app/src/lib/costControlEngine.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | app/src/lib/costControlPeriodHelpers.js \| app/src/schemas/costControl.schema.js |
-| app/src/services/costControlService.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-27 | app/src/lib/costControlEngine.js \| app/src/repositories/costControlReviewsRepository.js |
+| app/src/services/costControlService.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | app/src/lib/costControlEngine.js \| app/src/repositories/costControlReviewsRepository.js |
 | supabase/migrations/0055_cost_control_reviews.sql | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-27 | supabase/rollbacks/0055_cost_control_reviews.down.sql |
 | docs/archivo/skills_referencia/chasis-docker-multiapp/SKILL.md | skill | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-28 | ninguno |
 | docs/archivo/skills_referencia/legacy-mapping/SKILL.md | skill | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-28 | ninguno |

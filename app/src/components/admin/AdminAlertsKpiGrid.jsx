@@ -15,7 +15,7 @@ export default function AdminAlertsKpiGrid({ alertSummary, pendingRubroCount = 0
           {alertSummary.redContractorsCount}
         </div>
         <p className="text-xs text-slate-400 leading-relaxed">
-          Cuadrillas con desvíos salariales mayores a +5% respecto a la paritaria oficial de Astillero.
+          Contratistas activos con tarifa en $0 en la quincena actual.
         </p>
       </div>
 

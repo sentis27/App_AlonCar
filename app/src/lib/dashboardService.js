@@ -37,6 +37,10 @@ export const ADMIN_DASHBOARD_REALTIME_TABLES = [
   'workers',
   'macro_variables',
   'ship_visits',
+  'ship_visit_payments',
+  'contractor_cc_movements',
+  'third_party_cc_payments',
+  'system_settings',
   'workflow_trigger_actions',
   'workflow_task_handoffs',
 ]
@@ -73,7 +77,7 @@ export async function fetchMacroVariablesService() {
 export async function fetchAdminDashboardCountsService() {
   const [rolesRes, complianceRes] = await Promise.all([
     organizationRolesRepository.countRoles(),
-    complianceAlertsRepository.listPending({ select: 'id, entity_type' }),
+    complianceAlertsRepository.listPending({ select: 'id, entity_type, responsible_role, alert_message, notes, data_requirements(code)' }),
   ])
 
   return {

@@ -14,6 +14,7 @@ const ACTION_TYPE_LABELS = {
   ALERT_YES_NO_FILE: 'Obligatorio Sí/No + Adjunto',
   ALERT_DATA_COMPLETION: 'Alerta Datos Incompletos (N/A)',
   ALERT_COMPLETE_PRC_CONTRACTOR: 'Completar Proveedor en PRC',
+  ALERT_DATE_ESTIMATED_UNDOCK: 'Fecha Estimada Bajada Varadero -> Aviso Jorge (7d)',
   CUSTOM_TASK: 'Tarea Personalizada / Recordatorio',
 }
 

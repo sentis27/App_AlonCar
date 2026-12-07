@@ -35,7 +35,7 @@ export default function AdminLiveKpiRadar({ alertSummary, complianceAlertsCount,
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
               <ShieldAlert className="w-4 h-4 text-rose-400" />
-              Zona Roja (+5%)
+              Tarifa $0 en quincena
             </span>
             {alertSummary.redContractorsCount > 0 && (
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-400/20 text-rose-300 font-bold border border-rose-400/30">
@@ -45,10 +45,10 @@ export default function AdminLiveKpiRadar({ alertSummary, complianceAlertsCount,
           </div>
           <div className="flex items-baseline gap-2 mt-2">
             <span className="text-2xl font-black text-rose-300 font-mono">{alertSummary.redContractorsCount}</span>
-            <span className="text-xs text-slate-400">contratistas con desvíos</span>
+            <span className="text-xs text-slate-400">contratistas en $0</span>
           </div>
           <p className="text-[10px] text-slate-500 mt-1">
-            Diferencia salarial mayor a paritaria oficial
+            Contratistas activos sin tarifa definida ($0)
           </p>
         </button>
 

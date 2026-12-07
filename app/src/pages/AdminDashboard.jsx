@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useModuleTab } from '../hooks/useModuleTab.js'
 import CanonicalActiveSubmoduleBadge from '../components/canonical/CanonicalActiveSubmoduleBadge.jsx'
 import { fetchDashboardZeroCostAlerts } from '../lib/zeroCostAlertsService.js'
+import { classifyAdminComplianceAlert } from '../lib/billingExpansionRules.js'
+import { loadLiveAdminGovernanceKpisService } from '../services/stage3AdminAlertsService.js'
 import {
   ADMIN_DASHBOARD_REALTIME_TABLES,
   fetchAdminDashboardCountsService
@@ -30,9 +32,9 @@ export default function AdminDashboard() {
 
   // Radar Operativo y Contadores de Alertas en Vivo
   const [alertSummary, setAlertSummary] = useState({
-    redContractorsCount: 2,
+    redContractorsCount: 0,
     panolWithoutHoursCount: 0,
-    auditedHoursCount: 4,
+    auditedHoursCount: 0,
     pendingRubroCount: 0
   })
   const [complianceAlertsCount, setComplianceAlertsCount] = useState(0)
@@ -40,19 +42,25 @@ export default function AdminDashboard() {
 
   const loadInitialCounts = useCallback(async () => {
     try {
-      const [{ rolesCount: nextRolesCount, pendingAlerts }, zeroCostData] = await Promise.all([
+      const [{ rolesCount: nextRolesCount, pendingAlerts }, zeroCostData, liveKpis] = await Promise.all([
         fetchAdminDashboardCountsService(),
-        fetchDashboardZeroCostAlerts()
+        fetchDashboardZeroCostAlerts(),
+        loadLiveAdminGovernanceKpisService().catch(() => null),
       ])
 
       if (nextRolesCount !== null && nextRolesCount !== undefined) {
         setRolesCount(nextRolesCount)
       }
 
-      setComplianceAlertsCount(pendingAlerts.length)
+      const tablePending = (pendingAlerts || []).filter((a) => !classifyAdminComplianceAlert(a).isContractAlert)
+      setComplianceAlertsCount(tablePending.length)
       setAlertSummary((prev) => ({
         ...prev,
-        panolWithoutHoursCount: pendingAlerts.filter((a) => a.entity_type === 'inventory_transactions').length
+        redContractorsCount: liveKpis ? liveKpis.redContractorsCount : prev.redContractorsCount,
+        panolWithoutHoursCount: liveKpis
+          ? liveKpis.panolWithoutHoursCount
+          : tablePending.filter((a) => a.entity_type === 'inventory_transactions').length,
+        auditedHoursCount: liveKpis ? liveKpis.auditedHoursCount : prev.auditedHoursCount,
       }))
       setZeroCostAlerts(zeroCostData)
     } catch (err) {
