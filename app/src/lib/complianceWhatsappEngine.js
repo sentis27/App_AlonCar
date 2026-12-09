@@ -34,9 +34,9 @@ export const ROLE_TO_ORG_ROLE_KEYS = {
 }
 
 const ROLE_DISPLAY_NAMES = {
-  admin: 'Jorge Sentis (Admin)', maria_jose: 'María José', sabrina: 'Sabrina',
-  direccion: 'Hugo Obregozo', tesoreria: 'Graciela', compras_operario: 'Norma (Compras)',
-  compras_supervisor: 'Jorge Sentis (Compras)', jefe_obra: 'Jefe de Obra', panol: 'Pañol Central',
+  admin: 'Jorge Sentis (Admin)', maria_jose: 'María José López', sabrina: 'Sabrina',
+  direccion: 'Hugo Obregozo', tesoreria: 'Graciela Calabreta', compras_operario: 'Norma Caballero (Compras)',
+  compras_supervisor: 'Jorge Sentis (Compras)', jefe_obra: 'Jefe de Obra', panol: 'Pañol (Mariano Rodríguez / Rodrigo Maciel)',
 }
 
 function stripArMobile15(local) {

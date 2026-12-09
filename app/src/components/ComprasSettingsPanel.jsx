@@ -31,13 +31,13 @@ export default function ComprasSettingsPanel() {
     buyer_1: {
       name: 'Jorge Sentis',
       phone: '+5492235000001',
-      role: 'Administración / Compras',
+      role: 'Supervisor / Jefe de Compras',
       is_active: true
     },
     buyer_2: {
-      name: 'Andrés',
+      name: 'Norma Caballero',
       phone: '+5492235000002',
-      role: 'Pañol / Compras',
+      role: 'Operario de Compras',
       is_active: true
     },
     message_greeting: 'Estimados,\nDesde Alon Car S.A. les enviamos el siguiente pedido de compra:',
@@ -46,15 +46,15 @@ export default function ComprasSettingsPanel() {
 
   const [seCompraAlerts, setSeCompraAlerts] = useState({
     hugo: {
-      name: 'Hugo Sentis',
-      role: 'Gerente General',
+      name: 'Hugo Obregozo',
+      role: 'Dirección Operativa',
       phone: '+5492235000001',
       email: 'hugo@aloncar.com',
       enabled: true
     },
     martin: {
-      name: 'Martín Sentis',
-      role: 'Gerente de Operaciones',
+      name: 'Martín Obregozo',
+      role: 'Jefe de Jefes de Obra',
       phone: '+5492235000002',
       email: 'martin@aloncar.com',
       enabled: true
@@ -322,7 +322,7 @@ export default function ComprasSettingsPanel() {
                             buyer_2: { ...settings.buyer_2, name: e.target.value }
                           })
                         }
-                        placeholder="Ej: Andrés"
+                        placeholder="Ej: Norma Caballero"
                         className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-cyan-500 font-medium"
                         required
                       />

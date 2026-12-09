@@ -1,473 +1,231 @@
 ---
-version: 1.8
-last_updated: 2026-12-07
+version: 2.0
+last_updated: 2026-12-09
 status: DOCUMENTO_VIVO_ACTIVO
 evolution_api_status: MOTOR_ERP_IMPLEMENTADO_0064
 ---
 
-# Matriz de Responsabilidad de Datos y Motor de Alertas Proactivas (Alon Car ERP)
+# Matriz de Responsabilidad de Datos, Disparadores y Motor de Alertas (AlonCar ERP)
 
-> **Regla de Operación:** Este es un **documento vivo**. En cada sesión de trabajo, al solicitar la actualización de repositorios o al incorporar nuevas funcionalidades en la aplicación, se debe revisar la conversación y actualizar este archivo con las nuevas reglas, roles y responsables definidos, recordando en cada turno los datos y disparadores pendientes.
-
----
-
-## 1. Objetivo y Filosofía del Sistema
-
-Evitar que el cumplimiento operativo dependa de la memoria de las personas o de que un supervisor tenga que estar persiguiendo a otros para que carguen sus datos.
-Cada dato sensible, archivo o comprobante del sistema tiene:
-1. Un **Rol y Persona Responsable** asignada.
-2. Un **Evento Gatillo (Trigger)** que activa la obligación automáticamente.
-3. Un **Barco de Referencia (`ship_id`)**, dado que cada alerta e incumplimiento vive asociado a una embarcación específica.
-4. Un circuito de avisos por **Alerta In-App en su Terminal** y por **WhatsApp (Evolution API)** con horario, frecuencia y un **contador de intentos** hasta que el dato es efectivamente completado.
+> **Fuente Única de Verdad Operativa:** Consolidada contra Supabase vivo (`organization_roles` `14` puestos, `data_requirements` `57` requisitos activos, `workflow_trigger_actions` `10` acciones configurables) y el motor nativo WhatsApp **Evolution API v2.3.1** (Migración `0064`).  
+> **Mapa de flujos visuales:** Ver [FLUJOS_OPERATIVOS_CARGA_DATOS.md](FLUJOS_OPERATIVOS_CARGA_DATOS.md).  
+> **Padrón de pantallas y tablas:** Ver [00_INDICE_DE_MODULOS_Y_CLASIFICACION.md](02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md).
 
 ---
 
-## 2. Atributos Fundamentales de Cada Requisito
+## 1. Objetivo y Reglas Inviolables del Motor de Cumplimiento
 
-Cada registro en el Catálogo de Requisitos (`data_requirements`) y en la cola de Alertas (`compliance_alerts`) contempla:
+Evitar que el cumplimiento operativo dependa de la memoria de las personas o del seguimiento manual por chat suelto. Cada dato sensible, comprobante, cierre o desvío cuenta con:
 
-| Atributo | Campo en BD | Descripción |
+1. **Rol y Persona Responsable (`organization_roles` / `workers`):** Desacoplado por puesto organizacional sin nombres rígidos dispersos.
+2. **Evento Gatillo (`trigger_event`) y Condición (`trigger_condition`):** Genera automáticamente el registro en `public.compliance_alerts` (vinculado a `ship_id` y/o entidad afectada).
+3. **Resolución por Acción o Cierre Formal Obligatorio:**
+   - Una alerta nace en estado `PENDIENTE`.
+   - **Jamás desaparece sola ni se cierra por superar el límite de intentos.**
+   - Solo sale de `PENDIENTE` al resolverse el dato en el sistema (`COMPLETADO`) o al silenciarse manualmente desde `/admin?tab=alertas` (`CANCELADO`) con **justificación escrita obligatoria** (`SilenceComplianceAlertModal.jsx` ➔ `silence_reason` + registro inmutable en `audit_logs`).
+
+### Esquema de Atributos (`data_requirements` & `compliance_alerts`)
+| Atributo | Columna en BD | Descripción |
 | :--- | :--- | :--- |
-| **Módulo** | `module` | Módulo del ERP (`barcos`, `terceros`, `ots`, `horas`, `estadias`, `panol`). |
-| **Nombre Requisito** | `name` | Título claro de la obligación operativa. |
-| **Campo Clave** | `field_key` | Columna o archivo exacto en BD (`plan_anguilera_url`, `owner_id`, `invoice_number`). |
-| **Disparador (Trigger)** | `trigger_event` | Evento que dispara la exigencia (`ENTRADA_A_VARADERO`, `ALTA_BUQUE`, `FIN_DE_VARADA`, etc.). |
-| **Rol Responsable** | `responsible_role` | Perfil organizacional obligado (`jefe_obra`, `maria_jose`, `admin`, `panol`). |
-| **Persona Responsable** | `responsible_worker_id` | ID del operario / técnico específico en tabla `workers`. |
-| **Teléfono WhatsApp** | `recipient_phone` | Número móvil para el envío automatizado mediante Evolution API. |
-| **Horario de Aviso** | `notice_time` | Hora programada del día para despachar el mensaje (ej: `09:00:00`). |
-| **Frecuencia de Aviso** | `notice_frequency` | Cadencia de reintentos (`DIARIO`, `CADA_48HS`, `LUNES_Y_JUEVES`, `SEMANAL`). |
-| **Contador de Intentos** | `notices_sent_count` | Contador incremental de avisos enviados sin resolver. |
-| **Buque Asociado** | `ship_id` | Barco vinculado al requerimiento. |
+| **Código / Módulo** | `code`, `module` | Identificador único `REQ_*` y módulo dueño (`barcos`, `ots`, `panol`, `compras`, `personal`, `horas`, `control-gastos`, `terceros`, `remito`, `resumen-gerencial`, `tesoreria`). |
+| **Campo / Gatillo** | `field_key`, `trigger_event`, `trigger_condition` | Columna/tabla auditada y condición JSONB que dispara la obligación. |
+| **Responsable y Escalado** | `responsible_role`, `escalation_role`, `responsible_worker_id` | Rol inicial (`admin`, `direccion`, `jefe_obra`, `maria_jose`, `sabrina`, `tesoreria`, `compras_operario`, `compras_supervisor`) y rol de escalado al vencer `max_attempts`. |
+| **Agenda WhatsApp (`UTC-3`)** | `default_notice_time`, `default_notice_frequency`, `max_attempts`, `next_notice_scheduled_at` | Horario ART, cadencia (`DIARIO`, `CADA_48HS`, `LUNES_Y_JUEVES`, `SEMANAL`) y tope de avisos antes de cada escalado cíclico. |
+| **Contadores y Cierre** | `notices_sent_count`, `escalation_count`, `status`, `silence_reason` | Estado (`PENDIENTE` / `COMPLETADO` / `CANCELADO`), intentos del ciclo actual y motivo de silenciado manual. |
 
 ---
 
-## 3. Catálogo Actual de Reglas y Requisitos Registrados
+## 2. Padrón Real de Puestos (`organization_roles` · 14 Puestos Activos)
 
-### 🚢 Módulo 1: Barcos y Ficha Técnica Naval
+| `role_key` | Titular Real (`holder_name`) | Puesto (`role_title`) | Nivel | Secciones Habilitadas (`allowed_sections`) |
+| :--- | :--- | :--- | :--- | :--- |
+| `ADMIN_GENERAL` | **Jorge Sentis** | Dirección General & Administración Central | `ADMINISTRADOR` | Acceso irrestricto a los `12` módulos + `terceros.base_prc`, `horas.resumen_horas` |
+| `DIRECCION_OPERACIONES` | **Hugo Obregozo** | Dirección Operativa y Negociaciones | `DIRECCION` | `dashboard`, `barcos`, `ots`, `horas`, `terceros`, `personal`, `resumen-gerencial` |
+| `JEFE_OBRA_MARTIN_OBREGOZO` | **Martín Obregozo** | Jefe de Jefes de Obra & Jefe de Obra Naval *(titular default al abrir visita)* | `SUPERVISOR` | `dashboard`, `barcos`, `ots`, `horas`, `panol.planillas`, `panol.gases`, `compras.compras`, `terceros` |
+| `JEFE_OBRA_ALE_CAMADELLI` | **Ale Camadelli** | Jefe de Obra Naval | `SUPERVISOR` | `dashboard`, `barcos`, `ots`, `horas`, `panol.planillas`, `panol.gases`, `compras.compras`, `terceros` |
+| `JEFE_OBRA_PABLO_N` | **Pablo Novara** | Jefe de Obra Naval | `SUPERVISOR` | `dashboard`, `barcos`, `ots`, `horas`, `panol.planillas`, `panol.gases`, `compras.compras`, `terceros` |
+| `JEFE_OBRA_OMAR` | **Omar Christensen** | Jefe de Obra Naval (`TECNICOS`) | `SUPERVISOR` | `dashboard`, `barcos`, `ots`, `horas`, `panol.planillas`, `panol.gases`, `compras.compras`, `terceros` |
+| `OFICINA_TECNICA` | **Omar Christensen** | Oficina Técnica & Subcontratos | `SUPERVISOR` | `dashboard`, `barcos`, `ots`, `horas`, `panol.planillas`, `panol.gases`, `compras.compras`, `terceros` |
+| `SUPERVISION_OBRA` | **Jorge Sentis** | Supervisión de Obra & Pañol | `SUPERVISOR` | `dashboard`, `barcos`, `ots`, `horas`, `panol`, `compras`, `personal` |
+| `SUPERVISOR_COMPRAS` | **Jorge Sentis** | Supervisor / Jefe de Compras *(rol separado de Admin)* | `SUPERVISOR` | `compras`, `panol`, `ots`, `barcos` |
+| `OPERARIO_COMPRAS` | **Norma Caballero** | Operario de Compras | `OPERATIVO` | `compras`, `panol` |
+| `PA_OLERO` | **Mariano Rodríguez / Rodrigo Maciel** | Pañolero | `OPERATIVO` | `panol`, `compras.compras` |
+| `ENCARGADA_HORAS_RELOJ` | **Sabrina** | Encargada de Horas y Reloj Facial | `OPERATIVO` | `dashboard`, `horas`, `personal.nomina` |
+| `LIQUIDACION_SUELDOS` | **María José López** | Responsable de Liquidación de Sueldos y RRHH *(+ Facturación, Terceros y Base PRC)* | `SUPERVISOR` | `dashboard`, `barcos`, `ots`, `horas`, `horas.resumen_horas`, `terceros`, `terceros.base_prc`, `personal`, `tesoreria`, `resumen-gerencial` |
+| `TESORERIA` | **Graciela Calabreta** | Tesorería & Pagos | `AUDITOR` | `dashboard`, `tesoreria`, `terceros`, `terceros.base_prc`, `personal.tarifario`, `personal.analisis`, `horas.sabana_quincenal` |
 
-#### Regla B-01: Plano de Diseño de Anguilera en Varadero
-* **Código:** `REQ_BARCO_ANGUILERA_VARADERO`
-* **Módulo:** `barcos`
-* **Campo Clave:** `ships.plan_anguilera_url` (archivo `.pdf` o `.dwg`)
-* **Trigger:** Buque cambia o se carga con locación en `VARADERO` (en calendario o ficha) y `plan_anguilera_url IS NULL`.
-* **Rol Responsable:** `jefe_obra`
-* **Persona Responsable:** Jefe de Obra asignado al buque (ej: Ale Camadelli / Pablo N. / Martín Obregozo).
-* **Parámetros de Alerta:**
-  * Horario de aviso: `09:00 hs`
-  * Frecuencia: `DIARIO`
-  * Límite de intentos: `4 intentos` (luego escala a Dirección / Jorge Sentis).
-* **Mensaje Tipo WhatsApp:**
-  > *"Astillero Alon Car: Hola [Nombre], el buque [Nombre Barco] se encuentra en VARADERO pero aún no cuenta con el Plano de Diseño de Anguilera cargado. Por favor, suba el archivo CAD/PDF desde su terminal de Jefe de Obra."*
-
-#### Regla B-02: Informe Técnico de Pintado de Casco y Espesores
-* **Código:** `REQ_BARCO_INFORME_PINTURA`
-* **Módulo:** `barcos`
-* **Campo Clave:** `ships.informe_pintado_url` (archivo `.pdf`)
-* **Trigger:** Salida de Varadero / Finalización de estadía de carenado y `informe_pintado_url IS NULL`.
-* **Rol Responsable:** `jefe_obra`
-* **Parámetros de Alerta:**
-  * Horario: `09:00 hs` | Frecuencia: `DIARIO` | Límite: `3 intentos`.
-
-#### Regla B-03: Datos de Contacto y Armador del Buque
-* **Código:** `REQ_BARCO_CONTACTO_ARMADOR`
-* **Módulo:** `barcos`
-* **Campo Clave:** `ships.owner_id` (Armador vinculado con teléfonos y 2 mails de contacto)
-* **Trigger:** Alta de un nuevo buque en el sistema sin empresa armadora asignada (`owner_id IS NULL` o `orphan_owner_alert = true`).
-* **Rol Responsable:** `maria_jose`
-* **Persona Responsable:** María José
-* **Parámetros de Alerta:**
-  * Horario: `10:00 hs` | Frecuencia: `CADA_48HS` | Límite: `5 intentos`.
+### Equivalencia `responsible_role` (Alertas) ➔ Puesto Real
+| Código `responsible_role` | Puesto(s) en `organization_roles` | Titular(es) |
+| :--- | :--- | :--- |
+| `admin` | `ADMIN_GENERAL` · `SUPERVISOR_COMPRAS` · `SUPERVISION_OBRA` | **Jorge Sentis** |
+| `direccion` | `DIRECCION_OPERACIONES` | **Hugo Obregozo** |
+| `jefe_obra` | `JEFE_OBRA_*` *(default `JEFE_OBRA_MARTIN_OBREGOZO` o asignado a la visita/OT)* | **Martín Obregozo** / **Ale Camadelli** / **Pablo Novara** / **Omar Christensen** |
+| `compras_supervisor` | `SUPERVISOR_COMPRAS` | **Jorge Sentis** |
+| `compras_operario` | `OPERARIO_COMPRAS` | **Norma Caballero** |
+| `panol` | `PA_OLERO` | **Mariano Rodríguez / Rodrigo Maciel** |
+| `sabrina` | `ENCARGADA_HORAS_RELOJ` | **Sabrina** |
+| `maria_jose` | `LIQUIDACION_SUELDOS` | **María José López** |
+| `tesoreria` | `TESORERIA` | **Graciela Calabreta** |
 
 ---
 
-### 🔧 Módulo 2: Terceros y Contratistas Externos (GS-005)
+## 3. Catálogo Maestro de Requisitos (`data_requirements` · 57 Reglas Activas)
 
-#### Regla T-01: Reclamo de Factura Fiscal para Remitos de Taller
-* **Código:** `REQ_TERCEROS_FACTURA_RMO`
-* **Módulo:** `terceros`
-* **Campo Clave:** `third_party_services.invoice_number`
-* **Trigger:** Comprobante de tipo `RMO` o `RPF` con más de 10 días de antigüedad sin haber evolucionado a `FCR` (Factura).
-* **Rol Responsable:** `maria_jose`
-* **Parámetros de Alerta:**
-  * Horario: `11:00 hs` | Frecuencia: `LUNES_Y_JUEVES` | Límite: `6 intentos`.
+### 3.1 Barcos, Bitácora de Visitas y Documentación Naval (`barcos` · 12)
+| Código (`code`) | Nombre Operativo | Campo Clave (`field_key`) | Disparador (`trigger_event`) | Resp. ➔ Escalado | Agenda ART (`hora · frec · max`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `REQ_BARCO_CONTACTO_ARMADOR` | Datos de Contacto de Empresa Armadora | `owner_id` | `ALTA_BUQUE` | `maria_jose` ➔ `admin` | `10:00 · CADA_48HS · x5` |
+| `REQ_BARCO_DATOS_INCOMPLETOS_MARIA_JOSE` | Documentación y Datos Faltantes de Barco / Armador *(admite `N/A`, no bloquea OTs)* | `owner_id` | `SHIP_VISIT_OPENED` | `maria_jose` ➔ `admin` | `09:30 · DIARIO · x6` |
+| `REQ_BARCO_REASIGNAR_JEFE_OBRA` | Confirmar o Reasignar Jefe de Obra Titular *(nace en Martín Obregozo)* | `foreman_worker_id` | `SHIP_VISIT_OPENED` | `jefe_obra` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_BARCO_APERTURA_OBRAS_JORGE` | Aviso de Apertura de Barco para Obras | `visit_purpose` | `SHIP_VISIT_OPENED_OBRAS` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_BARCO_TRAMITES_MARIA_JOSE` | Apertura de Visita por Trámites / Servicios *(crea OT `SERVICIOS` + renglón `$0`)* | `visit_purpose` | `SHIP_VISIT_OPENED_TRAMITES` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_BARCO_CONSULTA_INA_HUGO` | Consulta Costo INA por Ingeniería en Varadero *(1 por visita; si SÍ crea OT + PRC)* | `ina_status` | `SHIP_MOVED_TO_VARADERO` | `direccion` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_BARCO_SERVICIO_AMARRE_JO` | Consulta Servicio de Amarre en Varadero *(si SÍ crea/vincula OT `VARADERO` + PRC)* | `mooring_status` | `SHIP_MOVED_TO_VARADERO` | `jefe_obra` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_BARCO_FECHA_BAJADA_VARADERO_JO` | Definir Fecha Estimada de Bajada de Varadero | `estimated_undock_date` | `OT_VARADERO_CREATED` | `jefe_obra` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_BARCO_ANGUILERA_VARADERO` | Plano de Diseño de Anguilera en Varadero *(`.dwg`/`.pdf`; Sí/No + adjunto)* | `plan_anguilera_url` | `OT_VARADERO_CREATED` | `jefe_obra` ➔ `admin` | `09:00 · DIARIO · x4` |
+| `REQ_BARCO_INFORME_PINTURA` | Informe Técnico de Pintado de Casco *(`.pdf`; Sí/No + adjunto)* | `informe_pintado_url` | `OT_VARADERO_CREATED` | `jefe_obra` ➔ `admin` | `09:00 · DIARIO · x3` |
+| `REQ_BARCO_REMITO_PRE_BAJADA_JORGE` | Completar Remito Antes de Bajada de Varadero (`<= 7` días) | `estimated_undock_date` | `PRE_UNDOCK_7D` | `admin` ➔ `admin` | `09:00 · DIARIO · x7` |
+| `REQ_BARCO_ZARPE_CIERRE_JORGE` | Barco Zarpado: Completar Remito Comercial | `zarpe_date` | `SHIP_ZARPE` | `admin` ➔ `admin` | `09:00 · DIARIO · x7` |
 
-#### Regla T-02: Asignación de OT a Trabajo de Terceros
-* **Código:** `REQ_TERCEROS_ASIGNACION_OT`
-* **Módulo:** `terceros`
-* **Campo Clave:** `third_party_services.work_order_id`
-* **Trigger:** Comprobante cargado sin centro de costos / Orden de Trabajo vinculada (`work_order_id IS NULL`).
-* **Rol Responsable:** `admin` (Jorge Sentis)
-* **Parámetros de Alerta:**
-  * Horario: `09:30 hs` | Frecuencia: `DIARIO` | Límite: `3 intentos`.
+### 3.2 Órdenes de Trabajo (`ots` · 1)
+| Código (`code`) | Nombre Operativo | Campo Clave (`field_key`) | Disparador (`trigger_event`) | Resp. ➔ Escalado | Agenda ART (`hora · frec · max`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `REQ_OT_PRESUPUESTO_ADICIONAL_MARIA_JOSE` | Nº de Presupuesto para Trabajo Adicional / Específico (`PENDIENTE` ➔ `PRESUP. <N>`) | `specific_budget_id` | `ITEM_ADICIONAL_PENDIENTE` | `maria_jose` ➔ `admin` | `09:30 · CADA_48HS · x6` |
 
----
+### 3.3 Pañol, Control de Stock y Gases Navales (`panol` · 8)
+| Código (`code`) | Nombre Operativo | Campo Clave (`field_key`) | Disparador (`trigger_event`) | Resp. ➔ Escalado | Agenda ART (`hora · frec · max`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `REQ_PANOL_HABILITACION_OPERARIO` | Solicitud de Habilitación de Operario para Retiro en Pañol (`[P]`) | `can_withdraw_materials` | `SOLICITUD_HABILITACION_PANOL` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PANOL_APERTURA_OT` | Solicitud de Apertura o Asignación de OT desde Pañol | `work_order_id` | `SOLICITUD_APERTURA_OT_PANOL` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PANOL_RETIRO_SIN_OT` | Retiro de Pañol Registrado Sin OT *(Provisorio)* | `work_order_id` | `RETIRO_PANOL_SIN_OT` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PANOL_SOLICITUD_BAJA` | Solicitud de Baja / Eliminación de Retiro en Pañol *(fila roja)* | `is_deletion_requested` | `SOLICITUD_BAJA_PANOL` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PANOL_STOCK_CRITICO` | Alerta de Stock Crítico en Pañol (`current_stock <= minimum_stock`) | `current_stock` | `STOCK_BAJO_MINIMO` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PANOL_MERMA_STOCK` | Faltante / Merma Detectada en Stock Físico (`delta < 0`) | `stock_adjustments` | `MERMA_FALTANTE_STOCK` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PANOL_CILINDRO_RETENCION_PROLONGADA` | Cilindros de Gas con Retención Prolongada (`> 15` días en contratista) | `gas_cylinder_movements` | `CILINDRO_RETENCION_15D` | `admin` ➔ `admin` | `10:30 · SEMANAL · x3` |
+| `REQ_PANOL_REPOSICION_GASES` | Reposición / Canje de Tubos Vacíos en Patio (`empty > 0`) | `gas_cylinder_movements` | `REPOSICION_GASES_PATIO` | `admin` ➔ `admin` | `09:00 · SEMANAL · x3` |
 
-### 📦 Módulo 3: Pañol, Materiales y Control de Gases Navales
+### 3.4 Compras (`compras` · 4)
+| Código (`code`) | Nombre Operativo | Campo Clave (`field_key`) | Disparador (`trigger_event`) | Resp. ➔ Escalado | Agenda ART (`hora · frec · max`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `REQ_COMPRAS_ALTA_CATALOGO` | Material Solicitado en Texto Libre Pendiente de Alta en Catálogo | `material_id` | `MATERIAL_SIN_CATALOGO` | `compras_operario` ➔ `compras_supervisor` | `09:30 · DIARIO · x5` |
+| `REQ_COMPRAS_PEDIDO_INCOMPLETO` | Reclamo de Pedido Incompleto en Portón *(orden hija faltante)* | `status` | `PEDIDO_INCOMPLETO_PORTON` | `compras_operario` ➔ `compras_supervisor` | `09:00 · DIARIO · x5` |
+| `REQ_COMPRAS_DIRECT_SIN_OT` | Compra Directa (`DIRECT`) sin Orden de Trabajo Asignada | `work_order_id` | `COMPRA_DIRECTA_SIN_OT` | `compras_supervisor` ➔ `admin` | `09:30 · DIARIO · x4` |
+| `REQ_COMPRAS_SE_COMPRA` | Consulta de Autorización `"SE COMPRA?"` al Jefe de Obra | `se_compra_notified_at` | `CONSULTA_SE_COMPRA` | `jefe_obra` ➔ `admin` | `09:00 · DIARIO · x3` |
 
-#### Regla P-01: Reclamo de Cilindros con Retención Prolongada (>15 días)
-* **Código:** `REQ_PANOL_CILINDRO_RETENCION_PROLONGADA`
-* **Módulo:** `panol`
-* **Campo Clave:** `gas_cylinder_movements.movement_date` (acumulado por contratista)
-* **Trigger:** Contratista o taller retiene tubos en su poder por más de 15 días consecutivos sin registrar recambio ni devolución.
-* **Rol Responsable:** `panolero` / `supervisor_varadero`
-* **Parámetros de Alerta:**
-  * Horario de aviso: `10:30 hs`
-  * Frecuencia: `SEMANAL` (Martes)
-  * Límite de intentos: `3 intentos` (luego escala a Administración para imputar costo de envase a liquidación).
-* **Mensaje Tipo WhatsApp:**
-  > *"Astillero Alon Car - Pañol: Hola [Nombre Contratista], figuran en su poder [N] cilindros de [Tipo Gas] desde hace más de 15 días imputados a la obra [Barco]. Por favor, acerque los envases vacíos a pañol para su recambio o devolución."*
+### 3.5 Personal y Tarifario Quincenal (`personal` · 9)
+| Código (`code`) | Nombre Operativo | Campo Clave (`field_key`) | Disparador (`trigger_event`) | Resp. ➔ Escalado | Agenda ART (`hora · frec · max`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `REQ_PERSONAL_ALTA_RELOJ_SABRINA` | Alta en Reloj Facial por Ingreso | `status` | `ALTA_PERSONAL` | `sabrina` ➔ `admin` | `08:30 · DIARIO · x5` |
+| `REQ_PERSONAL_BAJA_RELOJ_SABRINA` | Baja en Reloj Facial por Inactivación (`inactive_from_date`) | `inactive_from_date` | `BAJA_PERSONAL` | `sabrina` ➔ `admin` | `08:30 · DIARIO · x5` |
+| `REQ_PERSONAL_ALTA_VALOR_HUGO` | Valorizar Hora de Nuevo Contratista *(tarifa `$0` al alta)* | `hourly_rate_ars` | `ALTA_CONTRATISTA` | `direccion` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PERSONAL_CONTRATO_VACIO_MJ` | Contrato Astillero Sin Definir | `contract_type` | `ALTA_ASTILLERO_SIN_CONTRATO` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PERSONAL_CONTRATO_POR_VENCER` | Vencimiento Próximo de Contrato Astillero (`<= 7` días) | `contract_start_date` | `CONTRATO_POR_VENCER_7D` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_PERSONAL_DNI_FALTANTE_MJ` | DNI Faltante en Nómina de Personal *(admite descarte `dni_not_required`)* | `dni` | `DNI_FALTANTE` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_TARIFARIO_MES_NUEVO_MJ` | Cargar Escala Sindical Mes Siguiente (`2Q -> 1Q`, `<= 7` días) | `rate_cards` | `CAMBIO_MES_TARIFARIO` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_TARIFARIO_CERO_MJ` | Tarifa Hora en `$0` en Quincena Activa | `rate_cards` | `TARIFA_CERO` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_TARIFARIO_CERO_ADMIN_3D` | Alerta Admin: Tarifas `$0` a `<= 3` Días del Cierre | `rate_cards` | `TARIFA_CERO_3_DIAS` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
 
-#### Regla P-02: Reposición de Tubos y Canje de Vacíos por Proveedor
+### 3.6 Horas y Reloj Facial (`horas` · 8)
+| Código (`code`) | Nombre Operativo | Campo Clave (`field_key`) | Disparador (`trigger_event`) | Resp. ➔ Escalado | Agenda ART (`hora · frec · max`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `REQ_RELOJ_ARCHIVO_0830` | Falta Archivo Reloj Facial (`08:30 AM`: Entrada Hoy / Cierre Ayer) | `facial_clock_uploads` | `RELOJ_0830_FALTANTE` | `sabrina` ➔ `admin` | `08:30 · DIARIO · x5` |
+| `REQ_RELOJ_HORAS_PENDIENTES` | Horas de Reloj Pendientes de Distribución *(hasta llegar a `0` hs)* | `facial_clock_records` | `HORAS_PENDIENTES_RELOJ` | `sabrina` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_RELOJ_DIFERENCIA_HORAS` | Diferencia Reloj vs Horas Cargadas | `facial_clock_records` | `DIFERENCIA_RELOJ_PARTE` | `sabrina` ➔ `maria_jose` | `09:00 · DIARIO · x5` |
+| `REQ_RELOJ_AUSENCIA` | Ausencia Detectada en Reloj Facial | `facial_clock_records` | `AUSENCIA_RELOJ` | `sabrina` ➔ `maria_jose` | `09:00 · DIARIO · x5` |
+| `REQ_RELOJ_ENTRADA_TARDIA` | Entrada Tardía (`> 15 min` tolerancia sobre `08:00 hs`) | `facial_clock_records` | `LLEGADA_TARDE` | `sabrina` ➔ `maria_jose` | `09:00 · DIARIO · x5` |
+| `REQ_HORAS_REVISION_R` | Consulta Abierta en Horas (`R` / `RR` entre Jorge y Sabrina) | `approval_status` | `HORAS_EN_REVISION` | `sabrina` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_HORAS_SIN_OT` | Horas Imputadas Sin OT | `work_order_id` | `HORAS_SIN_OT` | `sabrina` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_HORAS_SIN_PRC` | Horas a Presupuesto (`PRESUPUESTO`) Sin PRC en Base | `contractor_prc_registry` | `HORAS_SIN_PRC` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x5` |
 
-##### Regla P-02.A: Reposición Semanal Air Liquide
-* **Código:** `REQ_PANOL_REPOSICION_AIRLIQUIDE`
-* **Módulo:** `compras` / `panol`
-* **Proveedor:** `Air Liquide`
-* **Frecuencia del Ciclo:** `SEMANAL`
-* **Día y Horario Límite de Pedido:** **Martes antes de las 12:00 hs** (Mediodía).
-* **Día de Entrega / Recepción:** **Miércoles**.
-* **Canal de Pedido:** Llamado telefónico a Central de Pedidos: **`0810-222-5272`**.
-* **Nº de Cliente Alon Car:** **`2234867`**.
-* **Trigger de Alerta:** Martes a las **09:00 hs** si hay $\ge 1$ tubo vacío de Air Liquide en patio.
-* **Rol Responsable:** `encargado_compras` / `panolero`.
-* **Mensaje Tipo WhatsApp:**
-  > *"Astillero Alon Car: Hoy es MARTES DE PEDIDO AIR LIQUIDE. Hay [N] tubos vacíos en patio listos para canjear (reciben mañana miércoles). Recordá llamar antes de las 12:00 hs al 0810-222-5272 indicando el Nº de Cliente 2234867."*
+### 3.7 Control de Gastos (`control-gastos` · 3)
+| Código (`code`) | Nombre Operativo | Campo Clave (`field_key`) | Disparador (`trigger_event`) | Resp. ➔ Escalado | Agenda ART (`hora · frec · max`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `REQ_CONTROL_GASTOS_ACLARACION` | Pedido de Aclaración Control de Gastos | `cost_control_clarifications` | `ACLARACION_CONTROL_GASTOS` | `jefe_obra` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_CONTROL_GASTOS_ERROR_COINCIDENCIA` | Error en Coincidencia de Materiales y Horas / Ítems `$0` | `cost_control_reviews` | `CONTROL_GASTOS_MISMATCH` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `REQ_CONTROL_GASTOS_FRENO_CIERRE` | Cierre Contratistas Frenado por Desvíos `NO` | `cost_control_reviews` | `FRENO_CIERRE_CONTROL_GASTOS` | `admin` ➔ `admin` | `09:00 · DIARIO · x5` |
 
-##### Regla P-02.B: Reposición Quincenal Praxair Linde
-* **Código:** `REQ_PANOL_REPOSICION_PRAXAIR`
-* **Módulo:** `compras` / `panol`
-* **Proveedor:** `Praxair Linde`
-* **Frecuencia del Ciclo:** `QUINCENAL` (1 lunes cada 15 días).
-* **Día de Pedido:** **Lunes de la quincena correspondiente**.
-* **Día de Entrega / Recepción:** **Martes**.
-* **Canal de Pedido:** Portal Web de Clientes o llamado al representante comercial *(datos de contacto pendientes de confirmar)*.
-* **Trigger de Alerta:** Lunes de quincena a las **09:00 hs** si hay $\ge 1$ tubo vacío de Praxair Linde.
-* **Rol Responsable:** `encargado_compras` / `panolero`.
-* **Mensaje Tipo WhatsApp:**
-  > *"Astillero Alon Car: Hoy es LUNES DE PEDIDO PRAXAIR LINDE. Hay [N] tubos vacíos en patio para canjear (reciben mañana martes). Ingresá al portal web o contactá al representante comercial para emitir la orden."*
+### 3.8 Terceros, Base PRC, Remito, Resumen Gerencial y Tesorería (`terceros` 7 · `remito` 1 · `resumen-gerencial` 1 · `tesoreria` 3)
+| Módulo | Código (`code`) | Nombre Operativo | Campo Clave (`field_key`) | Disparador (`trigger_event`) | Resp. ➔ Escalado | Agenda ART (`hora · frec · max`) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `terceros` | `REQ_TERCEROS_ASIGNACION_OT` | Asignación de OT a Trabajo de Terceros | `work_order_id` | `GASTO_TERCERO_SIN_OT` | `admin` ➔ `admin` | `09:30 · DIARIO · x3` |
+| `terceros` | `REQ_TERCEROS_FACTURA_RMO` | Factura Fiscal (`FCR`) para Remito `RMO`/`RPF` (`> 10` días) | `invoice_number` | `REMITO_TERCERO_PENDIENTE` | `maria_jose` ➔ `admin` | `11:00 · LUNES_Y_JUEVES · x6` |
+| `terceros` | `REQ_TERCEROS_RMO_RPF_7D_MJ` | Remito `RMO`/`RPF` Sin Factura (`> 7` días) | `voucher_type` | `TERCEROS_RMO_RPF_7D` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x7` |
+| `terceros` | `REQ_TERCEROS_REMITO_SIN_VALOR_7D_MJ` | Remito de Terceros en `$0` (`> 7` días) | `amount_ars` | `TERCEROS_SIN_VALOR_7D` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x7` |
+| `terceros` | `REQ_TERCEROS_PRC_SIN_VALOR_MJ_JORGE` | PRC Sin Valor Definido (`$0`) | `amount_ars` | `TERCEROS_PRC_SIN_VALOR` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x7` |
+| `terceros` | `REQ_TERCEROS_PROVEEDOR_PENDIENTE_MARIA_JOSE` | Completar Proveedor y Comprobante en PRC/Terceros Pendiente | `contractor_name` | `PRC_CONTRACTOR_PENDING` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `terceros` | `REQ_TERCEROS_PANOL_REMITO_SIN_CARGAR` | Remito Cargado en Pañol Sin Registro en Terceros | `voucher_number` | `PANOL_REMITO_SIN_TERCEROS` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x7` |
+| `remito` | `REQ_REMITO_PRESUPUESTO_MARIA_JOSE` | Nº de Presupuesto para Remito de Facturación (Barco) | `billing_budget_number` | `BARCO_ABIERTO_EN_REMITO_SIN_PRESUP` | `maria_jose` ➔ `admin` | `09:30 · DIARIO · x10` |
+| `resumen-gerencial` | `REQ_REMITO_LISTO_FACTURAR_MJ` | Remito Listo para Facturar al Armador *(enviado con PDF)* | `billing_workspace_status` | `REMITO_SENT_TO_BILLING` | `maria_jose` ➔ `admin` | `09:00 · DIARIO · x7` |
+| `tesoreria` | `REQ_TESORERIA_CIERRE_CONTRATADOS_GRACIELA` | Cierre Contratistas Listo para Descuentos CC | `contractor_settlement_closures` | `CIERRE_CONTRATISTAS_OK` | `tesoreria` ➔ `admin` | `09:00 · DIARIO · x5` |
+| `tesoreria` | `REQ_TESORERIA_DEBE_FACTURA_GRACIELA` | Recordatorio `DEBE FACTURA` Contratista (Graciela Calabreta) | `invoice_status` | `CONTRACTOR_DEBE_FACTURA` | `tesoreria` ➔ `admin` | `09:00 · SEMANAL · x10` |
+| `tesoreria` | `REQ_TESORERIA_TALLER_FALTA_FACTURA_GRACIELA` | Falta Factura en Pago de Cuenta Corriente Taller | `invoice_status` | `WORKSHOP_DEBE_FACTURA` | `tesoreria` ➔ `admin` | `09:00 · SEMANAL · x10` |
 
-##### Regla P-02.C: Reposición de Emergencias Ferremat
-* **Código:** `REQ_PANOL_REPOSICION_FERREMAT`
-* **Módulo:** `compras` / `panol`
-* **Proveedor:** `Ferremat`
-* **Frecuencia del Ciclo:** `A DEMANDA / EMERGENCIAS` (sin día fijo programado).
-* **Trigger de Alerta:** Stock de seguridad crítico en obra que no puede esperar al ciclo semanal/quincenal.
-* **Rol Responsable:** `panolero` / `encargado_compras`.
-
----
-
-### 🛒 Módulo 4b: Compras, Alta de Materiales y Reclamos de Entrega
-
-#### Regla C-01: Alerta Gerencial "SE COMPRA?" (Decisión Técnica / Presupuestaria)
-* **Código:** `REQ_COMPRAS_DECISION_GERENCIAL`
-* **Módulo:** `compras`
-* **Campo Clave:** `purchase_orders.status = 'SE COMPRA?'`
-* **Trigger:** Una orden de compra se etiqueta con el estado `SE COMPRA?` por duda técnica o presupuestaria.
-* **Roles y Personas Responsables (Configurables en `/admin`):**
-  1. **Hugo Sentis** (Gerente General)
-  2. **Martín Sentis** (Gerente de Operaciones)
-  3. **Jefe de Obra asignado a la OT** del buque correspondiente.
-* **Acción Obligatoria:** Autorizar la adquisición (pasando a `PEDIR` / `COTIZAR`) o desestimarla (`CANCELADOS`).
-
-#### Regla C-02: Recepción Parcial en Pañol y Reclamo Formal de "PEDIDO INCOMPLETO"
-* **Código:** `REQ_COMPRAS_RECLAMO_INCOMPLETO`
-* **Módulo:** `compras` / `panol`
-* **Campos Clave:** `purchase_orders.remito_number`, `received_quantity`, `missing_quantity`, `parent_order_id` y foto de evidencia en `purchase_documents`.
-* **Trigger:** El proveedor entrega una cantidad inferior a la solicitada (ej. se pidieron 20 unidades y llegan 18).
-* **Circuito de Responsabilidad Compartida:**
-  1. **Responsabilidad del Pañolero (Recepción en Portón/Pañol):** Marca `PEDIDO INCOMPLETO`, carga la cantidad recibida física (`18`), registra obligatoriamente el **Nº de Remito** y sube la foto del remito/mercadería. El sistema bifurca automáticamente el registro: las `18` recibidas pasan a `RECIBIDO` (ingresando al stock) y crea una orden hija por las `2` faltantes en estado `PEDIDO INCOMPLETO`.
-  2. **Responsabilidad de Compras (Jorge Sentis / Andrés):** Gestiona el reclamo seleccionando el ítem y pulsando *"Pedir Agrupado"*, lo que abre WhatsApp Web con el reclamo formal precargado:
-     > *"Estimados [Proveedor], acusamos recibo de la entrega para Astillero Alon Car correspondiente a la orden de compra del dia [Fecha Pedido] según Remito N° [Remito]. Sobre el pedido de 20 unidades de [Material], se recibieron físicamente 18 unidades. Quedan pendientes de entrega 2 unidades. Agradecemos nos confirmen la fecha estimada de despacho del saldo faltante. Atte. Departamento de Compras Alon Car S.A."*
-
-#### Regla C-03: Homologación de Nuevo Rubro en Catálogo Maestro de Materiales
-* **Código:** `REQ_CATALOGO_NUEVO_RUBRO`
-* **Módulo:** `compras` / `admin` / `panol`
-* **Campos Clave:** `materials.rubro_status = 'PENDIENTE_HOMOLOGACION'`, `materials.suggested_rubro`
-* **Trigger:** Al dar de alta un nuevo material en la B.D. Maestra desde Compras, el supervisor marca `[x] Solicitar apertura de nuevo rubro` e ingresa un rubro propuesto que aún no existe en la lista oficial.
-* **Rol Responsable:** `admin` (Administrador Central en `/admin` -> Pestaña **Alertas**).
-* **Acción Obligatoria:** Revisar en la bandeja de alertas del Dashboard del Administrador el rubro propuesto, ajustarlo si corresponde y aprobarlo en 1 clic.
-
-#### Regla P-03: Solicitud de Baja / Eliminación de Retiro en Pañol (Pintado Rojo y Alerta Directiva)
-* **Código:** `REQ_PANOL_SOLICITUD_BAJA`
-* **Módulo:** `panol` / `admin`
-* **Campos Clave:** `inventory_transactions.is_deletion_requested = true`, `deletion_requested_at`, `deletion_requested_by`
-* **Trigger:** El pañolero o supervisor hace clic en el botón de borrar fila (`<Trash2 />`) en la Planilla de Retiros.
-* **Comportamiento en UI:** La fila completa se tiñe inmediatamente de rojo intenso (`bg-rose-950/60 text-rose-300 line-through border-rose-500/60`) con la leyenda emergente *"Baja solicitada a Jorge Sentis"*.
-* **Rol Responsable Exclusivo:** `admin` (Jorge Sentis). Solo el Administrador tiene autoridad legal y contable para eliminar registros de pañol.
-* **Acción Obligatoria:** En la bandeja de bajas del Panel Administrador, Jorge Sentis evalúa la solicitud y decide en 1 clic:
-  1. `[ 🗑️ Confirmar Eliminación ]`: Borra físicamente la fila en `inventory_transactions` y **reintegra automáticamente el stock** al material en catálogo.
-  2. `[ ↩ Restaurar Fila ]`: Desestima la baja, limpiando el flag `is_deletion_requested` y devolviendo la fila a su estado normal.
-
-#### Regla P-04: Solicitud de Habilitación de Operarios para Retiro de Materiales
-* **Código:** `REQ_PANOL_HABILITACION_OPERARIO`
-* **Módulo:** `panol` / `admin`
-* **Campos Clave:** `worker_permission_requests`, `workers.can_withdraw_materials`, `compliance_alerts`
-* **Trigger (`0038`):** `SOLICITUD_HABILITACION_PANOL` — Un operario o contratista se presenta a retirar materiales sin permiso `[P]` (`can_withdraw_materials = false`).
-* **Rol Responsable:** `admin` (**Jorge Sentis** · aviso `09:00 hs`, `DIARIO`, hasta `5` intentos).
-* **Acción Obligatoria:** El pañolero pulsa `[ Solicitar Alta ]` enviando la solicitud a `worker_permission_requests` y alerta a `compliance_alerts`. En `/admin`, Jorge Sentis aprueba el permiso en 1 clic activando `can_withdraw_materials = true`.
-
-#### Regla P-05: Pedido Directo de Reposición a Compras desde Pañol
-* **Código:** `REQ_PANOL_PEDIDO_DIRECTO_COMPRAS`
-* **Módulo:** `compras` / `panol`
-* **Campos Clave:** `purchase_orders.charge_type = 'VIA_PANOL'`, `status = 'PEDIR'`, `requester_name = 'PAÑOL'`
-* **Trigger:** El pañolero pulsa el icono de carrito (`<ShoppingCart />`) en una fila de la Planilla de Retiros o selecciona materiales en el Catálogo Maestro.
-* **Rol Responsable:** `compras` (Andrés / Jorge Sentis).
-* **Acción Obligatoria:** El sistema crea la orden directamente en Compras con Buque = `ASTILLERO / STOCK`, Destino = `PAÑOL`, OT = `null` y Estado = `PEDIR`. El comprador cotiza o despacha el pedido.
-
-#### Regla P-06: Solicitud de Apertura o Asignación de OT desde Pañol
-* **Código:** `REQ_PANOL_APERTURA_OT`
-* **Módulo:** `panol` / `admin`
-* **Campos Clave:** `work_order_id`, `compliance_alerts`
-* **Trigger (`0038`):** `SOLICITUD_APERTURA_OT_PANOL` — En `MultiWithdrawalModal` (`Expandir` contratistas), un operario/contratista no está habilitado en ninguna OT activa del barco seleccionado y el pañolero pulsa `+ Solicitar OT a Admin`.
-* **Rol Responsable:** `admin` (**Jorge Sentis** · aviso `09:00 hs`, `DIARIO`, hasta `5` intentos).
-* **Acción Obligatoria:** Verificar alcance con Jefe de Obra y abrir o asignar el contratista en la OT correspondiente del buque.
-
-#### Regla P-07: Retiro de Pañol Registrado Sin OT (Provisorio)
-* **Código:** `REQ_PANOL_RETIRO_SIN_OT`
-* **Módulo:** `panol` / `admin`
-* **Campos Clave:** `inventory_transactions.work_order_id` (`NULL`), `compliance_alerts`
-* **Trigger (`0038`):** `RETIRO_PANOL_SIN_OT` — Movimiento de pañol guardado con casilla `(⚠️ Sin OT)` tildada manualmente o auto-tildada al seleccionar un contratista expandido sin OT en ese barco.
-* **Rol Responsable:** `admin` (**Jorge Sentis** · aviso `09:00 hs`, `DIARIO`, hasta `5` intentos).
-* **Acción Obligatoria:** Regularizar la imputación asignando la OT real en la Planilla de Retiros o desde `/admin` para no dejar consumos huérfanos fuera de centro de obra.
+> **Nota sobre homólogos auxiliares en UI:** La homologación de nuevos rubros de catálogo (`materials.rubro_status = 'PENDIENTE_HOMOLOGACION'`) y la gestión de respuestas de ampliación de OT (`REQ_OT_AMPLIACION_INFO_GERENCIA`) operan integradas en `/admin?tab=alertas` y `/` Dashboard respectivamente.
 
 ---
 
-## 4. Datos y Reglas Pendientes de Definir (Recordatorio por Sesión)
+## 4. Matriz de Disparadores Configurables (`workflow_trigger_actions` · 10 Acciones)
 
-Para las próximas sesiones, conforme se sigan construyendo los módulos, se debe definir con el usuario:
+Administrables desde `/admin?tab=alertas` (`AdminWorkflowTriggersMatrixPanel.jsx`), con historial de traspasos en `public.workflow_task_handoffs`:
 
-- [ ] **Implementación de Dashboards por Rol de Usuario:**
-  * Crear terminales personalizadas con Radar de Alertas Vivas + Bandeja de Entrada de Decisiones en 1 Clic para:
-    * **Terminal Administrador (`/admin`):** Jorge Sentis (Habilitaciones [P], Bajas en Pañol, Rubros x Homologar, Desvíos >5%, Auditoría Costo Directo).
-    * **Terminal Dirección:** Hugo Sentis / Martín Sentis / Hugo Obregozo (Evaluación "SE COMPRA?", Buques sin Anguilera, Cierres Comerciales de Obra).
-    * **Terminal Jefe de Obra:** Ale Camadelli / Pablo N. / Martín Obregozo (Asignación de OT a consumos en blanco, Horas en 'R', Planos de Buque).
-    * **Terminal Compras / Logística:** Andrés (Cotizaciones pendientes, Reclamos WhatsApp por Pedidos Incompletos, Mandados locales).
-    * **Terminal Pañol Central:** Pañolero (Insumos bajo mínimo, Retención de tubos >15d P-01, Vacíos listos para camión P-02).
-- [ ] **Teléfonos WhatsApp de los Responsables:**
-  * Cargar en la tabla `workers` los números de teléfono móvil de:
-    * María José
-    * Ale Camadelli (Jefe de Obra)
-    * Pablo N. (Jefe de Obra)
-    * Martín Obregozo (Jefe de Obra)
-    * Hugo Obregozo (Dirección Operativa)
-    * Jorge Sentis (Admin General)
-- [ ] **Asignación Buque ↔ Jefe de Obra:**
-  * ¿Se agrega una columna `lead_foreman_id` (Jefe de Obra a cargo) en la tabla `ships` o en cada `ship_stays` para saber exactamente a cuál de los 3 jefes de obra mandarle la alerta de anguilera de ese barco específico?
-- [ ] **Módulo de OTs (Horas y Mano de Obra):**
-  * ¿Qué disparador se exigirá al cerrar una OT? (ej: Conformidad técnica firmada, rendición de horas).
-- [ ] **Módulo de Pañol / Materiales y Compras:**
-  * ¿Qué alerta se dispara si un contratista retira materiales sin registrar horas imputadas a esa OT?
-  * Responsable de compras cuando un ítem de pañol entra en stock crítico (< stock mínimo).
-  * **Puerta General de Desorden de Materiales, Recuperados, Devueltos y Controles de Stock:** Definir disparadores, roles autorizados y regla contable/stock para ajustes manuales de inventario físico, recuperos y materiales devueltos sin pasar por Compras.
-- [ ] **Datos de Contacto Praxair Linde:** Confirmar portal web, usuario y teléfono/contacto comercial.
-- [ ] **Endpoint y Credenciales de Evolution API:**
-  * Registrar la URL base del servidor Evolution API y la API Key de la instancia para los envíos automatizados.
+| Evento (`trigger_event`) | Código Acción (`action_code`) | Rol Asignado (`assigned_role_key`) | Tipo (`action_type`) | Requisito Vinculado (`requirement_code`) |
+| :--- | :--- | :--- | :--- | :--- |
+| `SHIP_VISIT_OPENED` | `ACT_VISIT_OPEN_MISSING_DOCS_MARIA` | `LIQUIDACION_SUELDOS` (María José López) | `ALERT_DATA_COMPLETION` | `REQ_BARCO_DATOS_INCOMPLETOS_MARIA_JOSE` |
+| `SHIP_VISIT_OPENED_OBRAS` | `ACT_VISIT_OPEN_REASSIGN_FOREMAN` | `JEFE_OBRA_MARTIN_OBREGOZO` (Martín Obregozo) | `ALERT_REASSIGN_FOREMAN` | `REQ_BARCO_REASIGNAR_JEFE_OBRA` |
+| `SHIP_VISIT_OPENED_OBRAS` | `ACT_VISIT_OPEN_OBRAS_NOTIFY_JORGE` | `ADMIN_GENERAL` (Jorge Sentis) | `ALERT_NOTIFY_ROLE` | `REQ_BARCO_APERTURA_OBRAS_JORGE` |
+| `SHIP_VISIT_OPENED_TRAMITES` | `ACT_VISIT_OPEN_TRAMITES_OT_SERVICIOS` | `LIQUIDACION_SUELDOS` (María José López) | `AUTO_CREATE_OT_SERVICIOS` | `REQ_BARCO_TRAMITES_MARIA_JOSE` |
+| `SHIP_MOVED_TO_VARADERO` | `ACT_VARADERO_INA_HUGO` | `DIRECCION_OPERACIONES` (Hugo Obregozo) | `ALERT_YES_NO_INA_PRC` | `REQ_BARCO_CONSULTA_INA_HUGO` |
+| `SHIP_MOVED_TO_VARADERO` | `ACT_VARADERO_MOORING_FOREMAN` | `VISIT_ACTIVE_FOREMAN` (Jefe de Obra vigente) | `ALERT_YES_NO_MOORING_PRC` | `REQ_BARCO_SERVICIO_AMARRE_JO` |
+| `OT_VARADERO_CREATED` | `ACT_OT_VARADERO_ESTIMATED_UNDOCK` | `VISIT_ACTIVE_FOREMAN` (Jefe de Obra vigente) | `ALERT_DATE_ESTIMATED_UNDOCK` | `REQ_BARCO_FECHA_BAJADA_VARADERO_JO` |
+| `OT_VARADERO_CREATED` | `ACT_OT_VARADERO_ANGUILERA` | `VISIT_ACTIVE_FOREMAN` (Jefe de Obra vigente) | `ALERT_YES_NO_FILE` | `REQ_BARCO_ANGUILERA_VARADERO` |
+| `OT_VARADERO_CREATED` | `ACT_OT_VARADERO_PINTADO` | `VISIT_ACTIVE_FOREMAN` (Jefe de Obra vigente) | `ALERT_YES_NO_FILE` | `REQ_BARCO_INFORME_PINTURA` |
+| `SHIP_ZARPE` | `ACT_SHIP_ZARPE_NOTIFY_JORGE` | `ADMIN_GENERAL` (Jorge Sentis) | `ALERT_NOTIFY_ROLE` | `REQ_BARCO_ZARPE_CIERRE_JORGE` |
 
 ---
 
-## 5. Estándares Mandatorios de UX/UI para Futuros Módulos (Pañol, Materiales y Compras)
+## 5. Reglas Operativas Clave de Dominio
 
-Por directiva de arquitectura y experiencia de usuario establecida con el usuario en la sesión del 26-10-2026, **todos los nuevos módulos y tablas operativas del sistema (con foco primordial e inexcusable en Pañol, Materiales y Compras)** deben implementar de base los siguientes 2 componentes estándar tipo Hoja de Cálculo:
+### 5.1 Pañol, Gases y Proveedores de Tubos (`0039`, `0040`, `DEC-023`)
+- **Proveedores Dinámicos (`suppliers`):**
+  1. **Air Liquide:** Ciclo `SEMANAL` — Pedido **martes antes de las `12:00 hs`** al **`0810-222-5272`** (Nº Cliente **`2234867`**), entrega **miércoles**.
+  2. **Praxair Linde:** Ciclo `QUINCENAL` — Pedido **1 lunes cada 15 días** vía portal web/comercial, entrega **martes**.
+  3. **Ferremat:** Ciclo `A DEMANDA / EMERGENCIAS`.
+  4. **Propios Astillero Alon Car:** Cilindros y garrafas propiedad del astillero.
+- **Las 3 Operaciones con Contratistas (`gas_cylinder_movements` ➔ `inventory_transactions`):**
+  1. `PRIMERA_ENTREGA`: Descuenta `materials.current_stock`, suma `+1` deuda al contratista, resta `-1` tubo lleno de patio.
+  2. `RECAMBIO_1X1`: Registra recarga en `inventory_transactions`, cruza marcas (`supplier_returned_id` vs `supplier_delivered_id`) con **variación neta `+0` en la deuda del contratista**.
+  3. `DEVOLUCION_FINAL`: Desde Control de Gases, resta `-1` deuda del contratista y suma `+1` vacío en patio **sin generar gasto en `inventory_transactions`**.
+- **Frontera Estricta Pañol / Compras / Entradas:** Las compras comerciales ingresan por `/compras` (`purchase_orders`); las operaciones de gaseras (`SALDO_INICIAL_PATIO`, `INGRESO_PROVEEDOR`, `DEVOLUCION_PROVEEDOR`) gobiernan solo el patio de envases; las entradas/salidas/mermas manuales y arqueos físicos viven aislados en `stock_adjustments` y `stock_audits`.
 
-### 📊 Estándar 1: Selección Libre de Filas a tu Antojo + Barra Reactiva de Totales y Estadísticas (Tipo Sheets / Excel)
-1. **Selección Flexible e Intuitiva:**
-   - La tabla debe contar con una columna inicial de selección por fila (`input[type="checkbox"]`), además de un selector maestro en la cabecera para seleccionar/deseleccionar todas las filas visibles.
-   - Posibilidad de seleccionar filas haciendo clic directo sobre la fila (sin que interfieran los botones de acción).
-2. **Barra de Totales y Estadísticas Reactiva:**
-   - Ubicada al pie de la tabla o flotante en pantalla, siempre visible o reactiva al scroll.
-   - **Modo General:** Cuando no hay filas seleccionadas, calcula y resume en vivo todas las filas visibles según los filtros activos (cantidades, sumatorias de costos en AR$ y USD, promedios, etc.).
-   - **Modo Selección Manual:** En cuanto el usuario marca 1 o más filas, la barra pasa inmediatamente a color de acento (`cyan`), mostrando `📌 Selección Manual: X de N filas`, recalculando en milisegundos sumas, promedios, valores totales y proveyendo un botón de `✕ Limpiar selección`.
-   - **Acciones Rápidas Masivas:** Si el módulo lo requiere (aprobaciones, cambio de estados, solicitudes de compra, pase a pañol), los botones de acción en lote se integran directamente en esta barra.
-
-### 📌 Estándar 2: Inmovilizar Títulos de Columnas (Sticky Header Tipo Excel)
-1. **Visibilidad Continua al Scrollear:**
-   - Ninguna planilla de la aplicación puede perder la cabecera al bajar por cientos o miles de registros.
-   - El contenedor debe poseer `overflow-y-auto max-h-[calc(100vh-280px)]` (o altura calculada según la página).
-   - La etiqueta `<thead>` debe llevar las clases `sticky top-0 z-20 bg-slate-950 shadow-sm backdrop-blur-md` y cada celda `<th>` debe poseer `bg-slate-950` para garantizar que el texto scrolleable pase perfectamente por debajo sin superposiciones ni transparencias anómalas.
-2. **Prohibición de Desplazamiento Horizontal Innecesario:**
-   - Todo el ancho de pantalla disponible debe ser aprovechado. La información principal debe permanecer siempre a la vista sin requerir scroll de costado en monitores de escritorio.
-
-### ⚡ Estándar 3: Edición In-Situ por Doble Clic con Buscador por Iniciales y Colores Limpios
-1. **Edición Rápida en Celda (Estilo Excel / Sheets):**
-   - Los campos de ajuste frecuente (`$/U Proveedor`, `Proveedor`, `Cantidad`, `Solicita`) se editan directamente con doble clic sobre la celda sin abrir modales.
-   - En selectores con cientos de registros (ej. 300+ proveedores), el doble clic despliega un buscador reactivo por iniciales con soporte de teclado (`Flechas + Enter`).
-2. **Colores por Estado sin Teñir Toda la Celda:**
-   - Los selectores de estado en las tablas mantienen un fondo oscuro neutro (`bg-slate-950`), aplicando el color semántico exclusivamente al texto del nombre del estado.
-3. **Alerta de Filtros Activos y Botón Global de Limpieza:**
-   - Toda vista filtrada exhibe un aviso de alto contraste en la barra flotante inferior y superior con el botón `[ ✕ Limpiar Todo ]` para restablecer la vista completa en 1 clic.
-
-### ⚡ Estándar 3: Edición In-Situ por Doble Clic con Buscador por Iniciales y Colores Limpios
-1. **Edición Rápida en Celda (Estilo Excel / Sheets):**
-   - Los campos de ajuste frecuente (`$/U Proveedor`, `Proveedor`, `Cantidad`, `Solicita`) se editan directamente con doble clic sobre la celda sin abrir modales.
-   - En selectores con cientos de registros (ej. 300+ proveedores), el doble clic despliega un buscador reactivo por iniciales con soporte de teclado (`Flechas + Enter`).
-2. **Colores por Estado sin Teñir Toda la Celda:**
-   - Los selectores de estado en las tablas mantienen un fondo oscuro neutro (`bg-slate-950`), aplicando el color semántico exclusivamente al texto del nombre del estado.
-3. **Alerta de Filtros Activos y Botón Global de Limpieza:**
-   - Toda vista filtrada exhibe un aviso de alto contraste en la barra flotante inferior y superior con el botón `[ ✕ Limpiar Todo ]` para restablecer la vista completa en 1 clic.
-
-
+### 5.2 Personal, Tarifario, Tesorería y Remito Comercial por Visita
+- **Tarifario Quincenal:** Hugo Obregozo acuerda valores de contratistas; María José López carga la escala sindical (`AYUDANTE`, `OFICIAL`, `1/2 OFICIAL`, `APRENDIZ`, `OFICIAL BLACK`) y valores de contratistas en `rate_cards`; Jorge Sentis fija variables macro y dólar quincenal en `/admin?tab=macro`.
+- **Zona Gris de Seguridad (`workers.safety_items`):** Graciela Calabreta (`TESORERIA`) liquida descuentos quincenales de Pañol en `/tesoreria` excluyendo automáticamente retiros marcados como `ASTILLERO`.
+- **Remito Comercial Nivel Alfa y Cobros por Visita:** Se confecciona sobre cada `ship_visits` en `/resumen-gerencial?tab=remito` (`billing_remito_doc_id` PDF único), se despacha con `[Enviar a Facturación]` a María José López (`REQ_REMITO_LISTO_FACTURAR_MJ`) y registra cuotas/cobros en `ship_visit_payments` hasta `COBRADO_CERRADO`.
+- **Estándares UI/UX (no duplicados aquí):** Toda grilla y vista obedece los documentos canónicos de [docs/02_producto/estandares/](02_producto/estandares/01_CLASIFICACION_FUNCIONAL_GALLO_O_GALLINA.md).
 
 ---
 
-## 6. Arquitectura Operativa: Submódulo de Control de Gases y Cilindros Prestados
+## 6. Motor Automático WhatsApp (Evolution API v2.3.1 · Migración `0064`)
 
-### 6.1. Proveedores Dinámicos desde Compras (`suppliers`)
-- La lista de proveedores de gases no está fija en código; se vincula directamente a la tabla `public.suppliers` del módulo de Compras.
-- **Proveedores Iniciales Registrados:**
-  1. `Air Liquide` (Habitual - Ciclo semanal: pedido martes <12hs tel 0810-222-5272, cliente 2234867, entrega miércoles)
-  2. `Praxair Linde` (Habitual - Ciclo quincenal: pedido 1 lunes c/15 días vía web/comercial, entrega martes)
-  3. `Ferremat` (Emergencias)
-  4. `Propios Astillero Alon Car` (Cilindros y garrafas propiedad de la empresa)
-- Al incorporar un nuevo proveedor en Compras, queda inmediatamente disponible en los selectores de Pañol.
-
-### 6.2. Modelo de Trazabilidad: Las 3 Operaciones con Contratistas y Doble Imputación (`0039` · `DEC-023`)
-Al seleccionar cualquier material del rubro `GASES` en el formulario de retiro de Pañol (tanto en **Creación** como en **Modo Edición**, vía `GasDeliveryInlinePanel.jsx`), los movimientos de consumo/entrega se vinculan (`gas_cylinder_movements.inventory_transaction_id ➔ inventory_transactions.id`):
-1. **`Primera Entrega` (`PRIMERA_ENTREGA` — Nueva salida a obra):**
-   - **Doble imputación:** Registra el consumo/costo en `inventory_transactions` (descontando `materials.current_stock`) y el movimiento del cilindro en `gas_cylinder_movements`.
-   - **Impacto en patio/deuda:** Suma `+1` tubo a la deuda del contratista; resta `-1` tubo lleno en pañol del proveedor entregado.
-2. **`Recambio (1 x 1)` (`RECAMBIO_1X1` — Mano a mano con cruce de marcas, Regla Inviolable `+0`):**
-   - **Doble imputación:** Registra la recarga consumida en `inventory_transactions` (descontando `materials.current_stock`) + el cruce en `gas_cylinder_movements` (marca devuelta vacía `supplier_returned_id` y marca entregada llena `supplier_delivered_id`).
-   - **Impacto en deuda (INVIOLABLE):** **Saldo neto de deuda del contratista sin variación (`+0`)**; exhibe indicador/sub-detalle de recambios por marca sin inflar deuda. En patio suma `+1` vacío de la marca devuelta y resta `-1` lleno de la marca entregada.
-3. **`Devolución Final` (`DEVOLUCION_FINAL` — Desafectación desde Control de Gases):**
-   - **Sin gasto falso en Pañol:** Se registra exclusivamente desde **Acciones** en `Control de Gases` (`GasFinalReturnModal.jsx`), eligiendo qué cilindro(s) específico(s) devuelve el contratista. Escribe en `gas_cylinder_movements` **sin** generar fila de gasto en `inventory_transactions` ni descontar `materials.current_stock`.
-   - **Impacto en patio/deuda:** Resta `-1` de la deuda del contratista y suma `+1` tubo vacío en pañol de ese proveedor.
-
-### 6.3. Dashboard del Pañolero (DETALLE DE TUBOS DIGITAL)
-- **Panel Superior de Reposición:** Tarjetas enriquecidas por gasera/proveedor activo con desglose por tipo de gas (`Llenos`, `Vacíos`, `Total Patio` + alerta `P-02`) y botón de gestión directa con gaseras.
-- **Matriz de Saldos por Contratista:** Visualización tipo Sheets con Sticky Headers (`sticky top-0 z-20 bg-slate-950`), deuda neta por contratista/gas/marca, sub-detalle de recambios `1x1` por marca y acción rápida `[ Devolución Final ]` / `[ Reclamar WhatsApp ]`.
-
-### 6.4. Flujo de Gaseras / Proveedores y Tabla Cronológica de Trazabilidad (`0040` · `DEC-023`)
-- **Operaciones con Gaseras (`GasSupplierMovementModal.jsx` · `contractor_name = NULL`):**
-  1. **`Carga Inicial de Patio` (`SALDO_INICIAL_PATIO`):** Registra saldos iniciales físicos de envases llenos/vacíos por proveedor y tipo de gas.
-  2. **`Ingreso / Pedido a Gasera` (`INGRESO_PROVEEDOR`):** Registra tubos recibidos del camión del proveedor con Nº de Remito y gas.
-  3. **`Devolución a Gasera` (`DEVOLUCION_PROVEEDOR`):** Registra envases entregados al proveedor (estado por defecto **`VACIO`**, con opción explícita **`LLENO`** / **`VACIO`** para devoluciones excepcionales y Nº de Remito).
-- **Frontera Estricta con Compras:** Estos movimientos gobiernan exclusivamente el patio de envases (`gas_cylinder_movements`) y **no alteran `materials.current_stock`** — las compras comerciales continúan ingresando siempre vía **Compras** (`purchase_orders`), mientras futuros recuperos/ajustes de desorden se canalizarán por la futura **Puerta General de Desorden / Recuperados / Stock**.
-- **Tabla Cronológica de Trazabilidad (`GasTraceabilityGrid.jsx`):** Planilla `useSpreadsheetGrid` unificada de movimientos de contratistas y gaseras con edición inline (`movement_date`, `remito_number`, `quantity`, `cylinder_condition`, `notes`) y baja/anulación trazada obligatoriamente en `audit_logs` (`panolService.js`).
-
----
-
-## 7. Módulo de Personal y Tarifario Quincenal (`rate_cards` y `workers`)
-
-### 7.1. Regla P-01: Escala Salarial Sindical Quincenal del Astillero
-* **Código:** `REQ_TARIFARIO_ESCALA_ASTILLERO`
-* **Módulo:** `personal`
-* **Campo Clave:** `rate_cards.rate_oficial_ars` (5 categorías: `AYUDANTE`, `OFICIAL`, `1/2 OFICIAL`, `APRENDIZ`, `OFICIAL BLACK`)
-* **Trigger:** Inicio de nueva quincena operativa (`1Q` o `2Q` del mes en curso) sin tarifas sindicales de Astillero aprobadas.
-* **Rol Responsable:** `LIQUIDACION_SUELDOS`
-* **Persona Responsable:** María José (holder de Liquidación de Sueldos y RRHH en `organization_roles`).
-* **Parámetros de Alerta:**
-  * Horario: `09:00 hs` | Frecuencia: `CADA_48HS` | Límite: `3 intentos` antes de escalar a Dirección.
-
-### 7.2. Regla P-02: Negociación y Carga de Tarifas de Contratistas
-* **Código:** `REQ_TARIFARIO_CONTRATISTAS`
-* **Módulo:** `personal`
-* **Campo Clave:** `rate_cards.rate_oficial_ars`, `rate_cards.rate_ayudante_ars`
-* **Trigger:** Alta de un nuevo contratista en el padrón o renovación quincenal de tarifario de contratistas sin valor por hora acordado.
-* **Rol Responsable:** `DIRECCION_OPERACIONES` (Negociación: Hugo Obregozo) / `LIQUIDACION_SUELDOS` (Carga operativa: María José).
-* **Parámetros de Alerta:**
-  * Horario: `10:00 hs` | Frecuencia: `SEMANAL` | Límite: `2 intentos`.
-
-### 7.3. Regla P-03: Cotización Oficial del Dólar Quincenal
-* **Código:** `REQ_COTIZACION_DOLAR_QUINCENAL`
-* **Módulo:** `personal`
-* **Campo Clave:** `rate_cards.dollar_rate`
-* **Trigger:** Creación de nueva quincena sin valor de cotización ARS/USD fijado por Administración (bloqueado exclusivamente desde `/admin` ➔ `macro_variables`).
-* **Rol Responsable:** `ADMINISTRACION` / `FINANZAS`
-* **Parámetros de Alerta:**
-  * Horario: `08:30 hs` | Frecuencia: `DIARIO` | Límite: `2 intentos`.
-
-### 7.4. Regla P-04: Vencimiento Próximo de Contratos Temporales de Astillero (7 días antes)
-* **Código:** `REQ_PERSONAL_CONTRATO_POR_VENCER`
-* **Módulo:** `personal` / `dashboard` / `admin`
-* **Campos Clave:** `workers.contract_type` (`1 MES` | `3 MESES` | `6 MESES` | `PERMANENTE`), `workers.contract_start_date`
-* **Trigger:** Trabajador activo con `admin_center = 'ASTILLERO'` y contrato temporal (`1`, `3` o `6` meses) cuyo vencimiento se encuentra a `<= 7 días` (o ya venció).
-* **Rol Responsable:** `maria_jose` (`LIQUIDACION_SUELDOS`)
-* **Persona Responsable:** **María José**
-* **Parámetros de Alerta:**
-  * Horario: `09:00 hs` | Frecuencia: `DIARIO` | Límite: `5 intentos` | Escala a `admin`.
-* **Comportamiento en UI:**
-  1. Emite alerta automática en `compliance_alerts` (`entity_type = 'workers'`, `responsible_role = 'maria_jose'`) y suma al KPI **"Contratos p/ Vencer"** en `/personal`.
-  2. Visible en **Dashboard (`/`)** y **Alertas Admin (`/admin`)** (`MariaJoseContractAlertsCard.jsx`) permitiendo renovar a `1/3/6 MESES` o pasar a `PERMANENTE` en 1 clic con auditoría.
-
-### 7.5. Rol Tesorería (`TESORERIA` — Graciela) & Excepciones de Seguridad (`safety_items`)
-* **Código / Referencia:** `workers.safety_items` (`CONTRATISTA` default | `ASTILLERO` zona gris/propio)
-* **Módulo:** `tesoreria` (`/tesoreria`)
-* **Responsable:** **Graciela** (`TESORERIA`)
-* **Comportamiento:** Al seleccionar la quincena en `/tesoreria`, la extracción de Consumibles (`consumables_discount_pct`) y Elementos de Seguridad (`ELEM.SEGURIDAD`) filtra automáticamente únicamente los ítems descontables al contratista, excluyendo las excepciones marcadas como `ASTILLERO` (zona gris) sin supervisión manual.
-
----
-
-## 8. Módulo de Órdenes de Trabajo (`work_orders` y `work_items`)
-
-### 8.1. Regla OT-01: Bloqueo de Imputación sobre OTs Finalizadas y Cierre Atómico de Árbol
-* **Código:** `REQ_OT_BLOQUEO_IMPUTACION_FINALIZADA`
-* **Módulo:** `ots` / `panol` / `horas` / `compras` / `terceros`
-* **Campos Clave:** `work_items.status` (`Finalizado` | `Facturado` | `Desestimado`), `work_orders.status`
-* **Trigger:** Todas las subtareas (`work_items`) de una OT pasan a estado `Finalizado` o `Facturado` (individualmente o mediante Cierre de Árbol en 1-Clic en `CloseWorkOrderTreeModal.jsx`).
-* **Comportamiento de Gobernanza en UI:** La OT queda oculta por defecto en los selectores de carga e imputación (`ShipWorkOrderPickerModal`, `WorkOrderSelectorWithHover`) en Pañol, Horas, Compras y Terceros para impedir imputación de costos sobre obras cerradas (salvo activación explícita del conmutador `Ver finalizadas`).
-* **Rol Responsable:** `jefe_obra` / `admin` (ejecutor del cierre de árbol en `WorkOrders`, con registro automático en `audit_logs`).
-* **Dato Pendiente Asociado:** Definir con Dirección/Usuario qué disparador documental obligatorio se exigirá antes de habilitar el cierre atómico de una OT (ej. conformidad técnica firmada o rendición final de horas).
-
-### 8.2. Regla OT-02: Asignación y Completado de Nº de Presupuesto en Trabajos Adicionales
-* **Código:** `REQ_OT_PRESUPUESTO_ADICIONAL_MARIA_JOSE`
-* **Módulo:** `ots` / `dashboard` / `admin`
-* **Campos Clave:** `work_items.assignment_type = 'Adicional / Específico'`, `work_items.specific_budget_id` (numérico mostrado como `PRESUP. <N>` o estado `'PENDIENTE'`)
-* **Trigger:** Se crea o edita un trabajo como `Adicional / Específico` sin Nº de Presupuesto conocido (opción `"Pendiente / A definir"` o campo numérico en blanco ➔ se almacena automáticamente `'PENDIENTE'`).
-* **Rol Responsable:** `maria_jose` (`LIQUIDACION_SUELDOS` en `organization_roles`)
-* **Persona Responsable:** **María José**
-* **Comportamiento en UI y Cierre Automático:**
-  1. Emite alerta automática en `compliance_alerts` (`entity_type = 'work_items'`, `responsible_role = 'maria_jose'`, vinculada al requisito `REQ_OT_PRESUPUESTO_ADICIONAL_MARIA_JOSE` en `data_requirements`) y alerta `PTO_PENDIENTE` en la fila de Órdenes de Trabajo.
-  2. Aparece en la bandeja dedicada de **Dashboard (`/`)** y **Panel Admin (`/admin` ➔ Alertas & Cumplimiento)** donde María José ingresa únicamente el número (prefijo fijo `PRESUP. `) y resuelve en 1 clic.
-  3. Al cargarse el número real (desde Dashboard, Alertas o Modal de Trabajo), `work_items.specific_budget_id` se actualiza al número (`PRESUP. <N>`) y la alerta en `compliance_alerts` pasa automáticamente a `COMPLETADO` con trazabilidad en `audit_logs`.
-
----
-
-## 9. Módulo Resumen Gerencial (`GS-004`) y Remito Comercial Nivel Alfa (`remito_comercial_por_buque`)
-
-Reglas operativas y de responsabilidad incorporadas al implementar `/resumen-gerencial` (**DEC-022**):
-
-### 9.1 Tarifario Puesta en Seco Nivel Alfa (`REQ_RESUMEN_TARIFARIO_ALFA`)
-* **Módulo / Campo:** `resumen_gerencial` (`remito`) ➔ `system_settings` clave `drydock_rate_card_alfa`.
-* **Trigger:** Actualización de tarifas base Puesta en Seco o calibración desde el modal `AlfaRateCardModal`.
-* **Responsable (`responsible_role`):** `admin` / Dirección General (Nivel Alfa).
-* **Trazabilidad:** Registro automático en `audit_logs` vía `saveAlfaRateCardWithAudit()` (`managerialSummaryService.js`).
-
-### 9.2 Horas de Maquinaria Automáticas y Superficie m² Ad-Hoc (`REQ_RESUMEN_INPUTS_OPERATIVOS`)
-* **Módulo / Campo:**
-  - `resumen_gerencial` (`resumen`): `Grúa Grande`, `Grúa Chica` y `Hrs. Pala` son **100% solo lectura** calculadas automáticamente desde `labor_logs` (`sumEquipmentHoursFromLogs()`). No se admiten ediciones manuales en la vista resumen.
-  - `resumen_gerencial` (`comparador`) ➔ `system_settings` clave `resumen_gerencial_adhoc_metrics` (superficie casco `m²` ad-hoc cuando `ships.superficie_casco_m2` es nulo).
-* **Trigger:** Cierre de estadía, comparación de obras por `m²` o preparación del Remito Comercial.
-* **Responsable (`responsible_role`):** `jefe_obra` / Dirección Operativa.
-* **Pendiente a definir con Dirección:** Establecer si la carga previa de horas grúa y `m²` será requisito bloqueante o alerta en `compliance_alerts` antes de cerrar el Remito Comercial.
-
-### 9.3 Confección de Remito Comercial Nivel Alfa (`REQ_RESUMEN_REMITO_COMERCIAL`)
-* **Módulo / Campo:** `resumen_gerencial` (`remito`) ➔ `system_settings` clave `remito_comercial_por_buque`.
-* **Trigger:** Fin de obra / preparación de cierre comercial al Armador desde autoalimentación del 95% de ítems reales + edición in-situ (Arquetipo Gallo).
-* **Responsable (`responsible_role`):** `admin` / Dirección General (Nivel Alfa).
-* **Trazabilidad:** Cada edición de celda o fila registra auditoría en `audit_logs` (`saveRemitoCellChangeWithAudit`, `saveRemitoActionWithAudit`).
-* **Pendiente a definir con Dirección:** Disparador formal de cierre/emisión de Remito Comercial hacia Tesorería (Graciela) y notificación eventual vía Evolution API.
-
----
-
-## 10. Motor Automático WhatsApp (Evolution API v2.3.1 · Migración `0064`)
-
-Implementado de forma nativa en **AlonCar ERP + Supabase** sin dependencia de n8n (gestionado desde `/admin?tab=integraciones`):
+Implementado de forma nativa en **AlonCar ERP + Supabase** sin dependencia de n8n (administrado en `/admin?tab=integraciones`):
 
 - **Arquitectura Server-Side Zero Trust:**
-  - `supabase/functions/dispatch-compliance-alerts/` (Edge Function Deno) invocada cada **1 hora** (`0 * * * *`) por `pg_cron` (`compliance_whatsapp_dispatch_hourly`) vía `pg_net` (`invoke_compliance_dispatch_cron()`).
-  - La configuración no secreta vive en `system_settings` (`compliance_whatsapp_config`); la **API Key de Evolution API v2.3.1** (instancia `OnliwAI Oficial` en VPS Hostinger) y el token interno del cron viven cifrados en **`Supabase Vault`** (`vault.secrets`), jamás expuestos en texto plano al navegador ni en el repositorio.
-  - Guardar/rotar la API Key (`set_evolution_api_secret`) y ejecutar pruebas manuales desde UI exigen sesión autenticada real de Supabase Auth.
-- **Horarios (`UTC-3`), Frecuencias y Agrupación:**
-  - Ventana operativa por defecto: **Lunes a Viernes de `08:00` a `18:00` ART (`America/Argentina/Buenos_Aires`)**, configurable desde `/admin?tab=integraciones`.
-  - Herencia automática vía trigger `BEFORE INSERT` en `compliance_alerts` desde `data_requirements` (`DIARIO`, `CADA_48HS`, `LUNES_Y_JUEVES`, `SEMANAL`) y cálculo de `next_notice_scheduled_at` en ART.
-  - **1 mensaje consolidado y ordenado por destinatario** con todas sus alertas vencidas en el ciclo (`sortAndGroupDueAlerts` + `formatGroupedWhatsappMessage`).
-- **Modos Seguros de Operación:**
-  - `DRY_RUN`: simula envíos y registra en `compliance_notice_logs` (`SIMULADO_DRY_RUN`) sin contactar Evolution API ni alterar contadores.
-  - `TEST_PHONE`: envía WhatsApp reales redirigidos a un único número de prueba sin alterar contadores productivos.
-  - `LIVE`: envía a destinatarios reales (prioridad: `compliance_alerts.recipient_phone` → `workers.phone` respetando `notification_enabled` → `organization_roles.phone` → `data_requirements.default_phone`) y registra auditoría en `compliance_notice_logs`.
-- **Regla Inviolable de Cierre Formal y Escalado Cíclico:**
-  - Ninguna alerta desaparece ni se cierra automáticamente por superar intentos: solo sale de `PENDIENTE` al resolverse (`COMPLETADO`) o apagarse manualmente (`CANCELADO`) con **justificación obligatoria** (`SilenceComplianceAlertModal.jsx` ➔ `silence_reason` + `audit_logs`).
-  - Al alcanzar `max_attempts` sin cierre formal en modo `LIVE`, se incluye en el **aviso consolidado de escalado a Jorge Sentis (`admin`)**, se incrementa `escalation_count`, **se reinicia `notices_sent_count = 0`** y la alerta continúa `PENDIENTE` en ciclo hasta su cierre formal (aplica por igual si el responsable inicial ya era `admin`).
+  - `pg_cron` (`compliance_whatsapp_dispatch_hourly`, cada `1` hora `0 * * * *`) ➔ `pg_net` (`invoke_compliance_dispatch_cron()`) ➔ Edge Function `supabase/functions/dispatch-compliance-alerts/`.
+  - Configuración no secreta en `system_settings.compliance_whatsapp_config`; **API Key Evolution API v2.3.1** (instancia `OnliwAI Oficial`) y token interno del cron cifrados en **`Supabase Vault`** (`vault.secrets`), accesibles solo vía RPCs `SECURITY DEFINER` con sesión autenticada para guardar/rotar (`set_evolution_api_secret`).
+- **Ventana, Frecuencias y Agrupación (`America/Argentina/Buenos_Aires`, `UTC-3`):**
+  - Ventana por defecto: **Lunes a Viernes de `08:00` a `18:00` ART**.
+  - Trigger `trg_compliance_alerts_inherit_defaults` hereda horarios, cadencias (`DIARIO`, `CADA_48HS`, `LUNES_Y_JUEVES`, `SEMANAL`) e intentos desde `data_requirements`.
+  - **1 mensaje consolidado y ordenado por destinatario** (`sortAndGroupDueAlerts` + `formatGroupedWhatsappMessage`).
+- **Modos Seguros y Escalado Cíclico:**
+  - `DRY_RUN`: Simula envíos en `compliance_notice_logs` (`SIMULADO_DRY_RUN`) sin contactar Evolution API ni sumar intentos.
+  - `TEST_PHONE`: Envía WhatsApp reales únicamente al número de prueba configurado sin alterar contadores productivos.
+  - `LIVE`: Resuelve teléfono (`compliance_alerts.recipient_phone` ➔ `workers.phone` respetando `notification_enabled` ➔ `organization_roles.phone` ➔ `data_requirements.default_phone`). Al alcanzar `max_attempts` sin cierre formal, escala en un aviso consolidado a **Jorge Sentis**, incrementa `escalation_count`, **reinicia `notices_sent_count = 0`** y mantiene la alerta `PENDIENTE` en ciclo hasta `COMPLETADO` o `CANCELADO` con motivo.
 
+---
 
+## 7. Pendientes Reales de Despliegue y Definición Operativa
+
+- [ ] **Teléfonos WhatsApp y Puesta en `LIVE` (`0064`):** Cargar números reales de los `14` puestos en `/admin?tab=integraciones` (`organization_roles.phone`) y operarios clave en `workers.phone`, desplegar `dispatch-compliance-alerts`, ingresar URL/API Key Evolution en Vault, validar `DRY_RUN` + `TEST_PHONE`, apagar los 2 flujos históricos en n8n y activar `LIVE`.
+- [ ] **Datos de Contacto Praxair Linde:** Confirmar portal web de pedidos y teléfono de representante comercial para completar la ficha P-02.
+- [ ] **Definición de Cierre Documental de OT:** Confirmar con Dirección si el cierre de árbol de una OT exigirá conformidad técnica firmada previa o se mantiene operativo como hasta hoy.
+- [ ] **Compuerta Remito Comercial / Cobro Final:** Evaluar si `REQ_RESUMEN_INPUTS_OPERATIVOS` (horas de grúa/pala y `m²` de casco) pasa a ser alerta formal o bloqueo previo a `[Enviar a Facturación]`.

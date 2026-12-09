@@ -1,7 +1,7 @@
 # Índice de Metadatos — App_AlonCar
 
 > **schema-version:** 1.1
-> **Última actualización:** 2026-12-07
+> **Última actualización:** 2026-12-09
 > **Propósito:** Tabla máquina para consumo exclusivo del Agente IA. Para navegación humana, usar `INDICE_CENTRAL.md`.
 
 ## Vocabularios Controlados
@@ -32,19 +32,19 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 
 | Archivo | Tipo | Comportamiento-IA | Lectura | Fase | Estado | Última revisión | Depende de |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| README.md | portada | ninguno | primera-vez | transversal | activo | 2026-11-13 | INDICE_CENTRAL.md |
+| README.md | portada | ninguno | primera-vez | transversal | activo | 2026-12-09 | INDICE_CENTRAL.md |
 | GEMINI.md | instrucciones-agente | auditar-reglas \| consultar-siempre | completo | transversal | activo | 2026-11-28 | ninguno |
 | CLAUDE.md | instrucciones-agente | consultar-siempre | ignorar | transversal | activo | 2026-11-28 | GEMINI.md |
 | GUIA_ANTIGRAVITY.md | instrucciones-agente | ninguno | ignorar | transversal | deprecado | 2026-11-13 | GEMINI.md |
-| INDICE_CENTRAL.md | indice | consultar-siempre | completo | transversal | activo | 2026-11-13 | ninguno |
+| INDICE_CENTRAL.md | indice | consultar-siempre | completo | transversal | activo | 2026-12-09 | ninguno |
 | INDICE_METADATOS.md | indice | consultar-siempre | completo | transversal | activo | 2026-11-13 | INDICE_CENTRAL.md |
-| TAREAS_PENDIENTES.md | pendientes | auditar-tareas | cambios | transversal | activo | 2026-12-07 | INDICE_CENTRAL.md |
+| TAREAS_PENDIENTES.md | pendientes | auditar-tareas | cambios | transversal | activo | 2026-12-09 | INDICE_CENTRAL.md |
 | PLAN_OPTIMIZACION_IA.md | roadmap | auditar-avances | cambios | transversal | activo | 2026-11-13 | GEMINI.md |
 | INDICE_PLANILLAS.md | indice | consultar-siempre | completo | fase-2 | activo | 2026-11-27 | INDICE_CENTRAL.md \| TAREAS_PENDIENTES.md |
 | ROADMAP_NEGOCIO.md | roadmap | auditar-avances | completo | transversal | activo | 2026-06-10 | INDICE_CENTRAL.md |
 | app/README.md | guia | ninguno | primera-vez | fase-2+ | activo | 2026-11-13 | README.md |
 | supabase/rollbacks/README.md | protocolo | auditar-reglas \| validar-integridad | primera-vez | transversal | activo | 2026-11-18 | app/scripts/lib/migrationsManifest.mjs |
-| docs/00_ARQUITECTURA_TABLAS_Y_FOLIOS.md | protocolo | auditar-reglas \| consultar-siempre | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
+| docs/00_ARQUITECTURA_TABLAS_Y_FOLIOS.md | protocolo | auditar-reglas \| consultar-siempre | completo | transversal | activo | 2026-12-09 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/01_infraestructura/README.md | indice | ninguno | ignorar | fase-1 | activo | 2026-11-13 | INDICE_CENTRAL.md |
 | docs/01_infraestructura/01_stack_tecnico.md | documentacion-tecnica | ninguno | completo | fase-1 | activo | 2026-06-10 | ninguno |
 | docs/01_infraestructura/02_configuracion_env.md | guia | ninguno | completo | fase-1 | activo | 2026-06-10 | docs/01_infraestructura/01_stack_tecnico.md |
@@ -55,7 +55,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/README.md | indice | ninguno | ignorar | transversal | activo | 2026-11-15 | INDICE_CENTRAL.md |
 | docs/02_producto/registro_paso_a_paso.md | registro | auditar-decisiones | cambios | transversal | activo | 2026-06-10 | ninguno |
 | docs/02_producto/ESTANDARES_MODULOS_UI_UX.md | documentacion-tecnica | ninguno | ignorar | transversal | deprecado | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
-| docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md | protocolo | consultar-siempre | completo | transversal | activo | 2026-12-07 | INDICE_CENTRAL.md |
+| docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md | protocolo | consultar-siempre | completo | transversal | activo | 2026-12-09 | INDICE_CENTRAL.md |
 | docs/02_producto/estandares/01_CLASIFICACION_FUNCIONAL_GALLO_O_GALLINA.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/02_ARQUITECTURA_VISUAL_4_ZONAS_Y_COLORES.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/03_BUSCADOR_OMNICANAL_CRAWLER_PROFUNDO.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
@@ -106,23 +106,19 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/archivo/TAREAS_COMPLETADAS_2026-11.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-13 | TAREAS_PENDIENTES.md |
 | docs/archivo/GUIA_ANTIGRAVITY_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-13 | GUIA_ANTIGRAVITY.md |
 | docs/archivo/ESTANDARES_MODULOS_UI_UX_DETALLE_HISTORICO.md | documentacion-tecnica | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-13 | docs/02_producto/ESTANDARES_MODULOS_UI_UX.md |
-| docs/03_negocio/README.md | indice | ninguno | ignorar | fase-2 | activo | 2026-11-13 | INDICE_CENTRAL.md |
-| docs/03_negocio/00_reglas_negocio.md | documentacion-negocio | auditar-reglas | completo | fase-2 | activo | 2026-07-19 | docs/03_negocio/README.md |
-| docs/03_negocio/proyecto_perfil_puesto_y_matriz_responsabilidades.md | documentacion-negocio | auditar-reglas | completo | fase-2 | activo | 2026-10-09 | INDICE_CENTRAL.md |
-| docs/03_negocio/revision_planillas.md | documentacion-negocio | auditar-reglas | completo | fase-2 | activo | 2026-08-21 | docs/03_negocio/README.md |
+| docs/03_negocio/README.md | indice | ninguno | ignorar | fase-2 | activo | 2026-12-09 | INDICE_CENTRAL.md |
+| docs/03_negocio/00_reglas_negocio.md | documentacion-negocio | auditar-reglas | completo | fase-2 | activo | 2026-12-09 | docs/03_negocio/README.md |
+| docs/03_negocio/proyecto_perfil_puesto_y_matriz_responsabilidades.md | documentacion-negocio | auditar-reglas | completo | fase-2 | activo | 2026-12-09 | INDICE_CENTRAL.md |
 | docs/03_negocio/tarifario_puesta_en_seco_alfa.md | catalogo-negocio | ninguno | completo | fase-2 | confirmado | 2026-08-21 | docs/planillas/resumen-gerencial.md |
-| docs/MATRIZ_RESPONSABILIDAD_DATOS.md | documentacion-negocio | auditar-reglas | cambios | fase-2+ | activo | 2026-12-07 | INDICE_CENTRAL.md |
-| docs/spec_tabla_de_tablas_v7.md | documentacion-tecnica | auditar-reglas | completo | fase-2 | activo | 2026-08-21 | docs/03_negocio/README.md |
-| docs/plan_desarrollo_aloncar.md | roadmap | ninguno | ignorar | fase-2 | activo | 2026-07-24 | ROADMAP_NEGOCIO.md |
-| docs/manual_de_usuario_aloncar.md | guia | ninguno | cambios | fase-2+ | activo | 2026-11-13 | INDICE_CENTRAL.md |
+| docs/MATRIZ_RESPONSABILIDAD_DATOS.md | documentacion-negocio | auditar-reglas | cambios | fase-2+ | activo | 2026-12-09 | INDICE_CENTRAL.md |
 | docs/modulos/M1_barcos/ficha_tecnica.md | documentacion-negocio | ninguno | completo | fase-2+ | activo | 2026-10-22 | docs/02_producto/01_decisiones/DEC-019-modulo-barcos-ficha-tecnica-y-calendario-estadias.md |
-| docs/modulos/M4b_compras.md | documentacion-negocio | ninguno | completo | fase-2+ | activo | 2026-08-21 | docs/planillas/compras-planilla-registro.md |
+| docs/modulos/M4b_compras.md | documentacion-negocio | ninguno | completo | fase-2+ | activo | 2026-12-09 | docs/planillas/compras-planilla-registro.md |
 | docs/modulos/M4c_gestor_documental_compras.md | documentacion-negocio | ninguno | completo | fase-2+ | activo | 2026-08-21 | docs/modulos/M4b_compras.md |
 | docs/modulos/M7_IA/procedimientos/ejemplo_gold_standard_recepcion.md | guia | ninguno | cambios | fase-2+ | activo | 2026-10-22 | docs/02_producto/01_decisiones/DEC-018-tabulador-inteligente-gobernanza-ia-rubro-emergencia.md |
 | docs/modulos/M7_IA/procedimientos/prompt_estilo_redaccion.md | guia | ninguno | cambios | fase-2+ | activo | 2026-10-22 | docs/02_producto/01_decisiones/DEC-018-tabulador-inteligente-gobernanza-ia-rubro-emergencia.md |
 | docs/planillas/horas-planillas-de-registro.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-07-23 | .agents/skills/transversal/legacy-mapping/SKILL.md |
-| docs/planillas/materiales-planillas-registro.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-07-23 | .agents/skills/transversal/legacy-mapping/SKILL.md |
-| docs/planillas/lista-trabajos-en-progreso.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-07-23 | .agents/skills/transversal/legacy-mapping/SKILL.md |
+| docs/planillas/materiales-planillas-registro.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-12-09 | .agents/skills/transversal/legacy-mapping/SKILL.md |
+| docs/planillas/lista-trabajos-en-progreso.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-12-09 | .agents/skills/transversal/legacy-mapping/SKILL.md |
 | docs/planillas/resumen-gerencial.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-11-13 | .agents/skills/transversal/legacy-mapping/SKILL.md |
 | docs/planillas/terceros-planilla.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-07-23 | .agents/skills/transversal/legacy-mapping/SKILL.md |
 | docs/planillas/bd-newsystemm.md | documentacion-negocio | ninguno | completo | fase-2 | confirmado | 2026-11-13 | .agents/skills/transversal/legacy-mapping/SKILL.md |
@@ -189,3 +185,8 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/archivo/skills_referencia/legacy-mapping/SKILL.md | skill | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-28 | ninguno |
 | docs/archivo/skills_referencia/legacy-mapping/recursos/template_mapeo.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-28 | ninguno |
 | docs/archivo/skills_referencia/motor-backend-capas/SKILL.md | skill | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-11-28 | ninguno |
+| docs/FLUJOS_OPERATIVOS_CARGA_DATOS.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-09 | ninguno |
+| docs/archivo/manual_de_usuario_aloncar_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
+| docs/archivo/plan_desarrollo_aloncar_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
+| docs/archivo/revision_planillas_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
+| docs/archivo/spec_tabla_de_tablas_v7_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |

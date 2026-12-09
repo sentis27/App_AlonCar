@@ -5,6 +5,7 @@
  * y María José (KPI Documentación Faltante + Proveedor pendiente en PRC/Terceros).
  */
 import { logRowAction } from '../lib/auditService.js'
+import { normalizePersonName } from '../lib/billingExpansionRules.js'
 import {
   SHIP_MISSING_DATA_FIELDS,
   evaluateShipMissingDocs,
@@ -25,7 +26,7 @@ const NAVAL_PENDING_STATUSES = new Set(['PENDIENTE', 'SI_PENDIENTE_ADJUNTO'])
 /** Resuelve visibilidad y pestaña inicial del bloque operativo según el puesto conectado. */
 export function resolveDashboardWorkflowVisibility({ profile = null, orgRole = null, capabilities = null } = {}) {
   const roleKey = String(orgRole?.role_key || profile?.role_key || '').trim().toUpperCase()
-  const holderName = String(orgRole?.holder_name || profile?.full_name || '').trim().toUpperCase()
+  const holderNorm = normalizePersonName(orgRole?.holder_name || profile?.full_name || '')
   const secLevel = String(orgRole?.security_level || '').trim().toUpperCase()
 
   const isAdminAll =
@@ -33,11 +34,15 @@ export function resolveDashboardWorkflowVisibility({ profile = null, orgRole = n
     secLevel === 'ADMINISTRADOR' ||
     ['ADMIN_GENERAL', 'SUPERVISION_OBRA', 'SUPERVISOR_COMPRAS'].includes(roleKey)
 
-  const canSeeMartin = isAdminAll || roleKey === 'JEFE_OBRA_MARTIN_OBREGOZO' || holderName.includes('MARTIN OBREGOZO')
-  const canSeeHugo = isAdminAll || roleKey === 'DIRECCION_OPERACIONES' || holderName.includes('HUGO')
-  const canSeeMariaJose = isAdminAll || roleKey === 'LIQUIDACION_SUELDOS' || holderName.includes('MARIA JOSE') || holderName.includes('MARÍA JOSÉ')
+  const canSeeMartin = isAdminAll || roleKey === 'JEFE_OBRA_MARTIN_OBREGOZO' || holderNorm.includes('MARTIN OBREGOZO')
+  const canSeeHugo = isAdminAll || roleKey === 'DIRECCION_OPERACIONES' || holderNorm.includes('HUGO')
+  const canSeeMariaJose = isAdminAll || roleKey === 'LIQUIDACION_SUELDOS' || holderNorm.includes('MARIA JOSE')
   const canSeeForemanTasks = isAdminAll || roleKey.startsWith('JEFE_OBRA_') || canSeeMartin
-  const foremanFilterName = isAdminAll ? null : (roleKey.startsWith('JEFE_OBRA_') ? holderName : null)
+  const foremanFilterName = isAdminAll ? null : (roleKey.startsWith('JEFE_OBRA_') ? holderNorm : null)
+  const roleSuffixNorm = roleKey.startsWith('JEFE_OBRA_') ? normalizePersonName(roleKey.slice(10).replace(/_/g, ' ')) : ''
+  const foremanFilterAliases = isAdminAll || !roleKey.startsWith('JEFE_OBRA_')
+    ? []
+    : [...new Set([holderNorm, roleSuffixNorm].filter(Boolean))]
 
   let defaultTab = 'todos'
   if (!isAdminAll) {
@@ -47,7 +52,7 @@ export function resolveDashboardWorkflowVisibility({ profile = null, orgRole = n
     else if (canSeeForemanTasks) defaultTab = 'jefe_obra'
   }
 
-  return { isAdminAll, canSeeMartin, canSeeHugo, canSeeMariaJose, canSeeForemanTasks, foremanFilterName, defaultTab }
+  return { isAdminAll, canSeeMartin, canSeeHugo, canSeeMariaJose, canSeeForemanTasks, foremanFilterName, foremanFilterAliases, defaultTab }
 }
 
 /** Resume barcos con documentación incompleta y contador individual por campo (admite N/A). */

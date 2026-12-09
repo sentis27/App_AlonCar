@@ -1,3 +1,7 @@
+> **[ARCHIVADO HISTÓRICO — 2026-12-09]:** Manual de oct-2026 superado (solo 5 módulos y selectores manuales eliminados en `FL-021`). Su contenido vigente (tabulador IA 3 niveles y reglas operativas) fue consolidado en [../FLUJOS_OPERATIVOS_CARGA_DATOS.md](../FLUJOS_OPERATIVOS_CARGA_DATOS.md) y [../MATRIZ_RESPONSABILIDAD_DATOS.md](../MATRIZ_RESPONSABILIDAD_DATOS.md).
+
+---
+
 # 📘 Manual de Uso Operativo y Guía Técnica del Sistema — Astillero Alon Car
 
 Este documento constituye el **Manual Integral de la Aplicación Alon Car**, diseñado tanto para la capacitación de usuarios y supervisores como para la referencia técnica de desarrollo futuro. Explica el funcionamiento operativo de los módulos implementados, los flujos asistidos por Inteligencia Artificial y el listado de tareas pendientes.
@@ -281,7 +285,7 @@ El sistema gestiona 5 estados con comportamientos y reglas de evolución especí
   5. En [platform.openai.com/settings/organization/limits](https://platform.openai.com/settings/organization/limits), fijar un **Monthly Budget** de \$5 o \$10 USD para tener control financiero total sin riesgo de cargos inesperados.
 
 ### 🟡 Tarea 2: Despliegue de la Edge Function en Supabase (Opcional para Producción)
-- **Estado:** Código generado en [`supabase/functions/parse-crew-message/index.ts`](../supabase/functions/parse-crew-message/index.ts).
+- **Estado:** Código generado en [`supabase/functions/parse-crew-message/index.ts`](../../supabase/functions/parse-crew-message/index.ts).
 - **Instrucción de despliegue:**
   ```powershell
   npx supabase secrets set OPENAI_API_KEY="tu-nueva-api-key"

@@ -1,3 +1,7 @@
+> **[ARCHIVADO HISTÓRICO — 2026-12-09]:** Diseño teórico v7 previo a la app (tablas conceptuales como `time_entries` o `material_consumption` NO coinciden con Supabase real). Para tablas y contratos reales vigentes consultar [../00_ARQUITECTURA_TABLAS_Y_FOLIOS.md](../00_ARQUITECTURA_TABLAS_Y_FOLIOS.md), [../02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md](../02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md) y `app/src/schemas/`.
+
+---
+
 # Tabla de Tablas v7 — Especificación Técnica Definitiva para Supabase
 
 > **Versión:** 7.0 (Actualizada con escaneo profundo de GS-006 Compras, GS-007 Stock, GS-008 B.D.NewSystemm, GS-009/010 Reconciliación, GS-004 Resumen Gerencial y Sistema de Revisión/Tickets)  

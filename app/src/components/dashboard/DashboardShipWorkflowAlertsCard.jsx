@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Anchor, CheckCircle2, ClipboardCheck, FileUp, ShieldAlert, UserCheck } from 'lucide-react'
 import { DEFAULT_VISIT_FOREMAN_NAME } from '../../lib/shipVisitsEngine.js'
+import { normalizePersonName } from '../../lib/billingExpansionRules.js'
 import { cleanShipName } from '../../lib/shipsConstants.js'
 import { reassignVisitForemanService } from '../../services/shipVisitsService.js'
 import { syncPreUndockAlertsForActiveVisitsService } from '../../services/visitUndockAlertsService.js'
@@ -37,8 +38,13 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
 
   const actor = profile?.full_name || user?.email || 'Operador'
   const foremanCatalog = data.foremenCatalog || []
-  const matchForeman = (visit) =>
-    !visibility.foremanFilterName || String(visit?.foreman_name || '').trim().toUpperCase() === visibility.foremanFilterName
+  const matchForeman = (visit) => {
+    const visitForeman = normalizePersonName(visit?.foreman_name || '')
+    if (Array.isArray(visibility.foremanFilterAliases) && visibility.foremanFilterAliases.length > 0) {
+      return visibility.foremanFilterAliases.includes(visitForeman)
+    }
+    return !visibility.foremanFilterName || visitForeman === normalizePersonName(visibility.foremanFilterName)
+  }
 
   const martinItems = visibility.canSeeMartin ? (data.foremanConfirmItems || []) : []
   const hugoItems = visibility.canSeeHugo ? (data.inaPendingItems || []) : []

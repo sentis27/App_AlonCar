@@ -1,3 +1,7 @@
+> **[ARCHIVADO HISTÓRICO — 2026-12-09]:** Plan inicial congelado en Fase 1–3 (Sprint 3). La documentación operativa vigente vive en [../FLUJOS_OPERATIVOS_CARGA_DATOS.md](../FLUJOS_OPERATIVOS_CARGA_DATOS.md), [../MATRIZ_RESPONSABILIDAD_DATOS.md](../MATRIZ_RESPONSABILIDAD_DATOS.md) y [../../TAREAS_PENDIENTES.md](../../TAREAS_PENDIENTES.md).
+
+---
+
 # 🗺️ Plan de Desarrollo Escalonado: Alon Car
 
 Este plan detalla la hoja de ruta para transformar los diseños y reglas de negocio en la aplicación real, garantizando máxima autonomía de la IA.

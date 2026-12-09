@@ -6,7 +6,7 @@ import { emitWhatsAppOrdersService } from '../../services/comprasAuxService'
 
 export function BatchOrderWhatsAppModal({ selectedOrderIds, purchaseOrders, suppliers, systemSettings, onClose, onSuccess }) {
   const buyer1 = systemSettings?.buyer_1 || { name: 'Jorge Sentis', phone: '+5492235000001', is_active: true }
-  const buyer2 = systemSettings?.buyer_2 || { name: 'Andrés', phone: '+5492235000002', is_active: true }
+  const buyer2 = systemSettings?.buyer_2 || { name: 'Norma Caballero', phone: '+5492235000002', is_active: true }
 
   const [selectedBuyer, setSelectedBuyer] = useState('buyer_1')
   const activeBuyer = selectedBuyer === 'buyer_1' ? buyer1 : buyer2

@@ -1,3 +1,7 @@
+> **[ARCHIVADO HISTÓRICO — 2026-12-09]:** Diseño teórico de tickets reemplazado en producción por `labor_logs.review_thread` (`R/RR/RRR`), `cost_control_clarifications` y `compliance_alerts`. Ver flujo vigente en [../FLUJOS_OPERATIVOS_CARGA_DATOS.md](../FLUJOS_OPERATIVOS_CARGA_DATOS.md) y [../MATRIZ_RESPONSABILIDAD_DATOS.md](../MATRIZ_RESPONSABILIDAD_DATOS.md).
+
+---
+
 # Sistema de Revisión y Auditoría de Planillas
 
 ## 1. Objetivo

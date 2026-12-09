@@ -51,14 +51,14 @@ export const ROLE_TO_ORG_ROLE_KEYS: Record<string, string[]> = {
 
 const ROLE_DISPLAY_NAMES: Record<string, string> = {
   admin: 'Jorge Sentis (Admin)',
-  maria_jose: 'María José',
+  maria_jose: 'María José López',
   sabrina: 'Sabrina',
   direccion: 'Hugo Obregozo',
-  tesoreria: 'Graciela',
-  compras_operario: 'Norma (Compras)',
+  tesoreria: 'Graciela Calabreta',
+  compras_operario: 'Norma Caballero (Compras)',
   compras_supervisor: 'Jorge Sentis (Compras)',
   jefe_obra: 'Jefe de Obra',
-  panol: 'Pañol Central',
+  panol: 'Pañol (Mariano Rodríguez / Rodrigo Maciel)',
 }
 
 const AR_PARTS_FORMATTER = new Intl.DateTimeFormat('en-US', {
