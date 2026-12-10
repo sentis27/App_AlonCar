@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { BellRing, ArrowUpRight, CheckCircle2, Send, MessageSquareWarning } from 'lucide-react'
-import LaborReviewChatCard from './LaborReviewChatCard.jsx'
 import CanonicalVoiceDictationButton from './CanonicalVoiceDictationButton.jsx'
 import { loadStage3AlertsForViewerService } from '../../services/stage3AdminAlertsService.js'
 import { respondCostControlClarificationService } from '../../services/costControlClarificationService.js'
@@ -55,8 +54,8 @@ export default function Stage3AlertsTray({
     loadTray()
   }, [loadTray])
 
-  const { alerts = [], laborReviews = [], clarifications = [] } = data
-  if (alerts.length === 0 && laborReviews.length === 0 && clarifications.length === 0) return null
+  const { alerts = [], clarifications = [] } = data
+  if (alerts.length === 0 && clarifications.length === 0) return null
 
   const handleAcknowledgeAlert = async (al) => {
     try {
@@ -155,15 +154,6 @@ export default function Stage3AlertsTray({
             })}
           </div>
         </div>
-      )}
-
-      {scope === 'dashboard' && laborReviews.length > 0 && (
-        <LaborReviewChatCard
-          logs={laborReviews}
-          actor={actorName}
-          actorRole={actorRole}
-          onUpdated={() => { loadTray(); onUpdated?.() }}
-        />
       )}
 
       {scope === 'dashboard' && clarifications.length > 0 && (

@@ -22,6 +22,8 @@ export * from './shipVisitPaymentsService.js'
 export * from './shipVisitDocumentsService.js'
 export * from './workflowTriggersService.js'
 export * from './workOrdersVisitGuardService.js'
+export * from './tankTestsWorkflowService.js'
+export * from './userNotificationBellService.js'
 export * from './dashboardShipWorkflowService.js'
 export * from './costControlService.js'
 

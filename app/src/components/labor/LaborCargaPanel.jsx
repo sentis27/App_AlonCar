@@ -5,7 +5,6 @@ import { useLaborCargaGridState } from '../../hooks/useLaborCargaGridState.js'
 import { loadFacialClockDayStateService } from '../../services/facialClockService.js'
 import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
 import LaborClockReconciliationBanner from './LaborClockReconciliationBanner.jsx'
-import LaborReviewChatCard from '../canonical/LaborReviewChatCard.jsx'
 import LaborLogsToolbar from './LaborLogsToolbar.jsx'
 import LaborLogsTable from './LaborLogsTable.jsx'
 import LaborTextMessageModal from './LaborTextMessageModal.jsx'
@@ -102,7 +101,6 @@ export default function LaborCargaPanel({
         onOpenClockModal={(mode) => setActiveLoadModal?.(mode)}
         onUpdated={refreshClockState}
       />
-      <LaborReviewChatCard logs={recentLogs} actor={user?.email || 'Sabrina'} onUpdated={() => fetchData?.({ silent: true })} />
       {/* ZONA 3 + ZONA 4 UNIFICADAS (Estilo Google Sheets al tope de la pantalla) */}
       <div className="alon-workspace-block">
         <LaborLogsToolbar

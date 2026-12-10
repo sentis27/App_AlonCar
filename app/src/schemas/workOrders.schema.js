@@ -4,6 +4,8 @@
  */
 import { z } from 'zod'
 
+export const WORK_ORDER_TANK_TEST_STATUSES = ['NO_APLICA', 'PENDIENTE', 'SI', 'NO']
+
 export const WorkOrderSchema = z
   .object({
     id: z.string().uuid().optional(),
@@ -46,6 +48,11 @@ export const WorkOrderSchema = z
     foreman_review_requested_by: z.string().nullable().optional(),
     foreman_review_resolved_at: z.string().nullable().optional(),
     foreman_review_resolved_by: z.string().nullable().optional(),
+    tank_test_status: z.enum(WORK_ORDER_TANK_TEST_STATUSES).optional(),
+    tank_test_results: z.array(z.any()).optional(),
+    tank_test_answered_at: z.string().nullable().optional(),
+    tank_test_answered_by: z.string().nullable().optional(),
+    tank_test_notes: z.string().nullable().optional(),
     created_at: z.string().optional(),
   })
   .passthrough()

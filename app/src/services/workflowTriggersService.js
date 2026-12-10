@@ -164,7 +164,7 @@ export async function syncShipMissingDocsAlertService({ ship, owner = null, acto
   return evalRes
 }
 
-async function executeTriggerAction({ act, ship, visit, owner, roleInfo, entityType, entityId, visitLabel, handlers, actor }) {
+async function executeTriggerAction({ act, ship, visit, owner, roleInfo, entityType, entityId, visitLabel, handlers, context, actor }) {
   if (act.action_type === 'ALERT_DATA_COMPLETION') {
     const missing = await syncShipMissingDocsAlertService({ ship, owner, actor })
     return { actionCode: act.action_code, outcome: missing.isComplete ? 'COMPLETE' : 'ALERT_OPEN' }
@@ -196,6 +196,12 @@ async function executeTriggerAction({ act, ship, visit, owner, roleInfo, entityT
     alertEntityType = 'ship_visits'; alertEntityId = visit.id
     notes = `Responsable: ${roleInfo.holderName} · Definir fecha estimada de bajada de varadero (avisa a Jorge ${Number(act.config?.leadDaysAlertJorge) || 7} días antes)`
     outcome = 'UNDOCK_DATE_PENDING'
+  } else if (act.action_type === 'ALERT_YES_NO_TANKS_TEST') {
+    alertReq = alertReq || 'REQ_OT_TANQUES_PRUEBA_NEUM_HIDR_JO'
+    alertEntityType = 'work_orders'
+    alertEntityId = context?.workOrderId || entityId
+    notes = `Responsable: ${roleInfo.holderName} · Consultar pruebas neumáticas/hidráulicas (archiva en Bitácora)`
+    outcome = 'TANKS_TEST_PENDING'
   } else if (!alertReq || !alertEntityId) {
     return { actionCode: act.action_code, outcome: 'EXECUTED_NO_ALERT' }
   }
@@ -225,7 +231,7 @@ export async function dispatchWorkflowTriggerService({
   for (const act of actionsRes.data || []) {
     const roleInfo = resolveActionResponsibleRole({ action: act, visit, organizationRoles: roles })
     const res = await executeTriggerAction({
-      act, ship, visit, owner, roleInfo, handlers, actor, visitLabel,
+      act, ship, visit, owner, roleInfo, handlers, context, actor, visitLabel,
       entityType: context.entityType || (visit?.id ? 'ship_visits' : 'ships'),
       entityId: context.entityId || visit?.id || ship?.id,
     })

@@ -8,7 +8,7 @@ import { WorkOrderSchema } from '../schemas/workOrders.schema.js'
 import { createBaseRepository } from './_baseRepository.js'
 
 export const WORK_ORDER_CANONICAL_SELECT =
-  'id, ship_id, ship_visit_id, ot_number, title, description, status, foreman_name, work_type, is_tabulated, closed_at, merged_into_wo_id, notes, created_at'
+  'id, ship_id, ship_visit_id, ot_number, title, description, status, foreman_name, work_type, is_tabulated, closed_at, merged_into_wo_id, notes, tank_test_status, tank_test_results, tank_test_answered_at, tank_test_answered_by, tank_test_notes, created_at'
 
 export function createWorkOrdersRepository({ client = defaultClient } = {}) {
   const base = createBaseRepository({

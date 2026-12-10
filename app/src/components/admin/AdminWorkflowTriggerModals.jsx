@@ -15,6 +15,7 @@ const ACTION_TYPE_LABELS = {
   ALERT_DATA_COMPLETION: 'Alerta Datos Incompletos (N/A)',
   ALERT_COMPLETE_PRC_CONTRACTOR: 'Completar Proveedor en PRC',
   ALERT_DATE_ESTIMATED_UNDOCK: 'Fecha Estimada Bajada Varadero -> Aviso Jorge (7d)',
+  ALERT_YES_NO_TANKS_TEST: 'Consulta Sí/No Pruebas Tanques (Neumática/Hidráulica)',
   CUSTOM_TASK: 'Tarea Personalizada / Recordatorio',
 }
 

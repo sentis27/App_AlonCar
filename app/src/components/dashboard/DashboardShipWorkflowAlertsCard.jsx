@@ -5,13 +5,10 @@ import { normalizePersonName } from '../../lib/billingExpansionRules.js'
 import { cleanShipName } from '../../lib/shipsConstants.js'
 import { reassignVisitForemanService } from '../../services/shipVisitsService.js'
 import { syncPreUndockAlertsForActiveVisitsService } from '../../services/visitUndockAlertsService.js'
-import {
-  respondVisitInaQueryService,
-  respondVisitMooringQueryService,
-  respondVisitNavalDocCheckService,
-} from '../../services/shipVisitWorkflowResponsesService.js'
+import { respondVisitInaQueryService, respondVisitMooringQueryService, respondVisitNavalDocCheckService } from '../../services/shipVisitWorkflowResponsesService.js'
 import { uploadVisitDocumentService } from '../../services/shipVisitDocumentsService.js'
 import { resolveDashboardWorkflowVisibility } from '../../services/dashboardShipWorkflowService.js'
+import CanonicalTankTestResolutionCard from '../canonical/CanonicalTankTestResolutionCard.jsx'
 import MariaJoseShipDocsAndPrcCard from './MariaJoseShipDocsAndPrcCard.jsx'
 import DashboardUndockAndZarpeAlertsBlock from './DashboardUndockAndZarpeAlertsBlock.jsx'
 
@@ -51,13 +48,16 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
   const mooringItems = visibility.canSeeForemanTasks ? (data.mooringPendingItems || []).filter((x) => matchForeman(x.visit)) : []
   const navalItems = visibility.canSeeForemanTasks ? (data.navalDocsPendingItems || []).filter((x) => matchForeman(x.visit)) : []
   const undockDateItems = visibility.canSeeForemanTasks ? (data.undockDatePendingItems || []).filter((x) => matchForeman(x.visit)) : []
+  const tankTestItems = visibility.canSeeForemanTasks
+    ? (data.tankTestsPendingItems || []).filter((x) => matchForeman({ foreman_name: x.workOrder?.foreman_name || x.visit?.foreman_name }))
+    : []
   const jorgePreUndock = visibility.isAdminAll ? (data.preUndockJorgeItems || []) : []
   const jorgeZarpe = visibility.isAdminAll ? (data.zarpeCloseJorgeItems || []) : []
   const jorgeCierreCount = jorgePreUndock.length + jorgeZarpe.length
   const mariaCount = visibility.canSeeMariaJose
     ? (data.missingDocsSummary?.incompleteShipsCount || 0) + (data.pendingContractorItems?.length || 0)
     : 0
-  const foremanTotal = mooringItems.length + navalItems.length + undockDateItems.length
+  const foremanTotal = mooringItems.length + navalItems.length + undockDateItems.length + tankTestItems.length
 
   const tabs = [
     visibility.isAdminAll && { id: 'todos', label: 'Todos los Puestos', count: martinItems.length + hugoItems.length + foremanTotal + mariaCount + jorgeCierreCount },
@@ -266,29 +266,17 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
               </div>
             )
           })}
-          <DashboardUndockAndZarpeAlertsBlock
-            mode="jefe_obra" undockDatePendingItems={undockDateItems} actor={actor}
-            onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated}
-          />
+          <CanonicalTankTestResolutionCard items={tankTestItems} actor={actor} moduleRoute="/" onUpdated={onUpdated} compact />
+          <DashboardUndockAndZarpeAlertsBlock mode="jefe_obra" undockDatePendingItems={undockDateItems} actor={actor} onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated} />
         </div>
       )}
 
       {showSection('jorge_cierre') && visibility.isAdminAll && jorgeCierreCount > 0 && (
-        <DashboardUndockAndZarpeAlertsBlock
-          mode="jorge" preUndockJorgeItems={jorgePreUndock} zarpeCloseJorgeItems={jorgeZarpe} actor={actor}
-          onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated}
-        />
+        <DashboardUndockAndZarpeAlertsBlock mode="jorge" preUndockJorgeItems={jorgePreUndock} zarpeCloseJorgeItems={jorgeZarpe} actor={actor} onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated} />
       )}
 
       {showSection('maria_jose') && visibility.canSeeMariaJose && (
-        <MariaJoseShipDocsAndPrcCard
-          missingDocsSummary={data.missingDocsSummary}
-          pendingContractorItems={data.pendingContractorItems}
-          thirdPartyContractorsCatalog={data.thirdPartyContractorsCatalog}
-          actor={actor}
-          onFeedback={(type, text) => setFeedback({ type, text })}
-          onUpdated={onUpdated}
-        />
+        <MariaJoseShipDocsAndPrcCard missingDocsSummary={data.missingDocsSummary} pendingContractorItems={data.pendingContractorItems} thirdPartyContractorsCatalog={data.thirdPartyContractorsCatalog} actor={actor} onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated} />
       )}
     </div>
   )

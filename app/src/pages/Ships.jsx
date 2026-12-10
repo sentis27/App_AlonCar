@@ -30,8 +30,8 @@ export default function Ships() {
     selectedShip360, setSelectedShip360, subTab360, setSubTab360,
     modalShip, setModalShip, modalStay, setModalStay, modalOwner, setModalOwner,
     modalDeleteOwner, setModalDeleteOwner, modalAssignOrphan, setModalAssignOrphan, modalRequestInfo, setModalRequestInfo,
-    movementModal, setMovementModal, bitacoraShipId, setBitacoraShipId,
-    handleOpenShip360, handleOpenMovementModal, handleOpenBitacora,
+    movementModal, setMovementModal, bitacoraShipId, bitacoraVisitId,
+    handleOpenShip360, handleOpenMovementModal, handleOpenBitacora, handleCloseBitacora,
     handleKpiClick, handleToggleShipActive, handleMarkRequestComplete, handleDismissOrphanAlert, loadInitialData,
   } = state
 
@@ -146,9 +146,10 @@ export default function Ships() {
 
       {Boolean(bitacoraShipId) && (
         <ShipVisitBitacoraModal
-          key={bitacoraShipId}
+          key={`${bitacoraShipId}:${bitacoraVisitId}`}
           isOpen={Boolean(bitacoraShipId)}
           shipId={bitacoraShipId}
+          initialVisitId={bitacoraVisitId}
           ships={ships}
           visits={visits}
           stays={stays}
@@ -156,7 +157,7 @@ export default function Ships() {
           workers={workers}
           workOrders={workOrders}
           actor={actorLabel}
-          onClose={() => setBitacoraShipId('')}
+          onClose={handleCloseBitacora}
           onRefresh={loadInitialData}
           setStatusMessage={setStatusMessage}
         />

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MessageSquare, CheckCircle2, Send, AlertTriangle } from 'lucide-react'
 import CanonicalVoiceDictationButton from './CanonicalVoiceDictationButton.jsx'
+import CanonicalMultilineInput from './CanonicalMultilineInput.jsx'
 import { formatDateAr } from '../../lib/dateTimeCanonical.js'
 import { replyLaborReviewService, resolveLaborReviewService } from '../../services/laborReviewService.js'
 
@@ -13,14 +14,23 @@ export default function LaborReviewChatCard({
   actor = 'Sabrina',
   actorRole = 'sabrina',
   onUpdated,
-  maxItems = 8
+  maxItems = 8,
+  embeddedInModal = false,
 }) {
   const [drafts, setDrafts] = useState({})
   const [busyId, setBusyId] = useState(null)
   const [feedback, setFeedback] = useState(null)
 
   const openItems = (logs || []).filter((l) => l && (l.approval_status === 'R' || l.approval_status === 'RR'))
-  if (openItems.length === 0) return null
+  if (openItems.length === 0) {
+    if (!embeddedInModal) return null
+    return (
+      <div className="py-10 text-center space-y-2 text-xs text-slate-300">
+        <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+        <p className="font-bold text-white">No quedan consultas R / RR abiertas.</p>
+      </div>
+    )
+  }
 
   const handleReplyRR = async (log) => {
     const text = drafts[log.id] ?? ''
@@ -34,6 +44,7 @@ export default function LaborReviewChatCard({
       await replyLaborReviewService({ log, message: text, markAsRR: true, actor, actorRole })
       setDrafts((p) => ({ ...p, [log.id]: '' }))
       setFeedback({ type: 'success', text: `Respuesta guardada y parte de ${log.worker_name} pasado a RR.` })
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('aloncar:notifications-refresh'))
       onUpdated?.()
     } catch (err) {
       setFeedback({ type: 'error', text: err.message })
@@ -50,6 +61,7 @@ export default function LaborReviewChatCard({
       await resolveLaborReviewService({ log, note, actor, actorRole })
       setDrafts((p) => ({ ...p, [log.id]: '' }))
       setFeedback({ type: 'success', text: `Consulta de ${log.worker_name} cerrada en RRR.` })
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('aloncar:notifications-refresh'))
       onUpdated?.()
     } catch (err) {
       setFeedback({ type: 'error', text: err.message })
@@ -59,7 +71,7 @@ export default function LaborReviewChatCard({
   }
 
   return (
-    <div className="rounded-2xl border border-rose-500/45 bg-slate-900/80 p-4 space-y-3 shadow-lg">
+    <div className={embeddedInModal ? 'space-y-3' : 'rounded-2xl border border-rose-500/45 bg-slate-900/80 p-4 space-y-3 shadow-lg'}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
         <div className="flex items-center gap-2 text-xs font-black text-rose-300 uppercase tracking-wider">
           <MessageSquare className="w-4 h-4 text-rose-400" />
@@ -104,25 +116,25 @@ export default function LaborReviewChatCard({
               {(log.review_reason || log.worker_response || thread.length > 0) && (
                 <div className="space-y-1 text-[11px] bg-slate-900/70 border border-slate-800 rounded-lg p-2">
                   {thread.length > 0 ? thread.map((msg) => (
-                    <div key={msg.id} className="text-slate-200">
+                    <div key={msg.id} className="text-slate-200 whitespace-pre-line">
                       <strong className={msg.status === 'R' ? 'text-rose-300' : 'text-amber-300'}>{msg.author} ({msg.status}):</strong> {msg.text}
                     </div>
                   )) : (
                     <>
-                      {log.review_reason && <div className="text-rose-200"><strong>Consulta (R):</strong> {log.review_reason}</div>}
-                      {log.worker_response && <div className="text-amber-200"><strong>Respuesta (RR):</strong> {log.worker_response}</div>}
+                      {log.review_reason && <div className="text-rose-200 whitespace-pre-line"><strong>Consulta (R):</strong> {log.review_reason}</div>}
+                      {log.worker_response && <div className="text-amber-200 whitespace-pre-line"><strong>Respuesta (RR):</strong> {log.worker_response}</div>}
                     </>
                   )}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
+              <div className="flex flex-wrap items-start gap-2">
+                <CanonicalMultilineInput
                   value={draft}
-                  onChange={(e) => setDrafts((p) => ({ ...p, [log.id]: e.target.value }))}
-                  placeholder="Responder o aclarar desvío..."
-                  className="flex-1 min-w-[200px] bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400"
+                  onChange={(val) => setDrafts((p) => ({ ...p, [log.id]: val }))}
+                  onSubmitEnter={() => handleReplyRR(log)}
+                  placeholder="Responder o aclarar desvío... (Ctrl+Enter o Shift+Enter: salto de renglón)"
+                  className="flex-1 min-w-[200px]"
                 />
                 <CanonicalVoiceDictationButton size="icon" value={draft} onChange={(val) => setDrafts((p) => ({ ...p, [log.id]: val }))} />
                 <button

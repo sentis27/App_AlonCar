@@ -258,7 +258,7 @@ export async function applyWoSinglePatchService({ rowId, colKey, cleanVal, targe
     }
   }
 
-  if (colKey === 'status' && cleanVal === 'En ejecución') {
+  if (colKey === 'status' && cleanVal !== 'Desestimado') {
     await triggerOtVaraderoIfNeededService({
       otTitle: targetRow.wo?.title, itemStatus: cleanVal, shipId: targetRow.wo?.ship_id,
       shipVisitId: targetRow.wo?.ship_visit_id, workOrder: targetRow.wo, actor: user?.email || 'Supervisor',
@@ -458,7 +458,7 @@ export async function saveWorkOrderService({
   const savedWorkItem = savedItems[0] || null
 
   if (savedItems.length > 0 && !targetWoRecord && targetWoId) {
-    const { data: woLookup } = await workOrdersRepository.findById(targetWoId, { select: 'id, ot_number, title, ship_id, ship_visit_id' })
+    const { data: woLookup } = await workOrdersRepository.findById(targetWoId, { select: 'id, ot_number, title, ship_id, ship_visit_id, foreman_name, status, tank_test_status' })
     targetWoRecord = woLookup || { id: targetWoId, ot_number: workForm.ot_number, title: normalizedOtTitle, ship_id: targetShipId }
   }
   for (const wi of savedItems) {

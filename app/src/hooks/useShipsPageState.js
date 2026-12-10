@@ -4,6 +4,7 @@
  * manteniendo Ships.jsx <= 200L y 100% libre de acceso directo a repositories/.
  */
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { resolveInitialModuleFilters } from './useModuleFilterMemory'
 import { useSupabaseRealtimeRefresh } from './useSupabaseRealtimeRefresh'
 import { cleanLocation, computeShipOtMetrics, cleanShipName } from '../lib/shipsConstants'
@@ -54,6 +55,8 @@ export function useShipsPageState({ user, profile, activeRolePerspective = 'admi
   const [modalRequestInfo, setModalRequestInfo] = useState({ isOpen: false, ship: null, requestType: 'pendiente_jefe_obra', notes: '' })
   const [movementModal, setMovementModal] = useState({ isOpen: false, defaultShipId: '', openKey: 0 })
   const [bitacoraShipId, setBitacoraShipId] = useState('')
+  const [bitacoraVisitId, setBitacoraVisitId] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const loadInitialData = useCallback(async () => {
     try {
@@ -92,6 +95,21 @@ export function useShipsPageState({ user, profile, activeRolePerspective = 'admi
     void loadInitialData()
   }, [loadInitialData])
 
+  useEffect(() => {
+    if (searchParams.get('openBitacora') !== '1' || ships.length === 0) return
+    const targetShipId = searchParams.get('shipId') || (visits.find((v) => v.status === 'EN_ASTILLERO')?.ship_id || ships[0]?.id || '')
+    const targetVisitId = searchParams.get('visitId') || ''
+    if (targetShipId) {
+      setBitacoraShipId(targetShipId)
+      setBitacoraVisitId(targetVisitId)
+    }
+    const next = new URLSearchParams(searchParams)
+    next.delete('openBitacora')
+    next.delete('shipId')
+    next.delete('visitId')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams, ships, visits])
+
   const getShipOtMetrics = useMemo(
     () => computeShipOtMetrics(ships, workOrders, workItems, orphanLabor, orphanTerceros, orphanCompras),
     [ships, workOrders, workItems, orphanLabor, orphanTerceros, orphanCompras]
@@ -111,7 +129,14 @@ export function useShipsPageState({ user, profile, activeRolePerspective = 'admi
     setSubTab360(activeRolePerspective === 'maria_jose' ? 'armador' : 'tecnica')
   }
   const handleOpenMovementModal = (shipId = '') => setMovementModal({ isOpen: true, defaultShipId: shipId || '', openKey: Date.now() })
-  const handleOpenBitacora = (shipId = '') => setBitacoraShipId(shipId || (visits.find((v) => v.status === 'EN_ASTILLERO')?.ship_id || ships[0]?.id || ''))
+  const handleOpenBitacora = (shipId = '', visitId = '') => {
+    setBitacoraVisitId(visitId || '')
+    setBitacoraShipId(shipId || (visits.find((v) => v.status === 'EN_ASTILLERO')?.ship_id || ships[0]?.id || ''))
+  }
+  const handleCloseBitacora = () => {
+    setBitacoraShipId('')
+    setBitacoraVisitId('')
+  }
 
   const handleKpiClick = (type) => {
     setActiveTab?.('buques')
@@ -164,8 +189,8 @@ export function useShipsPageState({ user, profile, activeRolePerspective = 'admi
     selectedShip360, setSelectedShip360, subTab360, setSubTab360,
     modalShip, setModalShip, modalStay, setModalStay, modalOwner, setModalOwner,
     modalDeleteOwner, setModalDeleteOwner, modalAssignOrphan, setModalAssignOrphan, modalRequestInfo, setModalRequestInfo,
-    movementModal, setMovementModal, bitacoraShipId, setBitacoraShipId,
-    handleOpenShip360, handleOpenMovementModal, handleOpenBitacora,
+    movementModal, setMovementModal, bitacoraShipId, setBitacoraShipId, bitacoraVisitId,
+    handleOpenShip360, handleOpenMovementModal, handleOpenBitacora, handleCloseBitacora,
     handleKpiClick, handleToggleShipActive, handleMarkRequestComplete, handleDismissOrphanAlert, loadInitialData,
   }
 }

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   alerts: { listPending: vi.fn() },
   thirdParty: { listServices: vi.fn(), updateById: vi.fn() },
   prc: { findAll: vi.fn(), updatePrcDetails: vi.fn() },
+  workOrders: { findAllBatched: vi.fn() },
   closeAlerts: vi.fn(async () => 1),
 }))
 
@@ -21,6 +22,10 @@ vi.mock('../../src/repositories/workersRepository.js', () => ({ workersRepositor
 vi.mock('../../src/repositories/complianceAlertsRepository.js', () => ({ complianceAlertsRepository: mocks.alerts }))
 vi.mock('../../src/repositories/thirdPartyServicesRepository.js', () => ({ thirdPartyServicesRepository: mocks.thirdParty }))
 vi.mock('../../src/repositories/prcRegistryRepository.js', () => ({ prcRegistryRepository: mocks.prc }))
+vi.mock('../../src/repositories/workOrdersRepository.js', () => ({
+  WORK_ORDER_CANONICAL_SELECT: 'id, ship_id, ship_visit_id, ot_number, title, status, foreman_name, tank_test_status, tank_test_results',
+  workOrdersRepository: mocks.workOrders,
+}))
 vi.mock('../../src/services/workflowTriggersService.js', () => ({
   closeComplianceAlertsByRequirement: mocks.closeAlerts,
 }))
@@ -110,6 +115,7 @@ describe('Etapa 5 · Dashboard Interactivo por Puesto y Matriz Admin', () => {
     const prcPending = { id: 'prc-1', prc_number: 2001, ship_id: 's1', work_item_id: 'wi-1', third_party_service_id: 'tp-1', is_contractor_pending: true }
     mocks.thirdParty.listServices.mockResolvedValueOnce({ data: [tpPending], error: null })
     mocks.prc.findAll.mockResolvedValue({ data: [prcPending], error: null })
+    mocks.workOrders.findAllBatched.mockResolvedValue({ data: [], error: null })
 
     const ws = await fetchDashboardShipWorkflowService()
     expect(ws.foremanConfirmItems).toHaveLength(1)

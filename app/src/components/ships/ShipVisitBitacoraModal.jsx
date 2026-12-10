@@ -7,6 +7,7 @@ import { listShipDocumentsService } from '../../services/shipVisitDocumentsServi
 import { reassignVisitForemanService } from '../../services/shipVisitsService'
 import ShipVisitBitacoraDocsSection from './ShipVisitBitacoraDocsSection'
 import ShipVisitBitacoraRemitoCard from './ShipVisitBitacoraRemitoCard'
+import ShipVisitBitacoraTankTestCard from './ShipVisitBitacoraTankTestCard'
 import ShipVisitUndockDateCard from './ShipVisitUndockDateCard'
 
 const VISIT_STATUS_BADGES = {
@@ -16,21 +17,11 @@ const VISIT_STATUS_BADGES = {
 }
 
 export default function ShipVisitBitacoraModal({
-  isOpen,
-  shipId = '',
-  ships = [],
-  visits = [],
-  stays = [],
-  owners = [],
-  workers = [],
-  workOrders = [],
-  actor = 'Operador',
-  onClose,
-  onRefresh,
-  setStatusMessage,
+  isOpen, shipId = '', initialVisitId = '', ships = [], visits = [], stays = [],
+  owners = [], workers = [], workOrders = [], actor = 'Operador', onClose, onRefresh, setStatusMessage,
 }) {
   const [activeShipId, setActiveShipId] = useState(shipId || ships[0]?.id || '')
-  const [selectedVisitId, setSelectedVisitId] = useState('')
+  const [selectedVisitId, setSelectedVisitId] = useState(initialVisitId || '')
   const [docsState, setDocsState] = useState({ shipId: '', items: [] })
   const [foremanDraft, setForemanDraft] = useState('')
   const [applyToExistingOts, setApplyToExistingOts] = useState(false)
@@ -271,7 +262,7 @@ export default function ShipVisitBitacoraModal({
             </div>
 
             <ShipVisitUndockDateCard ship={activeShip} visit={selectedVisit} actor={actor} onRefresh={onRefresh} setStatusMessage={setStatusMessage} />
-
+            <ShipVisitBitacoraTankTestCard visitWos={visitWos} />
             <ShipVisitBitacoraRemitoCard ship={activeShip} visit={selectedVisit} documents={documents} onCloseModal={onClose} />
 
             <ShipVisitBitacoraDocsSection

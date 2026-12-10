@@ -41,7 +41,13 @@ function buildShipTankSpecHint(ship) {
   if (!specs || typeof specs !== 'object') return ''
   const fuel = specs.tanques_combustible?.notes ? `Comb: ${specs.tanques_combustible.notes}` : ''
   const water = specs.tanques_agua?.notes ? `Agua: ${specs.tanques_agua.notes}` : ''
-  return [fuel, water].filter(Boolean).join(' | ').replace(/\n+/g, '; ')
+  const boyanteList = Array.isArray(specs.tanks_inventory)
+    ? specs.tanks_inventory.filter((t) => String(t?.tipo || '').toUpperCase() === 'BOYANTE')
+    : []
+  const boyante = boyanteList.length > 0
+    ? `Boyante: ${boyanteList.map((t) => `${t.zona || ''} ${t.lugar || ''}`.trim()).filter(Boolean).join('; ')}`
+    : ''
+  return [fuel, water, boyante].filter(Boolean).join(' | ').replace(/\n+/g, '; ')
 }
 
 function filterTemplatesForScope(otTemplates = [], templateId = 'OT_ABC_TODAS') {

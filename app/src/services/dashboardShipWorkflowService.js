@@ -20,6 +20,7 @@ import { complianceAlertsRepository } from '../repositories/complianceAlertsRepo
 import { thirdPartyServicesRepository } from '../repositories/thirdPartyServicesRepository.js'
 import { prcRegistryRepository } from '../repositories/prcRegistryRepository.js'
 import { closeComplianceAlertsByRequirement } from './workflowTriggersService.js'
+import { listPendingTankTestOrdersService } from './tankTestsWorkflowService.js'
 
 const NAVAL_PENDING_STATUSES = new Set(['PENDIENTE', 'SI_PENDIENTE_ADJUNTO'])
 
@@ -149,16 +150,18 @@ export async function fetchDashboardShipWorkflowService() {
   const { undockDatePendingItems, preUndockJorgeItems, zarpeCloseJorgeItems } = evaluateVisitVaraderoWorkflowState({
     visits, ships, pendingAlerts: alerts,
   })
+  const tankTestsPendingItems = await listPendingTankTestOrdersService({ ships, visits })
 
   return {
     foremanConfirmItems, inaPendingItems, mooringPendingItems, navalDocsPendingItems,
     missingDocsSummary, pendingContractorItems, foremenCatalog, thirdPartyContractorsCatalog,
-    undockDatePendingItems, preUndockJorgeItems, zarpeCloseJorgeItems,
+    undockDatePendingItems, preUndockJorgeItems, zarpeCloseJorgeItems, tankTestsPendingItems,
     visitsRaw: visits, shipsRaw: ships, alertsRaw: alerts,
     totalActionableCount:
       foremanConfirmItems.length + inaPendingItems.length + mooringPendingItems.length +
       navalDocsPendingItems.length + missingDocsSummary.incompleteShipsCount + pendingContractorItems.length +
-      undockDatePendingItems.length + preUndockJorgeItems.length + zarpeCloseJorgeItems.length,
+      undockDatePendingItems.length + preUndockJorgeItems.length + zarpeCloseJorgeItems.length +
+      tankTestsPendingItems.length,
   }
 }
 

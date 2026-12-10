@@ -11,6 +11,7 @@ import {
   resolveShipVisitContext,
 } from '../lib/shipVisitsEngine.js'
 import { dispatchWorkflowTriggerService } from './workflowTriggersService.js'
+import { triggerOtTanquesIfNeededService } from './tankTestsWorkflowService.js'
 import { shipsRepository } from '../repositories/shipsRepository.js'
 import { shipVisitsRepository } from '../repositories/shipVisitsRepository.js'
 import { shipStaysRepository } from '../repositories/shipStaysRepository.js'
@@ -99,6 +100,8 @@ export async function validateAndResolveOtVisitForSaveService({
   }
 }
 
+export { triggerOtTanquesIfNeededService }
+
 export async function triggerOtVaraderoIfNeededService({
   otTitle,
   itemStatus = 'En ejecución',
@@ -109,9 +112,12 @@ export async function triggerOtVaraderoIfNeededService({
   workOrder = null,
   actor = 'Supervisor',
 }) {
+  const tanquesRes = await triggerOtTanquesIfNeededService({
+    otTitle, itemStatus, ship, visit, shipId, shipVisitId, workOrder, actor,
+  })
   const normTitle = String(otTitle || workOrder?.title || '').trim().toUpperCase()
   if (normTitle !== 'VARADERO' || String(itemStatus || '').trim() !== 'En ejecución') {
-    return { triggered: false }
+    return { triggered: Boolean(tanquesRes?.triggered), tanquesResult: tanquesRes }
   }
 
   let resolvedVisit = visit

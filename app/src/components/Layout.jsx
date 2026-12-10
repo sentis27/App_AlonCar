@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import RouteErrorBoundary from './canonical/RouteErrorBoundary'
+import CanonicalNotificationBell from './canonical/CanonicalNotificationBell'
 import { Menu } from 'lucide-react'
 
 export default function Layout() {
@@ -17,7 +18,7 @@ export default function Layout() {
       {/* Contenedor principal */}
       <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
         {/* Barra superior / Topbar */}
-        <header className="h-14 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between shrink-0">
+        <header className="relative z-30 h-14 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -34,7 +35,8 @@ export default function Layout() {
             <span className="hidden md:inline text-xs text-slate-400">Base de Datos: Supabase Activa</span>
           </div>
 
-          <div className="flex items-center gap-4 text-xs text-slate-400 shrink-0">
+          <div className="flex items-center gap-3 text-xs text-slate-400 shrink-0">
+            <CanonicalNotificationBell />
             <span>Alon Car S.A. &copy; {new Date().getFullYear()}</span>
           </div>
         </header>

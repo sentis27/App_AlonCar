@@ -165,7 +165,9 @@ export default function RemitoComercialAlfaPanel({
   return (
     <div className="flex flex-col lg:flex-row gap-3 items-start">
       <BillingShipSidebarRail
-        ships={allShips} activeShipId={effectiveShipId} shipCardMetaMap={shipCardMetaMap}
+        ships={allShips} activeShipId={effectiveShipId}
+        activeVisitId={visitCtx.activeVisit?.id || ''} activeVisitCode={visitCtx.activeVisit?.visit_code || ''}
+        shipCardMetaMap={shipCardMetaMap}
         onSelectShip={h.handleSwitchShip} onAddShipToWorkspace={h.handleAddShipToWorkspace}
         onReopenShipFromSent={h.handleAddShipToWorkspace} onSetShipColor={h.handleSetShipColor}
         onRemoveShipFromWorkspace={h.handleRemoveShipFromWorkspace}

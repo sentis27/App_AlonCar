@@ -26,6 +26,7 @@ export const TRIGGER_EVENT_LABELS = {
   SHIP_VISIT_OPENED_TRAMITES: 'Al abrir Visita · Trámites / Servicios',
   SHIP_MOVED_TO_VARADERO: 'Al subir a VARADERO',
   OT_VARADERO_CREATED: 'Al crear / activar OT VARADERO',
+  OT_TANQUES_CREATED: 'Al abrir / activar OT TANQUES',
   SHIP_ZARPE: 'Al marcar ZARPE del buque',
   PRC_CONTRACTOR_PENDING: 'PRC / Terceros con proveedor pendiente',
 }
