@@ -8,6 +8,8 @@ import GridRibbon from '../GridRibbon'
 import GridContextMenu from '../GridContextMenu'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import HighlightText from '../HighlightText'
 import { GAS_TRACEABILITY_COLUMNS, GAS_OPERATION_META, buildGasTraceabilityRows } from '../../lib/panolConstants'
 import { updateGasMovementInlineService, deleteGasMovementService } from '../../lib/panolService'
@@ -720,26 +722,13 @@ export default function GasTraceabilityGrid({
                         setInlineEdit({ id: row.id, field: 'notes', value: row.notes || '' })
                       }
                       className={`py-1.5 px-2 max-w-[260px] cursor-pointer ${notesProps.className}`}
-                      title="Doble clic para editar observación"
+                      title={(inlineEdit.id === row.id && inlineEdit.field === 'notes') || row.notes ? undefined : 'Doble clic para editar observación'}
                     >
                       {inlineEdit.id === row.id && inlineEdit.field === 'notes' ? (
-                        <input
-                          type="text"
-                          autoFocus
-                          value={inlineEdit.value}
-                          onChange={(e) => setInlineEdit((prev) => ({ ...prev, value: e.target.value }))}
-                          onBlur={() => commitInlineEdit()}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitInlineEdit()
-                            if (e.key === 'Escape') setInlineEdit({ id: null, field: null, value: '' })
-                          }}
-                          className="bg-slate-950 border border-cyan-400 rounded px-1.5 py-0.5 text-[11px] text-white w-full focus:outline-none"
-                        />
+                        <CanonicalMultilineInput variant="grid-cell" autoFocus value={inlineEdit.value} onChange={(val) => setInlineEdit((prev) => ({ ...prev, value: val }))} onSubmitEnter={() => commitInlineEdit()} onCancel={() => setInlineEdit({ id: null, field: null, value: '' })} onBlur={() => commitInlineEdit()} ariaLabel="Observaciones" />
                       ) : (
                         <div className="truncate">
-                          <span className="text-slate-300">
-                            <HighlightText text={row.notes || '—'} query={searchQuery} />
-                          </span>
+                          <CanonicalMultilineCellPreview text={row.notes} searchQuery={searchQuery} emptyLabel="—" label="Observaciones" placeholderTitle="Doble clic para editar observación" className="text-slate-300" />
                           {row.performed_by && (
                             <span className="block text-[9px] text-slate-500 truncate">
                               Cargó: {row.performed_by}
