@@ -4,8 +4,13 @@
  * en campos de escritura libre (observaciones, mensajes y notas).
  */
 
+/** true si la combinación inserta salto de renglón (Ctrl+Enter / Shift+Enter). */
+export function isNewlineChord(event) {
+  return Boolean(event && event.key === 'Enter' && (event.ctrlKey || event.shiftKey))
+}
+
 export function applyMultilineKeyDown(event, { value = '', onChange, onSubmitEnter } = {}) {
-  if (!event || event.key !== 'Enter') {
+  if (!event || event.key !== 'Enter' || event.isComposing || event.nativeEvent?.isComposing) {
     return { insertedNewline: false, submitted: false, nextCaretPos: null }
   }
 
