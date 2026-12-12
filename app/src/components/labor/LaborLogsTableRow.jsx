@@ -276,10 +276,10 @@ const LaborLogsTableRow = memo(function LaborLogsTableRow({
         otTitle={otTitle}
         filterWorker={filterWorker}
         isEditingNotes={editingField === 'notes'}
-        notesEditInput={renderInlineInput('notes', {
-          type: 'text',
-          className: 'w-36 bg-slate-950 border border-cyan-400 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none'
-        })}
+        editingNotesValue={editingField === 'notes' ? editingValue : ''}
+        onChangeNotes={(val) => setInlineLogEdit({ id: log.id, field: 'notes', value: val })}
+        onSaveNotes={() => saveInlineLogEdit(log.id, 'notes', editingValue)}
+        onCancelNotes={cancelInlineEdit}
         getHorasCellProps={(_r, colKey) => getCellProps(colKey)}
         activateHorasCell={activateHorasCell}
         onUpdateApprovalStatus={onUpdateApprovalStatus}

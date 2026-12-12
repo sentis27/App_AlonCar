@@ -1,6 +1,7 @@
 import React from 'react'
 import { AlertCircle, Pencil, CopyPlus, Trash2 } from 'lucide-react'
-import HighlightText from '../HighlightText.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import LaborInlineCell from './LaborInlineCell.jsx'
 
 function getApprovalSelectTone(status) {
@@ -19,6 +20,10 @@ export default function LaborRowTrailingCells({
   filterWorker,
   isEditingNotes,
   notesEditInput,
+  editingNotesValue = '',
+  onChangeNotes,
+  onSaveNotes,
+  onCancelNotes,
   getHorasCellProps,
   activateHorasCell,
   onUpdateApprovalStatus,
@@ -68,15 +73,31 @@ export default function LaborRowTrailingCells({
         cellProps={getHorasCellProps(rowIndex, 'notes')}
         onDoubleClick={() => activateHorasCell(log, 'notes')}
         className="py-2 px-2.5 cursor-pointer max-w-[160px]"
-        title={log.notes || 'Doble clic para editar Observaciones / Tarea'}
+        title={isEditingNotes || log.notes ? undefined : 'Doble clic para editar Observaciones / Tarea'}
         isEditing={isEditingNotes}
-        editInput={notesEditInput}
+        editInput={notesEditInput ?? (isEditingNotes ? (
+          <CanonicalMultilineInput
+            variant="grid-cell"
+            autoFocus
+            value={editingNotesValue}
+            onChange={(val) => onChangeNotes?.(val)}
+            onSubmitEnter={() => onSaveNotes?.()}
+            onCancel={() => onCancelNotes?.()}
+            onBlur={() => onSaveNotes?.()}
+            ariaLabel="Observaciones / Tarea"
+          />
+        ) : null)}
         onFillHandleMouseDown={onFillHandleMouseDown}
         onFillHandleDoubleClick={onFillHandleDoubleClick}
       >
-        <span className={`block truncate text-[11px] ${log.notes ? 'text-slate-300' : 'text-slate-600 italic'}`}>
-          <HighlightText text={log.notes || '—'} query={filterWorker} />
-        </span>
+        <CanonicalMultilineCellPreview
+          text={log.notes}
+          searchQuery={filterWorker}
+          emptyLabel="—"
+          label="Observaciones / Tarea"
+          placeholderTitle="Doble clic para editar Observaciones / Tarea"
+          className={`text-[11px] ${log.notes ? 'text-slate-300' : 'text-slate-600 italic'}`}
+        />
       </LaborInlineCell>
 
       <td className="py-2 px-2.5 text-right">
