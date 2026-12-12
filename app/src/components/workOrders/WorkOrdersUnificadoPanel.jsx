@@ -5,6 +5,8 @@ import GridStatusBarBottom from '../GridStatusBarBottom'
 import GridContextMenu from '../GridContextMenu'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import HighlightText from '../HighlightText'
 import { useProgressiveRows } from '../../hooks/useProgressiveRows'
 import { getTodayArIso } from '../../lib/dateTimeCanonical'
@@ -276,30 +278,13 @@ export default function WorkOrdersUnificadoPanel({
                         }
                         setInlineWoEdit({ rowId: row.id, colKey: 'description', value: row.description || '' })
                       }}
-                      title={isLocked ? 'Bloqueado DEC-011' : 'Doble clic para editar descripción'}
+                      title={isLocked ? 'Bloqueado DEC-011' : (isEditingCol('description') || row.description ? undefined : 'Doble clic para editar descripción')}
                       className={getWoCellClass(2, 'py-1.5 px-2.5 max-w-md')}
                     >
                       {isEditingCol('description') ? (
-                        <textarea
-                          rows={2}
-                          autoFocus
-                          value={inlineWoEdit.value}
-                          onChange={(e) => setInlineWoEdit((prev) => ({ ...prev, value: e.target.value }))}
-                          onBlur={() => commitInlineWoEdit()}
-                          onKeyDown={(e) => {
-                            e.stopPropagation()
-                            if (e.key === 'Enter' && !e.shiftKey) {
-                              e.preventDefault()
-                              commitInlineWoEdit()
-                            }
-                            if (e.key === 'Escape') setInlineWoEdit(null)
-                          }}
-                          className="w-full min-w-[210px] bg-slate-950 border border-emerald-400 rounded-lg px-2 py-1 text-xs text-white focus:outline-none"
-                        />
+                        <CanonicalMultilineInput variant="grid-cell" autoFocus value={inlineWoEdit.value} onChange={(val) => setInlineWoEdit((prev) => ({ ...prev, value: val }))} onSubmitEnter={() => commitInlineWoEdit()} onCancel={() => setInlineWoEdit(null)} onBlur={() => commitInlineWoEdit()} ariaLabel="Descripción del Trabajo" />
                       ) : row.description ? (
-                        <div className="text-xs text-slate-200 whitespace-pre-wrap leading-snug line-clamp-2 hover:line-clamp-none">
-                          <HighlightText text={row.description} query={searchQuery} />
-                        </div>
+                        <CanonicalMultilineCellPreview text={row.description} searchQuery={searchQuery} emptyLabel="" clampClass="line-clamp-2" label="Descripción del Trabajo" className="text-xs text-slate-200 whitespace-pre-wrap leading-snug" />
                       ) : (
                         <span className="text-amber-400/80 italic text-xs">Sin descripción cargada</span>
                       )}
