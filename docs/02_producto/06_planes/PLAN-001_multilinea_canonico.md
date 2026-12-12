@@ -4,6 +4,7 @@ Rama: `refactor/chasis-core-portable` · Skills: SKL-019, SKL-014, SKL-008, SKL-
 
 ## Decisiones aprobadas
 - `Ctrl+Enter` / `Shift+Enter` insertan `\n` en el cursor. `Enter` simple conserva la acción rápida (en grillas: guarda y baja una fila).
+- En grillas `CARGA_EDICION`, la celda mantiene tamaño fijo (cero crecimiento de ancho ni alto, cero desplazamiento de filas/columnas). En reposo se trunca en una línea; al acercar el puntero se abre una ventanita flotante en portal (`CanonicalMultilineCellPreview`, inspirada en `CanonicalOtBadge`) con todos los renglones; al hacer doble clic el editor (`CanonicalMultilineInput variant="grid-cell"`) también se abre en ventanita flotante en portal anclada sobre la celda.
 - Los saltos de línea se respetan en pantalla (`whitespace-pre-line`), PDF, Excel y WhatsApp.
 - Sin cambios de esquema: las columnas de texto libre son `TEXT` sin límite (verificado en `supabase/migrations`: `notes`, `observations`, `comments`, `description`, `message_body`, `alert_message`, `reason`, `review_reason`, `billing_notes`, `fixed_notes`, `direct_observations`, `specific_observations`, entre otras).
 
@@ -19,9 +20,10 @@ Rama: `refactor/chasis-core-portable` · Skills: SKL-019, SKL-014, SKL-008, SKL-
 
 ## Inventario A — Motor de grillas (Etapa 2)
 - Motor: `hooks/useSpreadsheetGrid.js`, `hooks/grid/useGridNavigation.js`. Con `isEditingInput` (`INPUT|SELECT|TEXTAREA`) la navegación ignora las teclas, por lo que `Shift+Enter` en edición no choca. Fuera de edición, `Shift+Enter` sigue moviendo hacia arriba (L229).
-- Consumidores (revisar el editor de celda de texto de cada uno):
-  `ComprasProveedoresPanel`, `useComprasPedidosState`, `GasTraceabilityGrid`, `PanolCatalogGrid`, `PanolMovimientosPanel`, `PersonalTarifarioPanel`, `usePersonalNominaActions`, `ShipsArmadoresPanel`, `ShipsBarcosPanel`, `ShipsEstadiasPanel`, `useLaborCargaGridState`, `pages/Terceros.jsx`, `pages/WorkOrders.jsx`.
-- Orden sugerido: Labor → Pañol → Compras → Buques → Personal → OTs → Terceros.
+- Consumidores (inventario empírico de los 14 consumidores):
+  - Con editor de texto libre en grilla (migran): **Labor** (`LaborLogsTableRow` + `LaborRowTrailingCells` · `notes`), **Pañol** (`PanolMovimientosPanel` · `notes`, `GasTraceabilityGrid` · `notes`), **Compras** (`ComprasRowCells` · `observations`, `ComprasProveedoresPanel` · `observations`), **OTs** (`WorkOrdersUnificadoPanel` · `description`), **Terceros** (`TercerosFilasPanel` · `direct_observations`).
+  - Excluidos (sin editor de texto libre en grilla): `PanolCatalogGrid` (nombre MAYÚSCULAS + numéricos), `ShipsArmadoresPanel`, `ShipsBarcosPanel`, `ShipsEstadiasPanel` (`stay.notes` solo lectura, ventanita hover opcional), `PersonalNominaRowCells` / `usePersonalNominaActions`, `PersonalTarifarioPanel`.
+- Orden: Labor → Pañol → Compras → Buques → Personal → OTs → Terceros.
 
 ## Inventario B — `<textarea>` crudos (Etapa 3, migrar todos)
 - 3a: `AdminMaterialPricingPolicyCard:232`, `AdminRolesMatrixPanel:1086,1099`, `AdminWorkflowTriggerModals:161`, `SilenceComplianceAlertModal:108`, `AiGovernancePanel:242,271`, `ComprasSettingsPanel:377,654`, `PartialDeliveryModal:139`, `CostControlClarificationModal:168`, `CanonicalRequestExpansionModal:124`
