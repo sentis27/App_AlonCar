@@ -191,3 +191,4 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/archivo/revision_planillas_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
 | docs/archivo/spec_tabla_de_tablas_v7_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
 | app/test-results/core-smokeCatalog-sgai-cor-3d85d-ores-JS-consola-ni-HTTP-400/error-context.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-12 | ninguno |
+| docs/02_producto/06_planes/PLAN-001_multilinea_canonico.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-12 | ninguno |
