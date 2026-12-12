@@ -1,7 +1,7 @@
 # Índice de Metadatos — App_AlonCar
 
 > **schema-version:** 1.1
-> **Última actualización:** 2026-12-09
+> **Última actualización:** 2026-12-12
 > **Propósito:** Tabla máquina para consumo exclusivo del Agente IA. Para navegación humana, usar `INDICE_CENTRAL.md`.
 
 ## Vocabularios Controlados
@@ -33,7 +33,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | Archivo | Tipo | Comportamiento-IA | Lectura | Fase | Estado | Última revisión | Depende de |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | README.md | portada | ninguno | primera-vez | transversal | activo | 2026-12-09 | INDICE_CENTRAL.md |
-| GEMINI.md | instrucciones-agente | auditar-reglas \| consultar-siempre | completo | transversal | activo | 2026-11-28 | ninguno |
+| GEMINI.md | instrucciones-agente | auditar-reglas \| consultar-siempre | completo | transversal | activo | 2026-12-12 | ninguno |
 | CLAUDE.md | instrucciones-agente | consultar-siempre | ignorar | transversal | activo | 2026-11-28 | GEMINI.md |
 | GUIA_ANTIGRAVITY.md | instrucciones-agente | ninguno | ignorar | transversal | deprecado | 2026-11-13 | GEMINI.md |
 | INDICE_CENTRAL.md | indice | consultar-siempre | completo | transversal | activo | 2026-12-09 | ninguno |
@@ -148,7 +148,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | .agents/skills/transversal/rtk/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-07-23 | INDICE_CENTRAL.md |
 | .agents/skills/transversal/session-audit/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-28 | INDICE_CENTRAL.md |
 | .agents/skills/transversal/control-calidad-entrega/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
-| .agents/skills/transversal/planificacion-por-etapas/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
+| .agents/skills/transversal/planificacion-por-etapas/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-12 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/ingenieria-codigo-senior/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/ergonomia-flujo-visual-senior/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/data-grid-poweruser/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
@@ -190,3 +190,4 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/archivo/plan_desarrollo_aloncar_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
 | docs/archivo/revision_planillas_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
 | docs/archivo/spec_tabla_de_tablas_v7_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
+| app/test-results/core-smokeCatalog-sgai-cor-3d85d-ores-JS-consola-ni-HTTP-400/error-context.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-12 | ninguno |

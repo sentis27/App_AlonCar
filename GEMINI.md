@@ -11,7 +11,8 @@ Fuente Única de Verdad; aplicar en **cada turno**.
 ## 1. Sesión, Regla de Oro y Seguridad
 - **Inicio:** `git pull`; validar `version` vs `main` (si difiere, frenar); revisar `INDICE_PLANILLAS.md` / `workflows/_meta/INDEX.md` si aplica.
 - **Regla de Oro:** prohibido crear/editar sin mostrar propuesta y esperar aprobación explícita.
-- **Higiene (`0` tok):** al cerrar correr `sync:meta` + `check:hygiene` (`app/`); sugerir **chat nuevo** tras `push` o cerca de `~70k–80k` tok.
+- **Higiene (`0` tok):** al cerrar correr `sync:meta` + `check:hygiene` (`app/`); sugerir **chat nuevo** tras `push` o cerca de `~70k–80k` tok; **obligatorio** tras cada subetapa.
+- **Plan vigente** (`docs/02_producto/06_planes/PLAN-NNN`): `SKL-008`; mantener `git pull`/`version`; descubrir solo lo de la subetapa.
 - **Seguridad:** cero credenciales/tokens en texto plano (`docs/01_infraestructura/03_seguridad_credenciales.md`).
 
 ## 2. Core `sgai-core` — Router (`SKL-016`) y Pipeline (F1–F4)

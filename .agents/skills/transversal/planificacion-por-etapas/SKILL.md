@@ -54,19 +54,37 @@ Cada etapa declara en una frase **por qué va en esa posición**. Esto hace tran
 1. **Inventario (`T1…Tn`):** numerar todos los pedidos del usuario y los arrastrados.
 2. **Clasificación:** asignar a cada tarea su Capa (`0` a `4`) y los archivos afectados.
 3. **Armado de etapas:** agrupar tareas según correlación y riesgo (P4).
-4. **Presentación y Ejecución Dinámica:** Mostrar la tabla del plan. 
-   - **Fast-Track:** Si todas las tareas pedidas tienen alta correlación y caben en la Etapa 1 sin cruzar dependencias complejas, presenta el plan e inicia la ejecución de la Etapa 1 **inmediatamente sin esperar autorización**.
-   - **Freno por Riesgo:** Si el plan requiere 2 o más etapas porque toca múltiples capas, presenta la tabla y **detente** a esperar autorización antes de codificar la Etapa 1.
+4. **Persistencia:** si hay 2 o más tareas o subetapas, guardar el plan como archivo físico `docs/02_producto/06_planes/PLAN-NNN-nombre.md` y correr `sync:meta` (el plan no vive solo en el chat). Una única subetapa no genera archivo.
+5. **Presentación y Ejecución:**
+   - **Fast-Track:** solo si todo el plan es **una única subetapa**: presentar e iniciar sin esperar autorización.
+   - **Con 2 o más subetapas:** presentar el plan, **detenerse** y esperar autorización. Tras aprobar, ejecutar **solo la subetapa 1.1**.
 
 ---
 
-## 3. Formato obligatorio de la tabla del plan
+## 2b. Una subetapa por chat (regla obligatoria)
+
+- P4 define qué tareas forman **una subetapa**. Cada subetapa se ejecuta en **un chat independiente**; jamás se encadenan dos en la misma conversación (ni con Fast-Track).
+- **Cierre de subetapa (en orden):** (1) compuerta `SKL-007`; (2) actualizar el plan: Estado `[x]`, evidencia, commit, decisiones nuevas y "Próxima subetapa"; (3) `sync:meta` + `check:hygiene`; (4) entregar el prompt de traspaso y pedir **cerrar el chat**.
+- **Prompt de traspaso (generado siempre, corto):**
+  > *Ejecutá la subetapa N.M de `docs/02_producto/06_planes/PLAN-NNN-nombre.md`. Leé solo ese plan y los archivos de esa subetapa; no hagas descubrimiento general. Hacé el inicio de `GEMINI.md` (`git pull`, `version`). Al terminar: actualizá el plan y dame el prompt siguiente.*
+- **Arranque con plan vigente:** leer el plan y solo los archivos/tablas de la subetapa. Si el estado real (Git, `version`, archivos) no coincide con el plan, frenar y avisar.
+- **Subetapa incompleta:** queda `[~]`. El chat nuevo corre primero `git status -s` y `git log -n 3 --oneline`, compara con el plan, limpia o retoma lo incompleto y recién entonces continúa esa subetapa.
+
+---
+
+## 3. Formato obligatorio del plan (tablero maestro)
 
 ```markdown
-### Plan de Ejecución por Etapas (SKL-008)
-
-| Etapa | Tareas incluidas | Capa | Archivos / Tablas afectados | Por qué va en este orden | Criterio de cierre (SKL-007) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Etapa 1** | T1, T2 | Capa X | ... | ... | ... |
-| **Etapa 2** | T3, T4 | Capa Y | ... | ... | ... |
+# PLAN-NNN — Nombre
+## 1. Objetivo y alcance
+## 2. Decisiones de negocio y técnicas confirmadas
+## 3. Dependencias y restricciones
+## 4. Tablero
+| Sub | Tareas | Capa | Archivos / Tablas | Por qué en este orden | Criterio de cierre (SKL-007) | Estado `[ ]/[~]/[x]` | Evidencia | Commit |
+| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :--- | :--- |
+| **1.1** | T1, T2 | Capa X | ... | ... | ... | `[ ]` | | |
+| **1.2** | T3 | Capa Y | ... | ... | ... | `[ ]` | | |
+## 5. Próxima subetapa: 1.1 — nombre
 ```
+
+Para planes de una sola subetapa en el chat se usa la misma tabla sin guardar archivo.
