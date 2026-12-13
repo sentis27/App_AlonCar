@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Megaphone, X, Send, AlertTriangle } from 'lucide-react'
 import CanonicalVoiceDictationButton from './CanonicalVoiceDictationButton.jsx'
+import CanonicalMultilineInput from './CanonicalMultilineInput.jsx'
 
 /**
  * Modal canónico unificado (SKL-012 / SKL-019) para disparar una solicitud de
@@ -121,13 +122,15 @@ export default function CanonicalRequestExpansionModal({
                 size="xs"
               />
             </div>
-            <textarea
-              rows={4}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={4}
+              maxHeight={144}
               autoFocus
               value={noteText}
-              onChange={(e) => setNoteText(e.target.value)}
+              onChange={setNoteText}
               placeholder="Ej: Detallar zona del casco, kilos reemplazados, válvulas recorridas o trabajos adicionales realizados..."
-              className="w-full bg-slate-950 border border-slate-700 focus:border-orange-400 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none"
+              className="w-full bg-slate-950 focus:border-orange-400 rounded-xl p-3"
             />
           </div>
 
