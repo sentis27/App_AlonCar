@@ -11,6 +11,7 @@ import CanonicalZone3Toolbar from '../canonical/CanonicalZone3Toolbar'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import { extractTextFromPdf } from '../../lib/pdfTextExtractor'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export function UploadDocModal({ order, supplier, onClose, onSuccess }) {
   const [pendingDocs, setPendingDocs] = useState([
@@ -156,13 +157,7 @@ export function UploadDocModal({ order, supplier, onClose, onSuccess }) {
 
                 <div>
                   <label className="block text-slate-400 mb-1 font-semibold">Descripción Breve</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: Presupuesto Tubos, Ficha Acero Naval..."
-                    value={row.description}
-                    onChange={(e) => handleChangeRow(row.id, 'description', e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-cyan-500"
-                  />
+                  <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} placeholder="Ej: Presupuesto Tubos, Ficha Acero Naval..." value={row.description} onChange={(val) => handleChangeRow(row.id, 'description', val)} className="w-full p-2 focus:border-cyan-500" />
                 </div>
               </div>
             ))}
@@ -301,12 +296,7 @@ export function DocActionModal({ doc, onClose, onSuccess }) {
 
             <div>
               <label className="block text-slate-400 mb-1 font-semibold">Descripción</label>
-              <input
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white focus:outline-none focus:border-cyan-500"
-              />
+              <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={description} onChange={setDescription} className="w-full bg-slate-950 border-slate-800 p-2 focus:border-cyan-500" />
             </div>
 
             <button

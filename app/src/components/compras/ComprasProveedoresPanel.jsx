@@ -204,7 +204,7 @@ export function SupplierModal({ supplier, onClose, onSuccess }) {
           </div>
           <div className="md:col-span-2">
             <label className="block text-slate-400 text-[11px] mb-1 font-semibold">Observaciones / Horarios de Atención</label>
-            <input type="text" value={observations} onChange={(e) => setObservations(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-cyan-400" placeholder="Horarios, comisionista habitual, descuentos pactados..." />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={76} value={observations} onChange={setObservations} placeholder="Horarios, comisionista habitual, descuentos pactados..." className="w-full bg-slate-950" />
           </div>
         </div>
       </CanonicalStepperStep>

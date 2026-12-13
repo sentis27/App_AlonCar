@@ -12,6 +12,7 @@ import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithH
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import { COMPRAS_ORDER_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export default function OrderFormModal({
   order,
@@ -389,13 +390,7 @@ export default function OrderFormModal({
                 </div>
               </div>
 
-              <input
-                type="text"
-                placeholder="Observaciones de este material (medida específica, espesor, aclaración para proveedor)..."
-                value={it.observations}
-                onChange={(e) => handleItemChange(idx, 'observations', e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-slate-300 placeholder-slate-600 focus:outline-none focus:border-cyan-400"
-              />
+              <CanonicalMultilineInput variant="field" minRows={1} maxHeight={72} value={it.observations} onChange={(val) => handleItemChange(idx, 'observations', val)} placeholder="Observaciones de este material (medida específica, espesor, aclaración para proveedor)..." className="w-full bg-slate-950 border-slate-800 py-1 text-[11px] text-slate-300 placeholder:text-slate-600" />
             </div>
           ))}
         </div>
