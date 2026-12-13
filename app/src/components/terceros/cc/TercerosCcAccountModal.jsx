@@ -8,6 +8,7 @@ import { Wallet, Save } from 'lucide-react'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../../canonical/CanonicalStepperModal'
 import { TERCEROS_CC_ACCOUNT_STEP_HELP } from '../../../lib/businessHelpRegistry'
 import { getTodayArIso } from '../../../lib/dateTimeCanonical'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
 
 const INPUT_CLS = 'w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400'
 
@@ -171,12 +172,14 @@ export default function TercerosCcAccountModal({
           </div>
           <div className="sm:col-span-2">
             <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Notas de Cuenta</label>
-            <input
-              type="text"
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={1}
+              maxHeight={112}
               value={formData.notes}
-              onChange={(e) => setFormData((p) => ({ ...p, notes: e.target.value }))}
+              onChange={(val) => setFormData((p) => ({ ...p, notes: val }))}
               placeholder="Ej. Acuerdos especiales, condiciones de pago..."
-              className={INPUT_CLS}
+              className="w-full bg-slate-950 focus:border-emerald-400"
             />
           </div>
         </div>

@@ -14,6 +14,7 @@ import {
   resolveLatestDollarRate,
 } from '../../../lib/prcRegistryRules'
 import TercerosPrcConfirmStep from './TercerosPrcConfirmStep'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
 
 const INPUT_CLS =
   'w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400'
@@ -238,7 +239,7 @@ export default function TercerosPrcIssueModal({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Descripción del Trabajo Presupuestado *</label>
-              <textarea rows={2} value={formData.description} onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))} placeholder="Detalle claro del alcance del presupuesto..." className={INPUT_CLS} />
+              <CanonicalMultilineInput variant="field" minRows={2} maxHeight={144} value={formData.description} onChange={(val) => setFormData((p) => ({ ...p, description: val }))} placeholder="Detalle claro del alcance del presupuesto..." className="w-full bg-slate-950 rounded-xl px-3 py-2 focus:border-amber-400" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -257,7 +258,7 @@ export default function TercerosPrcIssueModal({
               {isEdit && (
                 <div><label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Estado</label><select value={formData.status} onChange={(e) => setFormData((p) => ({ ...p, status: e.target.value }))} className={INPUT_CLS}><option value="ACTIVO">ACTIVO</option><option value="TERMINADO">TERMINADO</option></select></div>
               )}
-              <div className={isEdit ? 'sm:col-span-2' : 'sm:col-span-3'}><label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Observaciones</label><input type="text" value={formData.observations} onChange={(e) => setFormData((p) => ({ ...p, observations: e.target.value }))} placeholder="Notas internas..." className={INPUT_CLS} /></div>
+              <div className={isEdit ? 'sm:col-span-2' : 'sm:col-span-3'}><label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Observaciones</label><CanonicalMultilineInput variant="field" minRows={1} maxHeight={96} value={formData.observations} onChange={(val) => setFormData((p) => ({ ...p, observations: val }))} placeholder="Notas internas..." className="w-full bg-slate-950 rounded-xl px-3 py-2 focus:border-amber-400" /></div>
             </div>
 
             {errorMsg && <div className="p-2.5 rounded-lg bg-rose-950/70 border border-rose-500/50 text-rose-200 font-semibold">{errorMsg}</div>}

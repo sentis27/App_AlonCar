@@ -9,6 +9,7 @@ import { SlidersHorizontal, FilePlus2, Save, Plus } from 'lucide-react'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../../canonical/CanonicalStepperModal'
 import { TERCEROS_CC_RATE_STEP_HELP, TERCEROS_CC_MANUAL_ENTRY_STEP_HELP } from '../../../lib/businessHelpRegistry'
 import { getTodayArIso, formatDateAr } from '../../../lib/dateTimeCanonical'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
 
 const INPUT_CLS = 'w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400'
 
@@ -103,7 +104,7 @@ export function TercerosCcRateHistoryModal({
           </div>
           <div>
             <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Motivo / Acuerdo</label>
-            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej. Actualización quincenal" className={INPUT_CLS} />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={96} value={notes} onChange={setNotes} placeholder="Ej. Actualización quincenal" className="w-full bg-slate-950 focus:border-sky-400" />
           </div>
         </div>
       </CanonicalStepperStep>
@@ -223,8 +224,8 @@ export function TercerosCcManualEntryModal({
           </label>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input type="text" value={formData.special_rate_reason} onChange={(e) => setFormData((p) => ({ ...p, special_rate_reason: e.target.value }))} placeholder="Motivo tarifa especial (si aplica)" className={INPUT_CLS} />
-          <input type="text" value={formData.description} onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))} placeholder="Descripción del trabajo / observación" className={INPUT_CLS} />
+          <CanonicalMultilineInput variant="field" minRows={1} maxHeight={96} value={formData.special_rate_reason} onChange={(val) => setFormData((p) => ({ ...p, special_rate_reason: val }))} placeholder="Motivo tarifa especial (si aplica)" className="w-full bg-slate-950 focus:border-sky-400" />
+          <CanonicalMultilineInput variant="field" minRows={1} maxHeight={96} value={formData.description} onChange={(val) => setFormData((p) => ({ ...p, description: val }))} placeholder="Descripción del trabajo / observación" className="w-full bg-slate-950 focus:border-sky-400" />
         </div>
       </CanonicalStepperStep>
     </CanonicalStepperModal>

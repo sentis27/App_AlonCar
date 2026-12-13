@@ -10,6 +10,7 @@ import { TERCEROS_CC_PAYMENT_STEP_HELP } from '../../../lib/businessHelpRegistry
 import { getTodayArIso } from '../../../lib/dateTimeCanonical'
 import { getDollarRateForDate } from '../../../lib/tercerosConstants'
 import { computePaymentNetUsd } from '../../../lib/thirdPartyCcEngine'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
 
 const INPUT_CLS = 'w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400'
 
@@ -242,12 +243,14 @@ export default function TercerosCcPaymentModal({
 
         <div>
           <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Observaciones</label>
-          <input
-            type="text"
+          <CanonicalMultilineInput
+            variant="field"
+            minRows={1}
+            maxHeight={112}
             value={formData.observations}
-            onChange={(e) => setFormData((p) => ({ ...p, observations: e.target.value }))}
+            onChange={(val) => setFormData((p) => ({ ...p, observations: val }))}
             placeholder="Ej. Pagado con 4 E-Cheqs / Remito Pañol / Mecanizado polea..."
-            className={INPUT_CLS}
+            className="w-full bg-slate-950 focus:border-emerald-400"
           />
         </div>
       </CanonicalStepperStep>

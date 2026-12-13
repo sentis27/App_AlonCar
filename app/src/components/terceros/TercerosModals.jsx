@@ -26,6 +26,7 @@ import CanonicalOtBadge from '../canonical/CanonicalOtBadge.jsx'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge.jsx'
 import CanonicalPrcConfirmModal from '../canonical/CanonicalPrcConfirmModal.jsx'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import { PRC_BUSINESS_RULE_NOTICE } from '../../schemas/prcRegistry.schema.js'
 import { buildPrcLookupMaps, formatPrcNumberLabel, isEligibleContractorForPrc, resolvePrcForThirdPartyService } from '../../lib/prcRegistryRules.js'
 import { issueAndSaveServicePrcModalService } from '../../services/prcIntegrationService.js'
@@ -724,17 +725,19 @@ export function TercerosModalsContainer({
                   Técnica
                 </span>
               </label>
-              <input
-                type="text"
+              <CanonicalMultilineInput
+                variant="field"
+                minRows={1}
+                maxHeight={128}
                 placeholder="Describa el trabajo realizado por el contratista en la obra..."
                 value={formData.direct_observations}
-                onChange={(e) => setFormData((prev) => ({ ...prev, direct_observations: e.target.value }))}
-                className="w-full bg-slate-950/90 border border-sky-500/50 rounded-lg px-2.5 py-1.5 text-sky-100 placeholder-sky-300/40 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/40 text-xs"
+                onChange={(val) => setFormData((prev) => ({ ...prev, direct_observations: val }))}
+                className="w-full bg-slate-950/90 border-sky-500/50 text-sky-100 placeholder:text-sky-300/40 focus:border-sky-400 focus:ring-1 focus:ring-sky-400/40"
               />
             </div>
             <div className="p-2.5 flex flex-col justify-center">
               <label className="block font-semibold text-slate-400 text-[11px] mb-1.5">Observaciones Específicas (Admin / Reclamo Facturas)</label>
-              <input type="text" placeholder="Notas contables, reclamos pendientes, condiciones de pago..." value={formData.specific_observations} onChange={(e) => setFormData((prev) => ({ ...prev, specific_observations: e.target.value }))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-cyan-400 text-xs" />
+              <CanonicalMultilineInput variant="field" minRows={1} maxHeight={128} placeholder="Notas contables, reclamos pendientes, condiciones de pago..." value={formData.specific_observations} onChange={(val) => setFormData((prev) => ({ ...prev, specific_observations: val }))} className="w-full bg-slate-950" />
             </div>
           </div>
         </CanonicalStepperStep>
@@ -795,7 +798,7 @@ export function TercerosModalsContainer({
               </div>
               <div className="md:col-span-2">
                 <label className="block font-semibold text-slate-400 text-[11px] mb-1">Constancia / Motivo del Pase</label>
-                <input type="text" value={evolutionForm.evolution_notes} onChange={(e) => setEvolutionForm((prev) => ({ ...prev, evolution_notes: e.target.value }))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none" />
+                <CanonicalMultilineInput variant="field" minRows={1} maxHeight={96} value={evolutionForm.evolution_notes} onChange={(val) => setEvolutionForm((prev) => ({ ...prev, evolution_notes: val }))} className="w-full bg-slate-950" />
               </div>
             </div>
           </CanonicalStepperStep>
@@ -845,7 +848,7 @@ export function TercerosModalsContainer({
               </div>
               <div className="md:col-span-7">
                 <label className="block font-semibold text-slate-400 text-[11px] mb-1">Notas u Observaciones del Jefe de Obra</label>
-                <input type="text" autoFocus placeholder="Detalle de inspección dimensional, prueba hidráulica, ensayo o inconformidad..." value={auditForm.audit_notes} onChange={(e) => setAuditForm((prev) => ({ ...prev, audit_notes: e.target.value }))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white text-xs focus:outline-none focus:border-cyan-400" />
+                <CanonicalMultilineInput variant="field" minRows={1} maxHeight={128} autoFocus placeholder="Detalle de inspección dimensional, prueba hidráulica, ensayo o inconformidad..." value={auditForm.audit_notes} onChange={(val) => setAuditForm((prev) => ({ ...prev, audit_notes: val }))} className="w-full bg-slate-950 py-2" />
               </div>
             </div>
           </CanonicalStepperStep>

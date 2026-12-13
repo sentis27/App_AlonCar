@@ -9,6 +9,7 @@ import { FileCheck, X, Save, AlertTriangle } from 'lucide-react'
 import { VOUCHER_TYPES } from '../../lib/tercerosConstants.js'
 import { validateVoucherCrossChange } from '../../lib/tercerosGovernanceRules.js'
 import { changeVoucherWithAuditService } from '../../services/tercerosPrcSyncService.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const NON_PRC_VOUCHERS = VOUCHER_TYPES.filter((v) => v.code !== 'PRC')
 const INPUT_CLS = 'w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400'
@@ -125,13 +126,15 @@ export default function TercerosVoucherCrossChangeModal({
 
           <div>
             <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Motivo / Nota para Auditoría</label>
-            <input
-              type="text"
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={1}
+              maxHeight={96}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={setNotes}
               onBlur={() => {}}
               placeholder="Ej: Llegó factura oficial o corrección de remito..."
-              className={INPUT_CLS}
+              className="w-full bg-slate-950 rounded-xl px-3 py-2"
             />
           </div>
 
