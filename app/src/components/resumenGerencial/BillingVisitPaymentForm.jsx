@@ -3,6 +3,7 @@ import { CheckCircle2, X } from 'lucide-react'
 import { SHIP_VISIT_PAYMENT_CURRENCIES, SHIP_VISIT_PAYMENT_METHODS } from '../../schemas/shipVisits.schema.js'
 import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
 import { saveVisitPaymentWithReceiptService } from '../../services/shipVisitCollectionsService.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const METHOD_LABELS = { TRANSFERENCIA: 'Transferencia', EFECTIVO: 'Efectivo', CHEQUE: 'Cheque', OTRO: 'Otro' }
 
@@ -159,7 +160,16 @@ export default function BillingVisitPaymentForm({
         </label>
         <label className="space-y-1">
           <span className="text-[10px] font-bold text-slate-400 uppercase block">Observaciones</span>
-          <input type="text" placeholder="Nota de pago / banco..." value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => setFormError('')} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-100" />
+          <CanonicalMultilineInput
+            variant="field"
+            minRows={1}
+            maxHeight={96}
+            placeholder="Nota de pago / banco..."
+            value={notes}
+            onChange={setNotes}
+            onBlur={() => setFormError('')}
+            className="w-full px-2 text-slate-100"
+          />
         </label>
       </div>
 

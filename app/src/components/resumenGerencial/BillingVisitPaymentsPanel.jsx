@@ -12,6 +12,7 @@ import {
 } from '../../services/shipVisitCollectionsService.js'
 import BillingVisitPaymentForm from './BillingVisitPaymentForm.jsx'
 import BillingVisitPaymentRowList from './BillingVisitPaymentRowList.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const fmtUsd = (n) => (Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const VISIT_STATUS_BADGE = {
@@ -237,7 +238,16 @@ export default function BillingVisitPaymentsPanel({
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <input type="text" placeholder="Nota final de cierre (opcional)..." value={closeNotes} onChange={(e) => setCloseNotes(e.target.value)} onBlur={() => setCloseNotes((s) => s.trimStart())} className="flex-1 min-w-[200px] bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-slate-100" />
+                    <CanonicalMultilineInput
+                      variant="field"
+                      minRows={1}
+                      maxHeight={96}
+                      placeholder="Nota final de cierre (opcional)..."
+                      value={closeNotes}
+                      onChange={setCloseNotes}
+                      onBlur={() => setCloseNotes((s) => s.trimStart())}
+                      className="flex-1 min-w-[200px] bg-slate-950 py-1 text-slate-100"
+                    />
                     <button type="button" disabled={busyId === effectiveVisit.id} onClick={handleCloseVisit} className="inline-flex items-center gap-1 px-3 py-1 rounded-lg font-black bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"><CheckCircle2 className="w-3.5 h-3.5" /> Confirmar COBRADO_CERRADO</button>
                     <button type="button" onClick={() => setConfirmCloseId('')} className="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-300 cursor-pointer">Cancelar</button>
                   </div>

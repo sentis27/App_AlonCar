@@ -3,6 +3,7 @@ import { GripVertical, Plus, Trash2 } from 'lucide-react'
 import { SHEET_COLS_CLASS as SHEET_COLS, formatMoneyClean } from '../../lib/billingSheetMath'
 import { extractBlockHeadingText, normalizeBillingLineItems } from '../../lib/billingLineItemsHelper'
 import { InlineNumberCell, InlineQtyCell } from './BillingSheetFrameParts'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 function InlineLineTextCell({ value, isNote = false, fontSizePx = 12, compact = false, onCommit }) {
   const [editing, setEditing] = useState(false)
@@ -21,17 +22,16 @@ function InlineLineTextCell({ value, isNote = false, fontSizePx = 12, compact = 
 
   if (editing) {
     return (
-      <textarea
-        rows={Math.min(5, Math.max(2, Math.ceil((draft.length || 40) / 56)))}
+      <CanonicalMultilineInput
+        variant="sheet"
+        minRows={2}
+        maxHeight={180}
         autoFocus
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={setDraft}
         onBlur={() => commit()}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') { e.preventDefault(); commit() }
-        }}
+        onCancel={() => commit()}
         style={{ fontSize: `${fontSizePx}px`, lineHeight: 1.35 }}
-        className="w-full bg-white text-slate-950 border border-sky-500 rounded px-1.5 py-0.5 outline-none resize-y font-sans"
       />
     )
   }

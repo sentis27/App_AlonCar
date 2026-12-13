@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { AlertTriangle, CheckCircle2, FileWarning, Lock, Rocket, ShieldAlert, X } from 'lucide-react'
 import { formatUsd } from '../../lib/drydockCatalogConstants'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const QUICK_ASSUMED_NOTE = 'Valores pendientes supuestos en tarifa de cobro / remito comercial.'
 
@@ -126,13 +127,15 @@ function PreSendReviewBody({ ship, visit, budgetNumber, grandTotal, checklist, s
                 Usar: &quot;Valores pendientes supuestos en tarifa de cobro&quot;
               </button>
             </div>
-            <textarea
-              rows={2}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={2}
+              maxHeight={144}
               value={clarificationNote}
-              onChange={(e) => setClarificationNote(e.target.value)}
+              onChange={setClarificationNote}
               onBlur={() => setClarificationNote((s) => s.trim())}
               placeholder="Ej.: Costo de tornería supuesto en US$ 1.200 hasta llegada de factura física..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+              className="w-full bg-slate-950 rounded-xl px-3 py-2"
             />
           </div>
         )}

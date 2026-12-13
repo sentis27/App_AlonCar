@@ -8,6 +8,8 @@ const BASE =
 const VARIANT_CLASS = {
   field: BASE,
   chat: BASE,
+  sheet:
+    'w-full bg-white text-slate-950 border border-sky-500 rounded px-1.5 py-0.5 focus:outline-none overflow-y-auto resize-none font-sans leading-snug',
   'grid-cell':
     'w-full bg-slate-950 border border-cyan-500 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none overflow-y-auto resize-none leading-tight',
 }
@@ -38,6 +40,7 @@ export default function CanonicalMultilineInput({
   required = false,
   autoFocus = false,
   className = '',
+  style,
   title = 'Ctrl + Enter o Shift + Enter para hacer un salto de renglón',
   ariaLabel,
   id,
@@ -153,6 +156,7 @@ export default function CanonicalMultilineInput({
       onChange={(e) => onChange?.(e.target.value)}
       onKeyDown={handleKeyDown}
       onBlur={() => handleBlur()}
+      style={style}
       className={textareaClass}
     />
   )
