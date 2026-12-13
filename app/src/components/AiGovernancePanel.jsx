@@ -11,6 +11,7 @@ import {
   tabulateCrewMessage
 } from '../lib/aiLaborEngine'
 import { getTodayArIso, formatDateTimeAr } from '../lib/dateTimeCanonical'
+import CanonicalMultilineInput from './canonical/CanonicalMultilineInput.jsx'
 
 const SAMPLE =
   'Luciano Tritón reguillas cuvierta protección de bacha y colocación de parrilla andres y diego soldadura parches trancalin don Antonio 9hr franco y enzo higinio subir portones y matafuego vuoso 2hr 2hr maniobra para prueba navegación  5 hr en don Antonio bodega sacar porurietano y comentando'
@@ -239,12 +240,7 @@ export default function AiGovernancePanel() {
           ))}
         </div>
         <p className="text-[11px] text-slate-400">{draft.description}</p>
-        <textarea
-          rows={14}
-          value={draft.prompt_template || ''}
-          onChange={(e) => setDraft({ ...draft, prompt_template: e.target.value })}
-          className={`${inputCls} font-mono leading-relaxed`}
-        />
+        <CanonicalMultilineInput variant="field" minRows={14} maxHeight={360} value={draft.prompt_template || ''} onChange={(val) => setDraft({ ...draft, prompt_template: val })} className="w-full bg-slate-950 rounded-xl px-3 py-2 focus:border-primary font-mono leading-relaxed" />
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -268,12 +264,7 @@ export default function AiGovernancePanel() {
         <h3 className="text-xs uppercase tracking-wider font-bold text-primary flex items-center gap-2">
           <Play className="w-4 h-4" /> Sandbox de Prueba (no guarda horas)
         </h3>
-        <textarea
-          rows={3}
-          value={sandboxText}
-          onChange={(e) => setSandboxText(e.target.value)}
-          className={`${inputCls} font-mono`}
-        />
+        <CanonicalMultilineInput variant="field" minRows={3} maxHeight={144} value={sandboxText} onChange={setSandboxText} className="w-full bg-slate-950 rounded-xl px-3 py-2 focus:border-primary font-mono" />
         <button
           type="button"
           disabled={running}

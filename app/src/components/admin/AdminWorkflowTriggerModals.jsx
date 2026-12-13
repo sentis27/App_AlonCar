@@ -4,6 +4,7 @@ import { DYNAMIC_ROLE_VISIT_FOREMAN, WORKFLOW_ACTION_TYPES, WORKFLOW_TRIGGER_EVE
 import { TRIGGER_EVENT_LABELS } from '../../lib/shipVisitsEngine.js'
 import { formatDateTimeAr } from '../../lib/dateTimeCanonical.js'
 import { createWorkflowTriggerActionService } from '../../services/workflowTriggersService.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const ACTION_TYPE_LABELS = {
   ALERT_REASSIGN_FOREMAN: 'Alerta Confirmar/Reasignar Jefe',
@@ -158,13 +159,15 @@ export function CreateWorkflowActionModal({ initialTriggerEvent, roles = [], req
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Descripción / Instrucción operativa</label>
-            <textarea
-              rows={2}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={2}
+              maxHeight={112}
               value={form.description}
-              onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+              onChange={(val) => setForm((p) => ({ ...p, description: val }))}
               onBlur={() => setForm((p) => ({ ...p, description: (p.description || '').trim() }))}
               placeholder="Detalle visible de la tarea..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+              className="w-full bg-slate-950 rounded-xl px-3 py-2"
             />
           </div>
 

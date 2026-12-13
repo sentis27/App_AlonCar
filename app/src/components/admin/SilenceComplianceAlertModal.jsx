@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { VolumeX, X, AlertTriangle } from 'lucide-react'
 import { silenceComplianceAlertWithReasonService } from '../../services/whatsappComplianceService.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const PRESET_REASONS = [
   'Dato cargado o verificado por fuera del sistema',
@@ -105,13 +106,15 @@ export default function SilenceComplianceAlertModal({ isOpen, alertItem, actorNa
             <label className="text-xs font-bold text-slate-200 block">
               Justificación obligatoria de cierre / apagado <span className="text-rose-400">*</span>
             </label>
-            <textarea
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Explicá por qué se apaga esta alerta sin resolver el dato origen..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-500 px-3 py-2 text-xs text-white focus:outline-none"
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={120}
               autoFocus
+              value={reason}
+              onChange={setReason}
+              placeholder="Explicá por qué se apaga esta alerta sin resolver el dato origen..."
+              className="w-full rounded-xl bg-slate-950 px-3 py-2 focus:border-cyan-500"
             />
           </div>
 

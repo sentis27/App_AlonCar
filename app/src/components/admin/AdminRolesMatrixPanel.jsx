@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import CanonicalZone3Toolbar from '../canonical/CanonicalZone3Toolbar.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import { NAVIGATION_MODULES } from '../../lib/navigationCatalog.js'
 import {
   ROLE_PERMISSION_PRESETS,
@@ -1083,26 +1084,14 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
                         <label className="text-[11px] font-bold text-slate-300 block mb-1">
                           Misión Principal del Puesto (Propósito Fundamental)
                         </label>
-                        <textarea
-                          rows={2}
-                          value={roleForm.job_mission}
-                          onChange={(e) => setRoleForm({ ...roleForm, job_mission: e.target.value })}
-                          placeholder="ej. Conducir las operaciones y producción en astillero, acordar tarifas quincenales y coordinar la ejecución técnica de obras navales."
-                          className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-400 leading-relaxed"
-                        />
+                        <CanonicalMultilineInput variant="field" minRows={2} maxHeight={96} value={roleForm.job_mission} onChange={(val) => setRoleForm({ ...roleForm, job_mission: val })} placeholder="ej. Conducir las operaciones y producción en astillero, acordar tarifas quincenales y coordinar la ejecución técnica de obras navales." className="w-full rounded-xl text-slate-200 focus:border-indigo-400 leading-relaxed" />
                       </div>
 
                       <div>
                         <label className="text-[11px] font-bold text-slate-300 block mb-1">
                           Responsabilidades y Tareas Clave (una por línea)
                         </label>
-                        <textarea
-                          rows={3}
-                          value={roleForm.key_responsibilities}
-                          onChange={(e) => setRoleForm({ ...roleForm, key_responsibilities: e.target.value })}
-                          placeholder="Escribí una tarea o responsabilidad por línea:&#10;• Negociación de valores hora con contratistas&#10;• Fijación de la paritaria testigo del astillero&#10;• Autorización de órdenes de trabajo"
-                          className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-400 font-mono leading-relaxed"
-                        />
+                        <CanonicalMultilineInput variant="field" minRows={3} maxHeight={120} value={roleForm.key_responsibilities} onChange={(val) => setRoleForm({ ...roleForm, key_responsibilities: val })} placeholder="Escribí una tarea o responsabilidad por línea:&#10;• Negociación de valores hora con contratistas&#10;• Fijación de la paritaria testigo del astillero&#10;• Autorización de órdenes de trabajo" className="w-full rounded-xl text-slate-200 focus:border-indigo-400 font-mono leading-relaxed" />
                       </div>
                     </div>
                   </div>

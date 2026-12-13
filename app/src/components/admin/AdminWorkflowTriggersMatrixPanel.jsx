@@ -9,6 +9,7 @@ import {
   transferWorkflowTasksService,
 } from '../../services/workflowTriggersService.js'
 import { CreateWorkflowActionModal, WorkflowHandoffsHistoryModal } from './AdminWorkflowTriggerModals.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export default function AdminWorkflowTriggersMatrixPanel() {
   const { profile, user } = useAuth()
@@ -152,7 +153,7 @@ export default function AdminWorkflowTriggersMatrixPanel() {
             <option value={DYNAMIC_ROLE_VISIT_FOREMAN}>Jefe de Obra Vigente (Dinámico)</option>
             {(catalog.roles || []).map((r) => <option key={r.role_key} value={r.role_key}>{r.holder_name || r.role_key} · {r.role_title}</option>)}
           </select>
-          <input type="text" value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} onBlur={() => setHandoffReason((v) => v.trim())} placeholder="Motivo cesión..." className="w-36 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          <CanonicalMultilineInput variant="field" minRows={1} maxHeight={64} value={handoffReason} onChange={setHandoffReason} onBlur={() => setHandoffReason((v) => v.trim())} placeholder="Motivo cesión..." className="w-36" />
           <button type="button" disabled={busyTransfer || selectedIds.length === 0 || !handoffRoleKey} onClick={handleTransferSelected} className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-xs font-black inline-flex items-center gap-1 cursor-pointer">
             <ArrowLeftRight className="w-3.5 h-3.5" /><span>{busyTransfer ? 'Cediendo...' : `Ceder (${selectedIds.length})`}</span>
           </button>
