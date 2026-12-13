@@ -5,6 +5,7 @@ import { buildStandardShipWorkOrdersCatalog, findDuplicateOtNameConflict } from 
 import { fetchWorkOrderTransferSummaryService } from '../../lib/workOrderSummaryService'
 import { separateWorkItemService } from '../../lib/workOrdersService'
 import WorkOrderCostPreviewBox from './WorkOrderCostPreviewBox'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export default function WorkOrderSeparateModal({
   separatingRow,
@@ -252,13 +253,15 @@ export default function WorkOrderSeparateModal({
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Motivo de Separación *</label>
-            <input
-              type="text"
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={1}
+              maxHeight={112}
               required
               value={separateForm.reason}
-              onChange={(e) => setSeparateForm((p) => ({ ...p, reason: e.target.value }))}
+              onChange={(val) => setSeparateForm((p) => ({ ...p, reason: val }))}
               onBlur={() => setSeparateForm((p) => ({ ...p, reason: (p.reason || '').trim() }))}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+              className="w-full bg-slate-950 rounded-xl px-3 py-2"
             />
           </div>
 

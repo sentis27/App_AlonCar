@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Unlock, AlertTriangle, X, Ship, RotateCcw, Check } from 'lucide-react'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const REOPEN_TARGETS = [
   {
@@ -149,12 +150,14 @@ export default function ReopenWorkOrderModal({
             <label className="block text-[11px] font-bold text-slate-300 mb-1">
               Motivo de la reapertura (opcional, queda en auditoría)
             </label>
-            <input
-              type="text"
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={1}
+              maxHeight={112}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={setReason}
               placeholder="Ej: Se facturó por error, faltan cargar horas..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              className="w-full bg-slate-950 rounded-xl px-3 py-2 focus:border-amber-400"
             />
           </div>
 

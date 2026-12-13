@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import { resolveBillingExpansionService } from '../../lib/billingWorkflowService.js'
 import { getInitialExpansionDraftPlain, resolveExpansionViewerAccess } from '../../lib/billingExpansionRules.js'
 import CanonicalVoiceDictationButton from '../canonical/CanonicalVoiceDictationButton.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 /**
  * Modal rápido en `/ots` y `/admin` para que el Jefe de Obra asignado o Administración (Jorge Sentis)
@@ -114,12 +115,14 @@ export default function ForemanBillingExpansionModal({
                       <strong>Indicación / Pedido:</strong> {wo.foreman_review_note}
                     </p>
                   )}
-                  <textarea
-                    rows={4}
+                  <CanonicalMultilineInput
+                    variant="field"
+                    minRows={4}
+                    maxHeight={200}
                     value={val}
-                    onChange={(e) => setDrafts((prev) => ({ ...prev, [wo.id]: e.target.value }))}
+                    onChange={(next) => setDrafts((prev) => ({ ...prev, [wo.id]: next }))}
                     placeholder="Escribí o dictá por voz el detalle comercial ampliado para el cliente..."
-                    className="w-full bg-slate-900 border border-orange-500/50 rounded-lg px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                    className="w-full border-orange-500/50 px-3 py-2"
                   />
                   <div className="flex justify-end">
                     <button

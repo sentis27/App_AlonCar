@@ -12,6 +12,7 @@ import {
   stripBillingHtmlToPlain
 } from '../../lib/billingExpansionRules.js'
 import CanonicalVoiceDictationButton from '../canonical/CanonicalVoiceDictationButton.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 /**
  * Bandeja bidireccional de Ampliación de Detalle de Trabajos (`billing_description`):
@@ -162,12 +163,14 @@ export default function BillingExpansionAlertsCard({
                       />
                     </div>
                     <div className="flex flex-col md:flex-row gap-2">
-                      <textarea
-                        rows={3}
+                      <CanonicalMultilineInput
+                        variant="field"
+                        minRows={3}
+                        maxHeight={180}
                         value={draftVal}
-                        onChange={(e) => setDrafts((prev) => ({ ...prev, [wo.id]: e.target.value }))}
+                        onChange={(val) => setDrafts((prev) => ({ ...prev, [wo.id]: val }))}
                         placeholder="Redactá el detalle comercial ampliado para el cliente..."
-                        className="flex-1 bg-slate-900 border border-orange-500/50 rounded-lg px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                        className="flex-1 border-orange-500/50 px-3 py-2"
                       />
                       <button
                         type="button"

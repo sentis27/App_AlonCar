@@ -1,4 +1,5 @@
 import { Plus, Trash2, Layers } from 'lucide-react'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import {
   OT_ABC_DATA_SOURCES,
   OT_ABC_LINE_TAX_OPTIONS,
@@ -126,12 +127,14 @@ export default function OtCatalogLineItemsTable({
                           className="w-full bg-amber-950/60 border border-amber-500/60 rounded-lg px-2 py-1 text-[11px] text-amber-200 font-black uppercase"
                         />
                       )}
-                      <input
-                        type="text"
+                      <CanonicalMultilineInput
+                        variant="field"
+                        minRows={1}
+                        maxHeight={112}
                         value={row.concept}
-                        onChange={(e) => onUpdateLine(idx, { concept: e.target.value })}
+                        onChange={(val) => onUpdateLine(idx, { concept: val })}
                         placeholder={isNote ? 'Texto de nota fija en negrita...' : 'Descripción fija del trabajo...'}
-                        className={`w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] ${
+                        className={`w-full px-2 py-1 text-[11px] ${
                           isNote ? 'text-slate-300 font-bold italic' : 'text-white'
                         }`}
                       />

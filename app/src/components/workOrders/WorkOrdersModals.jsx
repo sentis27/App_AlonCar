@@ -16,6 +16,7 @@ import {
 import { WORK_ORDER_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import { getTodayArIso, toArIsoDate } from '../../lib/dateTimeCanonical.js'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge.jsx'
 import CanonicalPrcConfirmModal from '../canonical/CanonicalPrcConfirmModal.jsx'
 import { PRC_BUSINESS_RULE_NOTICE } from '../../schemas/prcRegistry.schema.js'
@@ -753,7 +754,7 @@ export function WorkOrdersModalsContainer({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start">
             <div className="md:col-span-6">
               <label className="block text-[11px] font-semibold text-slate-400 mb-1">Descripción Técnica <span className="text-rose-400">*</span></label>
-              <input type="text" required value={workForm.description} onChange={(e) => setWorkForm((prev) => ({ ...prev, description: e.target.value }))} placeholder="Detallá los trabajos a realizar..." className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              <CanonicalMultilineInput variant="field" minRows={1} maxHeight={128} required value={workForm.description} onChange={(val) => setWorkForm((prev) => ({ ...prev, description: val }))} placeholder="Detallá los trabajos a realizar..." className="w-full bg-slate-950" />
             </div>
             <div className="md:col-span-3">
               <label className="block text-[11px] font-semibold text-slate-400 mb-1">Estado del Trabajo <span className="text-rose-400">*</span></label>
@@ -763,7 +764,7 @@ export function WorkOrdersModalsContainer({
             </div>
             <div className="md:col-span-3">
               <label className="block text-[11px] font-semibold text-slate-400 mb-1">Comentarios</label>
-              <input type="text" value={workForm.comments} onChange={(e) => setWorkForm((prev) => ({ ...prev, comments: e.target.value }))} placeholder="Comentario interno opcional..." className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              <CanonicalMultilineInput variant="field" minRows={1} maxHeight={128} value={workForm.comments} onChange={(val) => setWorkForm((prev) => ({ ...prev, comments: val }))} placeholder="Comentario interno opcional..." className="w-full bg-slate-950" />
             </div>
           </div>
         </CanonicalStepperStep>
@@ -971,7 +972,7 @@ export function WorkOrdersModalsContainer({
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-purple-300 uppercase mb-1">Específicas (Terceros)</label>
-                <textarea rows={3} value={editingThirdParty.specific_observations || ''} onChange={(e) => setEditingThirdParty((p) => ({ ...p, specific_observations: e.target.value }))} className="w-full bg-slate-950 border border-purple-600/60 rounded-xl p-3 text-xs text-white" />
+                <CanonicalMultilineInput variant="field" minRows={3} maxHeight={160} value={editingThirdParty.specific_observations || ''} onChange={(val) => setEditingThirdParty((p) => ({ ...p, specific_observations: val }))} className="w-full bg-slate-950 border-purple-600/60 rounded-xl p-3" />
               </div>
 
               <div className="pt-3 border-t border-slate-800 flex justify-end gap-2">

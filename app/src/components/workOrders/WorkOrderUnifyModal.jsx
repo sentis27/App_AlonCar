@@ -5,6 +5,7 @@ import { buildStandardShipWorkOrdersCatalog, findDuplicateOtNameConflict } from 
 import { fetchWorkOrderTransferSummaryService } from '../../lib/workOrderSummaryService'
 import { unifyWorkOrdersService, transferWorkOrderToNewOtService } from '../../lib/workOrderTransferService'
 import WorkOrderCostPreviewBox from './WorkOrderCostPreviewBox'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export default function WorkOrderUnifyModal({
   sourceWo,
@@ -274,14 +275,7 @@ export default function WorkOrderUnifyModal({
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Motivo / Nota de auditoría (opcional)</label>
-            <input
-              type="text"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              onBlur={() => setReason((prev) => prev.trim())}
-              placeholder="Ej: Unificación de costos bajo orden principal"
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
-            />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={112} value={reason} onChange={setReason} onBlur={() => setReason((prev) => prev.trim())} placeholder="Ej: Unificación de costos bajo orden principal" className="w-full bg-slate-950 rounded-xl px-3 py-2" />
           </div>
 
           <div className="pt-3 border-t border-slate-800 flex justify-end gap-2.5">
