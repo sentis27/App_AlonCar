@@ -8,6 +8,7 @@ import { Check, X } from 'lucide-react'
 import { getTodayArIso } from '../../../lib/dateTimeCanonical'
 import { RESUMEN_TAB_ID, GENERAL_SHIP_TAB_ID } from '../../../lib/contractorLedgerHelpers'
 import { formatPrcNumberLabel } from '../../../lib/prcRegistryRules'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
 
 const INPUT_CLS = 'w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded px-2 py-1 text-xs text-white focus:outline-none'
 
@@ -159,13 +160,16 @@ export default function TesoreriaContratadosInlineRow({
       </td>
 
       <td className="py-2 px-2">
-        <input
-          type="text"
+        <CanonicalMultilineInput
+          variant="field"
+          minRows={1}
+          maxHeight={84}
           value={draft.observations}
-          onChange={(e) => setField('observations', e.target.value)}
-          onKeyDown={onKeyDown}
+          onChange={(val) => setField('observations', val)}
+          onSubmitEnter={() => submit()}
+          onCancel={() => onCancel?.()}
           placeholder="Notas / aclaración..."
-          className={INPUT_CLS}
+          className="w-full bg-slate-950 rounded px-2 py-1 focus:border-amber-400"
         />
       </td>
 

@@ -18,6 +18,7 @@ import {
   buildInitialCcMovementForm, resolveMatchedContractorId, validateCcMovementForm,
 } from '../../lib/contractorCcFormHelpers'
 import { formatPrcNumberLabel } from '../../lib/prcRegistryRules'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 function Field({ label, children, className = '' }) {
   return (
@@ -235,7 +236,7 @@ export default function TesoreriaCcModal({
 
           <label className="block space-y-1">
             <span className="text-[10px] font-bold uppercase text-slate-400">Observaciones</span>
-            <textarea rows={2} value={form.observations} onChange={(e) => updateField('observations', e.target.value)} placeholder="Detalle de pago, seguro/botines descontados o aclaración..." className={INPUT_CLS} />
+            <CanonicalMultilineInput variant="field" minRows={2} maxHeight={144} value={form.observations} onChange={(val) => updateField('observations', val)} placeholder="Detalle de pago, seguro/botines descontados o aclaración..." className="w-full bg-slate-950" />
           </label>
 
           <div className="pt-2 border-t border-slate-800 flex items-center justify-end gap-2">
