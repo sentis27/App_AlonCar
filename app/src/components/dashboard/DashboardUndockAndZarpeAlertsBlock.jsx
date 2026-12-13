@@ -4,6 +4,7 @@ import { Anchor, ArrowUpRight, CalendarClock } from 'lucide-react'
 import { formatDateAr } from '../../lib/dateTimeCanonical.js'
 import { cleanShipName } from '../../lib/shipsConstants.js'
 import { saveVisitEstimatedUndockDateService } from '../../services/visitUndockAlertsService.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 /**
  * Bloque interactivo en Dashboard:
@@ -63,13 +64,15 @@ export default function DashboardUndockAndZarpeAlertsBlock({
                 onBlur={() => {}}
                 className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-bold"
               />
-              <input
-                type="text"
+              <CanonicalMultilineInput
+                variant="field"
+                minRows={1}
+                maxHeight={84}
                 placeholder="Obs. opcional..."
                 value={noteDrafts[visit.id] || ''}
-                onChange={(e) => setNoteDrafts((p) => ({ ...p, [visit.id]: e.target.value }))}
+                onChange={(val) => setNoteDrafts((p) => ({ ...p, [visit.id]: val }))}
                 onBlur={() => setNoteDrafts((p) => ({ ...p, [visit.id]: (p[visit.id] || '').trim() }))}
-                className="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"
+                className="w-36 bg-slate-950 px-2 py-1"
               />
               <button
                 type="button"

@@ -8,6 +8,7 @@ import { syncPreUndockAlertsForActiveVisitsService } from '../../services/visitU
 import { respondVisitInaQueryService, respondVisitMooringQueryService, respondVisitNavalDocCheckService } from '../../services/shipVisitWorkflowResponsesService.js'
 import { uploadVisitDocumentService } from '../../services/shipVisitDocumentsService.js'
 import { resolveDashboardWorkflowVisibility } from '../../services/dashboardShipWorkflowService.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import CanonicalTankTestResolutionCard from '../canonical/CanonicalTankTestResolutionCard.jsx'
 import MariaJoseShipDocsAndPrcCard from './MariaJoseShipDocsAndPrcCard.jsx'
 import DashboardUndockAndZarpeAlertsBlock from './DashboardUndockAndZarpeAlertsBlock.jsx'
@@ -200,7 +201,7 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
                   <span className="ml-2 text-slate-400">¿Lleva costo INA por ingeniería (INGENIEROS NAVALES ASOCIADOS)?</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <input type="text" placeholder="Observación opcional..." value={note} onChange={(e) => setNotesDrafts((p) => ({ ...p, [`ina-${visit.id}`]: e.target.value }))} onBlur={() => setNotesDrafts((p) => ({ ...p, [`ina-${visit.id}`]: (p[`ina-${visit.id}`] || '').trim() }))} className="w-40 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white" />
+                  <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} placeholder="Observación opcional..." value={note} onChange={(val) => setNotesDrafts((p) => ({ ...p, [`ina-${visit.id}`]: val }))} onBlur={() => setNotesDrafts((p) => ({ ...p, [`ina-${visit.id}`]: (p[`ina-${visit.id}`] || '').trim() }))} className="w-40 bg-slate-950 px-2 py-1" />
                   <button type="button" disabled={busyKey === `ina-${visit.id}`} onClick={() => runAction(`ina-${visit.id}`, () => respondVisitInaQueryService({ visit, ship, answer: 'SI', notes: note, actor }), 'Consulta INA: SÍ · OT + PRC creados.')} className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer">Sí · OT + PRC INA</button>
                   <button type="button" disabled={busyKey === `ina-${visit.id}`} onClick={() => runAction(`ina-${visit.id}`, () => respondVisitInaQueryService({ visit, ship, answer: 'NO', notes: note, actor }), 'Consulta INA registrada: NO.')} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-bold cursor-pointer">No aplica</button>
                 </div>
@@ -227,7 +228,7 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
                   <span className="ml-2 text-amber-300">({visit.foreman_name})</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <input type="text" placeholder="Nota opcional..." value={note} onChange={(e) => setNotesDrafts((p) => ({ ...p, [`moor-${visit.id}`]: e.target.value }))} onBlur={() => setNotesDrafts((p) => ({ ...p, [`moor-${visit.id}`]: (p[`moor-${visit.id}`] || '').trim() }))} className="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white" />
+                  <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} placeholder="Nota opcional..." value={note} onChange={(val) => setNotesDrafts((p) => ({ ...p, [`moor-${visit.id}`]: val }))} onBlur={() => setNotesDrafts((p) => ({ ...p, [`moor-${visit.id}`]: (p[`moor-${visit.id}`] || '').trim() }))} className="w-36 bg-slate-950 px-2 py-1" />
                   <button type="button" disabled={busyKey === `moor-${visit.id}`} onClick={() => runAction(`moor-${visit.id}`, () => respondVisitMooringQueryService({ visit, ship, answer: 'SI', notes: note, actor }), 'Amarre: SÍ · OT VARADERO + PRC pendiente enviado a María José.')} className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Sí · OT VARADERO + PRC</button>
                   <button type="button" disabled={busyKey === `moor-${visit.id}`} onClick={() => runAction(`moor-${visit.id}`, () => respondVisitMooringQueryService({ visit, ship, answer: 'NO', notes: note, actor }), 'Servicio de amarre registrado: NO.')} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">No aplica</button>
                 </div>
@@ -258,7 +259,7 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
                   <button type="button" disabled={!file || busyKey === item.id} onClick={() => runAction(item.id, () => uploadVisitDocumentService({ ship, visit, docType: item.docType, title: item.title, file, actor }), `${item.title} adjuntado y alerta cerrada.`)} className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">
                     Adjuntar
                   </button>
-                  <input type="text" placeholder="Motivo NO..." value={reason} onChange={(e) => setNotesDrafts((p) => ({ ...p, [item.id]: e.target.value }))} onBlur={() => setNotesDrafts((p) => ({ ...p, [item.id]: (p[item.id] || '').trim() }))} className="w-28 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white" />
+                  <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} placeholder="Motivo NO..." value={reason} onChange={(val) => setNotesDrafts((p) => ({ ...p, [item.id]: val }))} onBlur={() => setNotesDrafts((p) => ({ ...p, [item.id]: (p[item.id] || '').trim() }))} className="w-28 bg-slate-950 px-2 py-1" />
                   <button type="button" disabled={busyKey === item.id} onClick={() => runAction(item.id, () => respondVisitNavalDocCheckService({ visit, ship, docType: item.docType, answer: 'NO', reason, actor }), `${item.title} marcado NO.`)} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">
                     No
                   </button>

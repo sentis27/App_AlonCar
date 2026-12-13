@@ -13,6 +13,7 @@ import {
 } from '../../lib/billingExpansionRules.js'
 import CanonicalVoiceDictationButton from '../canonical/CanonicalVoiceDictationButton.jsx'
 import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 
 /**
  * Bandeja bidireccional de Ampliación de Detalle de Trabajos (`billing_description`):
@@ -144,9 +145,9 @@ export default function BillingExpansionAlertsCard({
                   </span>
                 </div>
                 {wo.foreman_review_note && (
-                  <p className="text-[11px] text-orange-200/90 bg-orange-950/30 border border-orange-500/25 rounded-lg px-2.5 py-1.5 whitespace-pre-line">
-                    <strong>Indicación / Pedido:</strong> {wo.foreman_review_note}
-                  </p>
+                  <div className="text-[11px] text-orange-200/90 bg-orange-950/30 border border-orange-500/25 rounded-lg px-2.5 py-1.5">
+                    <strong>Indicación / Pedido:</strong> <CanonicalMultilineText as="span" value={wo.foreman_review_note} />
+                  </div>
                 )}
                 {access.canRespond ? (
                   <div className="space-y-2">
@@ -211,9 +212,7 @@ export default function BillingExpansionAlertsCard({
                     Ampliado por {wo.foreman_review_resolved_by || wo.foreman_name || 'Responsable'}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 line-clamp-2 whitespace-pre-line">
-                  {stripBillingHtmlToPlain(wo.billing_description)}
-                </p>
+                <CanonicalMultilineText value={stripBillingHtmlToPlain(wo.billing_description)} className="text-xs text-slate-300 line-clamp-2" />
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Link to="/resumen-gerencial?tab=remito" className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs">

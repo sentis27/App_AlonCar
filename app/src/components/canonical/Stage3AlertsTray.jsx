@@ -2,6 +2,8 @@ import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { BellRing, ArrowUpRight, CheckCircle2, Send, MessageSquareWarning } from 'lucide-react'
 import CanonicalVoiceDictationButton from './CanonicalVoiceDictationButton.jsx'
+import CanonicalMultilineInput from './CanonicalMultilineInput.jsx'
+import CanonicalMultilineText from './CanonicalMultilineText.jsx'
 import { loadStage3AlertsForViewerService } from '../../services/stage3AdminAlertsService.js'
 import { respondCostControlClarificationService } from '../../services/costControlClarificationService.js'
 import { resolveAdminComplianceAlertService } from '../../services/adminGovernanceService.js'
@@ -129,8 +131,8 @@ export default function Stage3AlertsTray({
                       <span className="text-cyan-300 uppercase">{al?.data_requirements?.name || code}</span>
                       <span className="font-mono">{al.created_at ? formatDateAr(al.created_at) : ''}</span>
                     </div>
-                    <p className="text-xs font-semibold text-white mt-1">{al.alert_message}</p>
-                    {al.notes && <p className="text-[11px] text-slate-400 mt-0.5">{al.notes}</p>}
+                    <CanonicalMultilineText value={al.alert_message} className="text-xs font-semibold text-white mt-1" />
+                    {al.notes && <CanonicalMultilineText value={al.notes} className="text-[11px] text-slate-400 mt-0.5" />}
                   </div>
                   <div className="flex items-center justify-end gap-2 pt-1">
                     {canAck && (
@@ -177,19 +179,22 @@ export default function Stage3AlertsTray({
                     <span className="font-black text-white">{c.contractor_name || 'Contratista'} · Destino: {c.target_person || c.target_role}</span>
                     <span className="font-mono text-[11px] text-slate-400">{c.period_key}</span>
                   </div>
-                  <p className="text-amber-200 font-semibold">{c.question}</p>
+                  <CanonicalMultilineText value={c.question} className="text-amber-200 font-semibold" />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-slate-300">
-                    {c.hours_summary && <div className="p-2 rounded bg-slate-900 border border-slate-800"><strong className="text-cyan-300">Horas:</strong> {c.hours_summary}</div>}
-                    {c.materials_summary && <div className="p-2 rounded bg-slate-900 border border-slate-800"><strong className="text-amber-300">Materiales:</strong> {c.materials_summary}</div>}
+                    {c.hours_summary && <div className="p-2 rounded bg-slate-900 border border-slate-800"><strong className="text-cyan-300">Horas:</strong> <CanonicalMultilineText as="span" value={c.hours_summary} /></div>}
+                    {c.materials_summary && <div className="p-2 rounded bg-slate-900 border border-slate-800"><strong className="text-amber-300">Materiales:</strong> <CanonicalMultilineText as="span" value={c.materials_summary} /></div>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <input
-                      type="text"
+                    <CanonicalMultilineInput
+                      variant="chat"
+                      minRows={1}
+                      maxHeight={120}
                       value={draft}
-                      onChange={(e) => setReplyDrafts((p) => ({ ...p, [c.id]: e.target.value }))}
+                      onChange={(val) => setReplyDrafts((p) => ({ ...p, [c.id]: val }))}
+                      onSubmitEnter={() => { if (busyId !== c.id && String(draft || '').trim()) handleRespondClarification(c) }}
                       onBlur={() => {}}
-                      placeholder="Escribí o dictá tu respuesta..."
-                      className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-100"
+                      placeholder="Escribí o dictá tu respuesta... (Ctrl/Shift+Enter: renglón)"
+                      className="flex-1 min-w-[220px] px-3 py-1.5 text-slate-100"
                     />
                     <CanonicalVoiceDictationButton size="xs" value={draft} onChange={(v) => setReplyDrafts((p) => ({ ...p, [c.id]: v }))} />
                     <button
