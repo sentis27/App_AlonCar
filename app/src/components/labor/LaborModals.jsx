@@ -11,6 +11,7 @@ import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithH
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge.jsx'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import { LABOR_EDIT_STEP_HELP } from '../../lib/businessHelpRegistry.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 // ==============================================================================
 // MODAL 1: EDICIÓN COMPLETA DE REGISTRO DE HORAS
@@ -164,7 +165,7 @@ export function EditLaborLogModal({
           </div>
           <div className="md:col-span-2">
             <label className="block text-[11px] font-semibold text-slate-400 mb-1">Observaciones</label>
-            <input type="text" value={editingForm.notes || ''} placeholder="Detalle opcional..." onChange={(e) => setEditingForm({ ...editingForm, notes: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400" />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={editingForm.notes || ''} placeholder="Detalle opcional..." onChange={(val) => setEditingForm({ ...editingForm, notes: val })} className="w-full bg-slate-950 text-slate-200 placeholder:text-slate-600" />
           </div>
         </div>
 
@@ -174,7 +175,7 @@ export function EditLaborLogModal({
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>Motivo de Revisión / Duda Técnica (Auditoría R)</span>
             </div>
-            <input type="text" value={editingForm.review_reason || ''} onChange={(e) => setEditingForm({ ...editingForm, review_reason: e.target.value })} placeholder="Ej: Tareas no coinciden con la OT; exceso de horas extras al 100%..." className="w-full bg-slate-950 border border-rose-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400" />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={editingForm.review_reason || ''} onChange={(val) => setEditingForm({ ...editingForm, review_reason: val })} placeholder="Ej: Tareas no coinciden con la OT; exceso de horas extras al 100%..." className="w-full bg-slate-950 border-rose-500/40 focus:border-rose-400" />
           </div>
         )}
 
@@ -189,7 +190,7 @@ export function EditLaborLogModal({
               <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>Descargo / Corrección del Operario o Responsable (RR)</span>
             </div>
-            <input type="text" value={editingForm.worker_response || ''} onChange={(e) => setEditingForm({ ...editingForm, worker_response: e.target.value })} placeholder="Explique la corrección realizada..." className="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={editingForm.worker_response || ''} onChange={(val) => setEditingForm({ ...editingForm, worker_response: val })} placeholder="Explique la corrección realizada..." className="w-full bg-slate-950 border-amber-500/40 focus:border-amber-400" />
           </div>
         )}
 
@@ -326,7 +327,7 @@ export function QuickLogModal({
       </CanonicalStepperStep>
 
       <CanonicalStepperStep step={3} helpEntry={LABOR_EDIT_STEP_HELP[3]} title="OBSERVACIONES" isLast={true}>
-        <input type="text" placeholder="Detalle opcional de la tarea realizada..." value={quickLogWorker.notes || ''} onChange={(e) => setQuickLogWorker({ ...quickLogWorker, notes: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400" />
+        <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} placeholder="Detalle opcional de la tarea realizada..." value={quickLogWorker.notes || ''} onChange={(val) => setQuickLogWorker({ ...quickLogWorker, notes: val })} className="w-full bg-slate-950 text-slate-200 placeholder:text-slate-600" />
       </CanonicalStepperStep>
     </CanonicalStepperModal>
   )
@@ -809,14 +810,16 @@ export function ReviewReasonModal({
             <p className="text-[11px] text-slate-400 mb-2">
               Detalle el motivo por el cual se observa este parte de horas para que el operario o supervisor de cuadrilla pueda corregir y justificar (circuito S &rarr; R &rarr; RR &rarr; RRR):
             </p>
-            <textarea
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={144}
               required={reviewReasonModal.targetStatus === 'R'}
-              rows={3}
-              value={reviewReasonModal.reason}
-              onChange={(e) => setReviewReasonModal(prev => ({ ...prev, reason: e.target.value }))}
-              placeholder="Ej: Revisar cantidad de horas extras al 100%, no coincide con el avance del parte diario; o rubro erróneo..."
-              className="w-full bg-slate-950 border border-rose-500/40 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400"
               autoFocus
+              value={reviewReasonModal.reason}
+              onChange={(val) => setReviewReasonModal(prev => ({ ...prev, reason: val }))}
+              placeholder="Ej: Revisar cantidad de horas extras al 100%, no coincide con el avance del parte diario; o rubro erróneo..."
+              className="w-full bg-slate-950 border-rose-500/40 rounded-xl p-3 focus:border-rose-400 focus:ring-1 focus:ring-rose-400"
             />
           </div>
 

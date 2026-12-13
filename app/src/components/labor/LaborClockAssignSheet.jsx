@@ -7,6 +7,7 @@ import { buildStandardShipWorkOrdersCatalog, resolveSingleWorkItemId } from '../
 import { LABOR_CLOCK_ASSIGN_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithHover.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const QUICK_HOURS = [2, 4, 4.5, 8, 9]
 
@@ -266,13 +267,15 @@ export default function LaborClockAssignSheet({
           </button>
         }
       >
-        <input
-          type="text"
+        <CanonicalMultilineInput
+          variant="field"
+          minRows={1}
+          maxHeight={96}
           autoFocus
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={setNotes}
           placeholder="Ej: Soldadura de chapa en cubierta babor, raschineado casco..."
-          className="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-lg px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+          className="w-full bg-slate-950 focus:border-emerald-400 px-2.5 py-2"
         />
         {speechError && <p className="text-[11px] text-amber-300">{speechError}</p>}
       </CanonicalStepperStep>

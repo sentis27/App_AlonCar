@@ -12,6 +12,7 @@ import CanonicalProgressiveTableFooter from '../../canonical/CanonicalProgressiv
 import CanonicalZone3Toolbar from '../../canonical/CanonicalZone3Toolbar'
 import GridStatusBarBottom from '../../GridStatusBarBottom'
 import HighlightText from '../../HighlightText'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
 import { useProgressiveRows } from '../../../hooks/useProgressiveRows'
 import { useSheetSelection } from '../../../hooks/grid/useSheetSelection'
 import { exportToSpreadsheet } from '../../../lib/exportEngine'
@@ -210,13 +211,15 @@ export default function LaborResumenContratadosTable({
                       <td {...sheet.getCellProps(rowIdx, 'prcStatus').domProps} className={`py-1.5 px-2 font-bold whitespace-nowrap text-slate-300 ${sheet.getCellProps(rowIdx, 'prcStatus').className}`}>{row.prcStatus}</td>
                       <td {...sheet.getCellProps(rowIdx, 'observations').domProps} className={`py-1 px-2 ${sheet.getCellProps(rowIdx, 'observations').className}`}>
                         {!settlement.isClosed && canManage ? (
-                          <input
-                            type="text"
+                          <CanonicalMultilineInput
+                            variant="field"
+                            minRows={1}
+                            maxHeight={64}
                             value={obsVal}
-                            onChange={(e) => setObsDrafts((prev) => ({ ...prev, [row.rowKey]: e.target.value }))}
+                            onChange={(val) => setObsDrafts((prev) => ({ ...prev, [row.rowKey]: val }))}
                             onBlur={() => commitObservation(row)}
                             placeholder="Observación..."
-                            className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-cyan-400 rounded px-2 py-0.5 text-[11px] text-white outline-none"
+                            className="w-full bg-slate-950/70 border-slate-700/80 rounded px-2 py-0.5 text-[11px]"
                           />
                         ) : (
                           <span className="text-slate-300"><HighlightText text={row.observations || '—'} query={searchTerm} /></span>

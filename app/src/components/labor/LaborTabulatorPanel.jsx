@@ -1,6 +1,7 @@
 import React from 'react'
 import { Layers, Zap } from 'lucide-react'
 import { EXAMPLE_CREW_REPORT } from '../../lib/laborCargaHelpers.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export default function LaborTabulatorPanel({
   rawReportText,
@@ -15,12 +16,14 @@ export default function LaborTabulatorPanel({
 }) {
   return (
     <div className={compact ? 'space-y-2' : 'bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-cyan-950/30 border border-cyan-500/30 rounded-2xl p-4 shadow-xl space-y-3'}>
-      <textarea
-        rows={compact ? 2 : 3}
+      <CanonicalMultilineInput
+        variant="field"
+        minRows={compact ? 2 : 3}
+        maxHeight={compact ? 120 : 180}
         value={rawReportText}
-        onChange={(e) => setRawReportText(e.target.value)}
+        onChange={setRawReportText}
         placeholder="Pegá el parte de WhatsApp o audio transcrito (ej: Andrés y Diego soldadura parches trancalín Don Antonio 9h...)"
-        className="w-full bg-slate-950/90 border border-slate-700/90 focus:border-cyan-400 rounded-xl p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none font-mono leading-relaxed"
+        className="w-full bg-slate-950/90 border-slate-700/90 rounded-xl p-2.5 font-mono leading-relaxed"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">

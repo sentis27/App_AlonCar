@@ -35,6 +35,7 @@ export default function CanonicalMultilineInput({
   minPopoverWidth = 280,
   maxPopoverWidth = 420,
   disabled = false,
+  required = false,
   autoFocus = false,
   className = '',
   title = 'Ctrl + Enter o Shift + Enter para hacer un salto de renglón',
@@ -144,6 +145,7 @@ export default function CanonicalMultilineInput({
       rows={floating ? Math.max(2, minRows) : minRows}
       value={value ?? ''}
       disabled={disabled}
+      required={required}
       autoFocus={autoFocus}
       placeholder={placeholder}
       title={title}

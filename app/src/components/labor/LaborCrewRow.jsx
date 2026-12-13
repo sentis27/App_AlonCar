@@ -6,6 +6,7 @@ import { getRowWorkerPickerState, buildCrewRubroOptions } from '../../lib/laborR
 import { isMergedWorkOrder } from '../../lib/workOrderUnificationEngine.js'
 import LaborSearchableSelect from './LaborSearchableSelect.jsx'
 import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithHover.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 /**
  * Tarjeta de operario en 2 renglones fluidos (0 px de scroll horizontal).
@@ -251,12 +252,14 @@ export default function LaborCrewRow({
           </span>
         </div>
 
-        <input
-          type="text"
+        <CanonicalMultilineInput
+          variant="field"
+          minRows={1}
+          maxHeight={76}
           placeholder="Tarea / Observaciones del trabajo..."
           value={row.notes}
-          onChange={(e) => onUpdateRow(row.id, 'notes', e.target.value)}
-          className="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-primary"
+          onChange={(val) => onUpdateRow(row.id, 'notes', val)}
+          className="flex-1 min-w-[180px] py-1 text-slate-200 focus:border-primary"
         />
 
         <button
