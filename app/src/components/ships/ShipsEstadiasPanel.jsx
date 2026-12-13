@@ -7,6 +7,7 @@ import { useModuleFilterMemory, resolveInitialModuleFilters } from '../../hooks/
 import CanonicalZone3Toolbar from '../canonical/CanonicalZone3Toolbar'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
 import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import { getFilterSelectClass } from '../../lib/filterThemeConstants'
 import GridRibbon from '../GridRibbon'
 import GridStatusBarBottom from '../GridStatusBarBottom'
@@ -740,9 +741,9 @@ export default function ShipsEstadiasPanel({
                   </div>
 
                   {stay.notes && (
-                    <p className="text-xs text-slate-400 italic bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
-                      &ldquo;{stay.notes}&rdquo;
-                    </p>
+                    <div className="text-xs text-slate-400 italic bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+                      &ldquo;<CanonicalMultilineText as="span" value={stay.notes} />&rdquo;
+                    </div>
                   )}
 
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-800">

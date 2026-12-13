@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { MessageSquarePlus, X, Send, Clock, Package } from 'lucide-react'
 import CanonicalVoiceDictationButton from '../canonical/CanonicalVoiceDictationButton.jsx'
 import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import {
   buildCombinedClarificationSummary,
   requestCostControlClarificationService,
@@ -121,14 +122,14 @@ export default function CostControlClarificationModal({
                 <Clock className="w-3.5 h-3.5" />
                 <span>Descripción / Resumen de Horas</span>
               </div>
-              <p className="text-slate-200 leading-relaxed">{summary.hoursSummary}</p>
+              <CanonicalMultilineText value={summary.hoursSummary} className="text-slate-200 leading-relaxed" />
             </div>
             <div className="p-3 rounded-xl bg-slate-950 border border-amber-500/30 space-y-1">
               <div className="text-[10px] font-black uppercase text-amber-300 flex items-center gap-1.5">
                 <Package className="w-3.5 h-3.5" />
                 <span>Detalle de Materiales</span>
               </div>
-              <p className="text-slate-200 leading-relaxed">{summary.materialsSummary}</p>
+              <CanonicalMultilineText value={summary.materialsSummary} className="text-slate-200 leading-relaxed" />
             </div>
           </div>
 

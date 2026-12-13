@@ -1,5 +1,6 @@
 import React from 'react'
 import { AlertTriangle, Clock, FileText, Package, ShoppingCart, Wrench } from 'lucide-react'
+import CanonicalMultilineText from './canonical/CanonicalMultilineText.jsx'
 
 const KIND_CFG = {
   TERCEROS: { icon: Wrench, border: 'border-amber-500/55', badge: 'bg-amber-950 text-amber-300 border-amber-700', title: 'Terceros Pendientes de Costo ($0)' },
@@ -92,7 +93,7 @@ export default function ZeroCostAlertHoverCard({
 
               <div className="text-[10.5px] text-amber-200/90 leading-snug bg-slate-950/70 rounded px-2 py-1 border border-slate-800/80">
                 <span className="text-slate-400 font-semibold uppercase text-[9px] mr-1">Obs:</span>
-                {item.observations || 'Sin observación registrada.'}
+                <CanonicalMultilineText as="span" value={item.observations} emptyLabel="Sin observación registrada." />
               </div>
             </div>
           ))}

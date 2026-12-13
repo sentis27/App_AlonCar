@@ -23,6 +23,7 @@ import {
   calculateStayDays
 } from '../../lib/shipsConstants'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import CanonicalShipTanksEditor from '../canonical/CanonicalShipTanksEditor.jsx'
 import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import { formatTankDisplayLabel, getShipTanksInventory, syncShipTechnicalSpecsWithTanks } from '../../lib/shipTanksEngine.js'
@@ -422,9 +423,7 @@ export function ShipDetailModal({
                             Cantidad: {compData.quantity}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400">
-                          {compData.notes ? compData.notes : 'Sin observaciones cargadas a bordo.'}
-                        </p>
+                        <CanonicalMultilineText value={compData.notes} emptyLabel="Sin observaciones cargadas a bordo." className="text-[11px] text-slate-400" />
                       </div>
                     )
                   })}

@@ -7,6 +7,8 @@ import React from 'react'
 import { Edit3, FileWarning, Lock, Trash2 } from 'lucide-react'
 import CanonicalOtBadge from '../../canonical/CanonicalOtBadge'
 import CanonicalPrcBadge from '../../canonical/CanonicalPrcBadge'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../../canonical/CanonicalMultilineCellPreview.jsx'
 import HighlightText from '../../HighlightText'
 import { formatDateAr } from '../../../lib/dateTimeCanonical'
 import { formatLedgerMoney } from '../../../lib/contractorLedgerHelpers'
@@ -239,16 +241,8 @@ export default function TesoreriaContratadosRow({
         className={`py-1.5 px-2 max-w-[220px] text-[11px] text-slate-300 ${cObs.className}`}
       >
         {isEditing('observations') ? (
-          <input
-            autoFocus
-            type="text"
-            value={editingCell.value}
-            onChange={(e) => onChangeEditValue?.(e.target.value)}
-            onBlur={() => onCommitEditCell?.()}
-            onKeyDown={onInputKey}
-            className={CELL_INPUT_CLS}
-          />
-        ) : <HighlightText text={row.observations || '—'} query={searchTerm} />}
+          <CanonicalMultilineInput variant="grid-cell" autoFocus value={editingCell.value} onChange={(val) => onChangeEditValue?.(val)} onSubmitEnter={() => onCommitEditCell?.()} onCancel={() => onCancelEditCell?.()} onBlur={() => onCommitEditCell?.()} />
+        ) : <CanonicalMultilineCellPreview text={row.observations} emptyLabel="—" searchQuery={searchTerm} label="Observaciones" />}
       </td>
 
       <td className="py-1.5 px-2 whitespace-nowrap text-right">

@@ -5,6 +5,7 @@ import { extractBudgetDigits } from '../../lib/workOrdersConstants.js'
 import { resolvePendingBudgetAlertService } from '../../lib/workOrdersService.js'
 import { resolveShipRemitoBudgetAlertService } from '../../lib/billingWorkflowService.js'
 import { formatDateAr } from '../../lib/dateTimeCanonical.js'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 
 /**
  * Bandeja compartida de Alertas de Presupuestos para María José (Facturación):
@@ -153,9 +154,7 @@ export default function MariaJoseBudgetAlertsCard({
                     {al.created_at ? formatDateAr(al.created_at) : 'Hoy'}
                   </span>
                 </div>
-                <div className="text-xs font-semibold text-white truncate" title={al.alert_message}>
-                  {al.alert_message}
-                </div>
+                <CanonicalMultilineText as="div" value={al.alert_message} className="text-xs font-semibold text-white" />
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
@@ -197,9 +196,7 @@ export default function MariaJoseBudgetAlertsCard({
                     {al.created_at ? formatDateAr(al.created_at) : 'Hoy'}
                   </span>
                 </div>
-                <div className="text-xs font-semibold text-white truncate" title={al.alert_message}>
-                  {al.alert_message}
-                </div>
+                <CanonicalMultilineText as="div" value={al.alert_message} className="text-xs font-semibold text-white" />
               </div>
 
               <div className="flex items-center gap-2 shrink-0">

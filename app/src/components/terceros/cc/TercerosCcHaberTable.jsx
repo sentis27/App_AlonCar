@@ -6,6 +6,7 @@
 import React, { useRef, useMemo } from 'react'
 import { Edit3, Trash2, Receipt, Banknote, ArrowLeftRight } from 'lucide-react'
 import CanonicalProgressiveTableFooter from '../../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineText from '../../canonical/CanonicalMultilineText.jsx'
 import GridStatusBarBottom from '../../GridStatusBarBottom'
 import { useProgressiveRows } from '../../../hooks/useProgressiveRows'
 import { useSheetSelection } from '../../../hooks/grid/useSheetSelection'
@@ -106,7 +107,7 @@ export default function TercerosCcHaberTable({
 
                     <td {...cpObs.domProps} className={`py-2 px-2 text-slate-300 ${cpObs.className}`}>
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-[11px] leading-snug">{p.observations || '—'}</span>
+                        <CanonicalMultilineText as="span" value={p.observations} emptyLabel="—" className="text-[11px] leading-snug" />
                         {canManageCc && (
                           <div className="flex items-center gap-1 shrink-0">
                             <button type="button" onClick={() => onEditPayment?.(p)} className="p-1 text-slate-400 hover:text-cyan-300 cursor-pointer" title="Editar pago / compensación"><Edit3 className="w-3.5 h-3.5" /></button>

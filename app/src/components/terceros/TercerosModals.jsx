@@ -23,6 +23,7 @@ import { getEnabledWorkersAndContractors } from '../../lib/allocationEngine.js'
 import { deduplicateWorkOrdersWithScope } from '../../lib/workOrdersConstants.js'
 import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithHover.jsx'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge.jsx'
 import CanonicalPrcConfirmModal from '../canonical/CanonicalPrcConfirmModal.jsx'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
@@ -833,9 +834,9 @@ export function TercerosModalsContainer({
         >
           <CanonicalStepperStep step={1} helpEntry={TERCEROS_AUDIT_STEP_HELP[1]} title="DICTAMEN Y OBSERVACIONES DEL JEFE DE OBRA" isLast={true}>
             {auditingService.direct_observations && (
-              <p className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 text-[11px] italic">
-                Detalle del comprobante: &ldquo;{auditingService.direct_observations}&rdquo;
-              </p>
+              <div className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 text-[11px] italic">
+                Detalle del comprobante: &ldquo;<CanonicalMultilineText as="span" value={auditingService.direct_observations} />&rdquo;
+              </div>
             )}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
               <div className="md:col-span-5 grid grid-cols-2 gap-2">
@@ -915,9 +916,9 @@ export function TercerosModalsContainer({
                             </p>
                           )}
                           {h.notes && (
-                            <p className="text-slate-400 text-[11px] italic">
-                              "{h.notes}"
-                            </p>
+                            <div className="text-slate-400 text-[11px] italic">
+                              &ldquo;<CanonicalMultilineText as="span" value={h.notes} />&rdquo;
+                            </div>
                           )}
                           <p className="text-[10px] text-slate-500">
                             Por: <span className="text-slate-400 font-semibold">{h.changed_by || 'Sistema'}</span>

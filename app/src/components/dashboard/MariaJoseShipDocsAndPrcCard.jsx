@@ -4,6 +4,7 @@ import { ArrowUpRight, CheckCircle2, FileWarning, Wrench } from 'lucide-react'
 import { cleanShipName } from '../../lib/shipsConstants.js'
 import { toggleMissingDocNaFieldService } from '../../services/shipVisitDocumentsService.js'
 import { resolvePendingContractorPrcService } from '../../services/dashboardShipWorkflowService.js'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 
 /**
  * Bandeja de María José en Dashboard (/):
@@ -212,7 +213,7 @@ export default function MariaJoseShipDocsAndPrcCard({
                       <span className="text-xs font-black text-white">{cleanShipName(item.ship?.name || 'BUQUE')}</span>
                       {item.visit?.visit_code && <span className="text-[10px] font-mono text-cyan-300">Visita {item.visit.visit_code}</span>}
                     </div>
-                    <p className="text-[11px] text-slate-400 truncate">{tp.direct_observations || item.prcRow?.description || 'Completar proveedor asignado'}</p>
+                    <CanonicalMultilineText value={tp.direct_observations || item.prcRow?.description} emptyLabel="Completar proveedor asignado" className="text-[11px] text-slate-400" />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">

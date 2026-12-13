@@ -17,6 +17,7 @@ import { WORK_ORDER_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import { getTodayArIso, toArIsoDate } from '../../lib/dateTimeCanonical.js'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge.jsx'
 import CanonicalPrcConfirmModal from '../canonical/CanonicalPrcConfirmModal.jsx'
 import { PRC_BUSINESS_RULE_NOTICE } from '../../schemas/prcRegistry.schema.js'
@@ -968,7 +969,7 @@ export function WorkOrdersModalsContainer({
             <form onSubmit={handleSaveThirdPartyEdit} className="space-y-3.5 text-xs">
               <div>
                 <label className="block text-[11px] font-bold text-cyan-400 uppercase mb-1">Directas (desde OT)</label>
-                <div className="p-3 rounded-xl bg-slate-950 border border-cyan-900/60 text-slate-200">{editingThirdParty.direct_observations || 'Sin descripción'}</div>
+                <CanonicalMultilineText as="div" value={editingThirdParty.direct_observations} emptyLabel="Sin descripción" className="p-3 rounded-xl bg-slate-950 border border-cyan-900/60 text-slate-200" />
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-purple-300 uppercase mb-1">Específicas (Terceros)</label>

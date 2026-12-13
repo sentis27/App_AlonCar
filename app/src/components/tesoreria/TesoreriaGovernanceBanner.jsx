@@ -7,6 +7,7 @@ import {
   resolveContractorDebeFacturaInlineService,
   resolveWorkshopDebeFacturaInlineService,
 } from '../../services/tesoreriaGovernanceService.js'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 
 const fmtArs = (v) => `AR$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fmtUsd = (v) => `US$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -112,7 +113,7 @@ export default function TesoreriaGovernanceBanner({
 
         {cgAlerts.length > 0 && (
           <span className="text-[11px] font-bold text-rose-300">
-            Alerta Control Gastos activa: {cgAlerts[0].alert_message}
+            Alerta Control Gastos activa: <CanonicalMultilineText as="span" value={cgAlerts[0].alert_message} />
           </span>
         )}
       </div>
@@ -162,7 +163,7 @@ export default function TesoreriaGovernanceBanner({
                   </div>
                   <div className="text-[11px] font-mono text-amber-300 mt-0.5">
                     {item.kind === 'WORKSHOP' || (item.amountArs <= 0 && item.amountUsd > 0) ? fmtUsd(item.amountUsd) : fmtArs(item.amountArs)}
-                    {item.observations ? <span className="font-sans text-slate-400 ml-1.5">· {item.observations}</span> : null}
+                    {item.observations ? <span className="font-sans text-slate-400 ml-1.5">· <CanonicalMultilineText as="span" value={item.observations} /></span> : null}
                   </div>
                 </div>
 

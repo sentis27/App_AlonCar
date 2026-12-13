@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { VolumeX, X, AlertTriangle } from 'lucide-react'
 import { silenceComplianceAlertWithReasonService } from '../../services/whatsappComplianceService.js'
 import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 
 const PRESET_REASONS = [
   'Dato cargado o verificado por fuera del sistema',
@@ -83,7 +84,7 @@ export default function SilenceComplianceAlertModal({ isOpen, alertItem, actorNa
             <div className="text-[10px] uppercase tracking-wider font-bold text-slate-400">
               {alertItem.ships?.name || 'Astillero General'} · Puesto: {alertItem.responsible_role || 'admin'}
             </div>
-            <div className="font-semibold text-white">{alertItem.alert_message || 'Alerta de cumplimiento'}</div>
+            <CanonicalMultilineText as="div" value={alertItem.alert_message} emptyLabel="Alerta de cumplimiento" className="font-semibold text-white" />
           </div>
 
           <div className="space-y-1.5">

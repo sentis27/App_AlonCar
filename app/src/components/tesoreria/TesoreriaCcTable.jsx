@@ -7,6 +7,7 @@ import { Edit3, FileWarning, Trash2 } from 'lucide-react'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import HighlightText from '../HighlightText'
 import { useProgressiveRows } from '../../hooks/useProgressiveRows'
@@ -173,7 +174,7 @@ export default function TesoreriaCcTable({
                       {row.haberUsd > 0 && <div className="text-[10px] text-cyan-300">{fmtUsd(row.haberUsd)}</div>}
                     </td>
                     <td {...cObs.domProps} className={`py-2 px-2 max-w-[230px] text-[11px] text-slate-300 ${cObs.className}`}>
-                      <HighlightText text={row.observations || '—'} query={searchTerm} />
+                      <CanonicalMultilineCellPreview text={row.observations} emptyLabel="—" searchQuery={searchTerm} label="Observaciones" />
                     </td>
                     <td className="py-2 px-2.5 whitespace-nowrap text-right">
                       {canManageCc ? (

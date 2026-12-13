@@ -13,6 +13,7 @@ import CanonicalZone3Toolbar from '../../canonical/CanonicalZone3Toolbar'
 import GridStatusBarBottom from '../../GridStatusBarBottom'
 import HighlightText from '../../HighlightText'
 import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../../canonical/CanonicalMultilineCellPreview.jsx'
 import { useProgressiveRows } from '../../../hooks/useProgressiveRows'
 import { useSheetSelection } from '../../../hooks/grid/useSheetSelection'
 import { exportToSpreadsheet } from '../../../lib/exportEngine'
@@ -222,7 +223,7 @@ export default function LaborResumenContratadosTable({
                             className="w-full bg-slate-950/70 border-slate-700/80 rounded px-2 py-0.5 text-[11px]"
                           />
                         ) : (
-                          <span className="text-slate-300"><HighlightText text={row.observations || '—'} query={searchTerm} /></span>
+                          <CanonicalMultilineCellPreview text={row.observations} emptyLabel="—" searchQuery={searchTerm} className="text-slate-300" label="Observaciones" />
                         )}
                       </td>
                     </tr>

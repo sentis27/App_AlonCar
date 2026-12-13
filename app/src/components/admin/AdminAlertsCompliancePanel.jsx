@@ -23,6 +23,7 @@ import AdminPanolStockGasesAlertsCard from './AdminPanolStockGasesAlertsCard.jsx
 import ZeroCostDashboardAlertCard from '../ZeroCostDashboardAlertCard.jsx'
 import ComprasDepartmentAlertsCard from '../ComprasDepartmentAlertsCard.jsx'
 import MariaJoseBudgetAlertsCard from '../workOrders/MariaJoseBudgetAlertsCard.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import MariaJoseContractAlertsCard from '../personal/MariaJoseContractAlertsCard.jsx'
 import BillingExpansionAlertsCard from '../workOrders/BillingExpansionAlertsCard.jsx'
 import ForemanBillingExpansionModal from '../workOrders/ForemanBillingExpansionModal.jsx'
@@ -226,8 +227,8 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
                         </div>
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-white">{alert.ships?.name || 'Astillero General'}</td>
-                      <td className="py-2.5 px-3 text-slate-200">{alert.alert_message}</td>
-                      <td className="py-2.5 px-3 text-slate-400 text-[11px] font-mono">{alert.notes || '—'}</td>
+                      <td className="py-2.5 px-3 text-slate-200"><CanonicalMultilineText as="div" value={alert.alert_message} /></td>
+                      <td className="py-2.5 px-3 text-slate-400 text-[11px] font-mono"><CanonicalMultilineText as="div" value={alert.notes} emptyLabel="—" /></td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <Link to={meta.route} className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[11px] font-bold inline-flex items-center gap-0.5"><span>Ir</span><ArrowUpRight className="w-3 h-3" /></Link>

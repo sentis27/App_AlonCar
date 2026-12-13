@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import { CONTRACT_TYPES, SAFETY_ITEMS_HELP_TEXT } from '../../lib/workCostRules.js'
 import { resolveContractAlertService } from '../../lib/contractorDeductionsService.js'
 import { formatDateAr, getTodayArIso } from '../../lib/dateTimeCanonical.js'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 
 /**
  * Bandeja compartida de Contratos de Personal Astillero próximos a vencerse (<= 7 días)
@@ -138,7 +139,7 @@ export default function MariaJoseContractAlertsCard({
                       {al.workers?.contract_type || 'Contrato'} · Inicio: {formatDateAr(al.workers?.contract_start_date)}
                     </span>
                   </div>
-                  <div className="text-xs font-semibold text-white">{al.alert_message}</div>
+                  <CanonicalMultilineText as="div" value={al.alert_message} className="text-xs font-semibold text-white" />
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">

@@ -11,6 +11,7 @@ import { STOCK_REASON_LABELS, MATERIAL_CONDITION_LABELS, deleteStockAdjustmentSe
 import GridRibbon from '../GridRibbon'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import HighlightText from '../HighlightText'
 
 const CONDITION_BADGE_CLASSES = {
@@ -172,7 +173,7 @@ export default function PanolEntradasPanel({
                     <td {...cpCond.domProps} className={`py-1.5 px-2 text-center whitespace-nowrap ${cpCond.className}`}>
                       <span className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-bold ${condCls}`}>{MATERIAL_CONDITION_LABELS[adj.material_condition] || adj.material_condition}</span>
                     </td>
-                    <td {...cpNotes.domProps} className={`py-1.5 px-2 text-slate-300 max-w-[220px] truncate ${cpNotes.className}`} title={adj.notes || ''}><HighlightText text={adj.notes || '—'} query={searchQuery} /></td>
+                    <td {...cpNotes.domProps} className={`py-1.5 px-2 text-slate-300 max-w-[220px] ${cpNotes.className}`}><CanonicalMultilineCellPreview text={adj.notes} emptyLabel="—" searchQuery={searchQuery} label="Observaciones" /></td>
                     <td {...cpBy.domProps} className={`py-1.5 px-2 text-slate-400 text-[10.5px] truncate max-w-[140px] ${cpBy.className}`}><HighlightText text={adj.created_by || 'Sistema'} query={searchQuery} /></td>
                     <td className="py-1.5 px-2 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center gap-1">

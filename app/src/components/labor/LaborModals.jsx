@@ -12,6 +12,7 @@ import CanonicalOtBadge from '../canonical/CanonicalOtBadge.jsx'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import { LABOR_EDIT_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 
 // ==============================================================================
 // MODAL 1: EDICIÓN COMPLETA DE REGISTRO DE HORAS
@@ -183,7 +184,7 @@ export function EditLaborLogModal({
           <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5">
             {editingForm.review_reason && (
               <div className="text-[11px] text-amber-200/90 bg-amber-950/40 px-2 py-1 rounded border border-amber-800/40">
-                <strong className="text-amber-400">Duda (R): </strong>{editingForm.review_reason}
+                <strong className="text-amber-400">Duda (R): </strong><CanonicalMultilineText as="span" value={editingForm.review_reason} />
               </div>
             )}
             <div className="flex items-center gap-1.5 text-amber-400 text-[11px] font-bold">
@@ -196,8 +197,8 @@ export function EditLaborLogModal({
 
         {(editingForm.approval_status === 'RRR' || editingForm.approval_status === 'S' || editingForm.approval_status === 'Aprobado') && editingForm.review_reason && (
           <div className="px-2.5 py-1.5 bg-slate-950/80 border border-slate-800 rounded-lg text-[11px] flex flex-wrap gap-3 text-slate-400">
-            <span><strong className="text-rose-400">Obs. (R):</strong> {editingForm.review_reason}</span>
-            {editingForm.worker_response && <span><strong className="text-amber-400">Resp. (RR):</strong> {editingForm.worker_response}</span>}
+            <span><strong className="text-rose-400">Obs. (R):</strong> <CanonicalMultilineText as="span" value={editingForm.review_reason} /></span>
+            {editingForm.worker_response && <span><strong className="text-amber-400">Resp. (RR):</strong> <CanonicalMultilineText as="span" value={editingForm.worker_response} /></span>}
           </div>
         )}
       </CanonicalStepperStep>
@@ -690,17 +691,17 @@ export function ReviewLaborLogsModal({
                       {log.review_reason && (
                         <div className="bg-rose-950/50 border border-rose-800/60 text-rose-300 p-1.5 rounded text-[11px] mb-1">
                           <strong className="text-rose-400 font-bold block text-[10px]">Duda / Observación (R):</strong>
-                          {log.review_reason}
+                          <CanonicalMultilineText as="span" value={log.review_reason} />
                         </div>
                       )}
                       {log.worker_response && (
                         <div className="bg-amber-950/50 border border-amber-800/60 text-amber-300 p-1.5 rounded text-[11px] mb-1">
                           <strong className="text-amber-400 font-bold block text-[10px]">Descargo (RR):</strong>
-                          {log.worker_response}
+                          <CanonicalMultilineText as="span" value={log.worker_response} />
                         </div>
                       )}
                       {log.notes && (
-                        <span className="text-slate-400 italic block">{log.notes}</span>
+                        <CanonicalMultilineText as="span" value={log.notes} className="text-slate-400 italic block" />
                       )}
                       {!log.review_reason && !log.worker_response && !log.notes && (
                         <span className="text-slate-600">-</span>
@@ -829,9 +830,7 @@ export function ReviewReasonModal({
                 <FileText className="w-3.5 h-3.5" />
                 Descargo / Respuesta del Operario:
               </label>
-              <p className="p-2.5 bg-slate-950 rounded-lg border border-slate-800 text-xs text-slate-300">
-                {reviewReasonModal.response}
-              </p>
+              <CanonicalMultilineText value={reviewReasonModal.response} className="p-2.5 bg-slate-950 rounded-lg border border-slate-800 text-xs text-slate-300" />
             </div>
           )}
 
