@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CalendarOff, RotateCcw, X, ShieldAlert } from 'lucide-react'
 import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 /**
  * Modal de Baja / Reingreso de Personal con fecha efectiva (`inactive_from_date`).
@@ -82,12 +83,14 @@ export default function PersonalDeactivateWorkerModal({
             </div>
             <div>
               <label className="block text-[11px] font-bold text-slate-300 mb-1">Motivo / Observación (opcional)</label>
-              <input
-                type="text"
+              <CanonicalMultilineInput
+                variant="field"
+                minRows={1}
+                maxHeight={96}
                 placeholder="Ej: Fin de obra, cambio de taller..."
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-slate-500"
+                onChange={setReason}
+                className="w-full bg-slate-950 px-3 py-2 focus:border-slate-500"
               />
             </div>
           </>
