@@ -3,6 +3,7 @@ import { CalendarClock, CheckCircle2, Clock } from 'lucide-react'
 import { formatDateAr } from '../../lib/dateTimeCanonical.js'
 import { evaluatePreUndockJorgeAlert } from '../../lib/visitCollectionsRules.js'
 import { saveVisitEstimatedUndockDateService } from '../../services/visitUndockAlertsService.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 function UndockDateEditor({ ship, visit, actor, onRefresh, setStatusMessage }) {
   const [dateDraft, setDateDraft] = useState(visit.estimated_undock_date || '')
@@ -70,13 +71,15 @@ function UndockDateEditor({ ship, visit, actor, onRefresh, setStatusMessage }) {
             onBlur={() => {}}
             className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-bold text-white"
           />
-          <input
-            type="text"
+          <CanonicalMultilineInput
+            variant="field"
+            minRows={1}
+            maxHeight={84}
             placeholder="Obs. bajada (opcional)"
             value={notesDraft}
-            onChange={(e) => setNotesDraft(e.target.value)}
+            onChange={setNotesDraft}
             onBlur={() => setNotesDraft((s) => s.trim())}
-            className="w-40 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white"
+            className="w-40 px-2"
           />
           <button
             type="button"

@@ -24,6 +24,7 @@ import {
 } from '../../lib/shipsConstants'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import CanonicalShipTanksEditor from '../canonical/CanonicalShipTanksEditor.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import { formatTankDisplayLabel, getShipTanksInventory, syncShipTechnicalSpecsWithTanks } from '../../lib/shipTanksEngine.js'
 import {
   SHIPS_FORM_STEP_HELP,
@@ -710,9 +711,17 @@ export function ShipFormModal({
                     </div>
                   </div>
                   {currentComp.quantity > 0 && (
-                    <input type="text" placeholder={`Observaciones de ${comp.label}...`} value={currentComp.notes || ''} onChange={(e) => {
-                      setModalShip({ ...modalShip, ship: { ...modalShip.ship, technical_specs: { ...(modalShip.ship.technical_specs || {}), [comp.key]: { ...currentComp, notes: e.target.value } } } })
-                    }} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+                    <CanonicalMultilineInput
+                      variant="field"
+                      minRows={1}
+                      maxHeight={96}
+                      placeholder={`Observaciones de ${comp.label}...`}
+                      value={currentComp.notes || ''}
+                      onChange={(val) => {
+                        setModalShip({ ...modalShip, ship: { ...modalShip.ship, technical_specs: { ...(modalShip.ship.technical_specs || {}), [comp.key]: { ...currentComp, notes: val } } } })
+                      }}
+                      className="w-full px-2 py-1 text-[11px] text-slate-200"
+                    />
                   )}
                 </div>
               )
@@ -782,7 +791,7 @@ export function StayFormModal({
       </CanonicalStepperStep>
 
       <CanonicalStepperStep step={2} helpEntry={SHIPS_STAY_STEP_HELP[2]} title="OBSERVACIONES DEL MOVIMIENTO" isLast={true}>
-        <input type="text" placeholder="Detalles del movimiento, subida a grada o cambio de amarre..." value={modalStay.stay.notes || ''} onChange={(e) => setModalStay({ ...modalStay, stay: { ...modalStay.stay, notes: e.target.value } })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400" />
+        <CanonicalMultilineInput variant="field" minRows={1} maxHeight={112} placeholder="Detalles del movimiento, subida a grada o cambio de amarre..." value={modalStay.stay.notes || ''} onChange={(val) => setModalStay({ ...modalStay, stay: { ...modalStay.stay, notes: val } })} className="w-full bg-slate-950" />
       </CanonicalStepperStep>
     </CanonicalStepperModal>
   )
@@ -1112,12 +1121,14 @@ export function RequestInfoModal({
               </span>
               <span className="text-[10px] text-slate-400 font-normal">Para que la tarea sea clara</span>
             </label>
-            <textarea
-              rows={3}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={160}
               placeholder="Ej: Por favor verificar espesores de chapa del fondo, relevar las 4 válvulas de casco de 3 a 6 pulgadas y subir el plano de anguilera actualizado..."
               value={modalRequestInfo.notes}
-              onChange={(e) => setModalRequestInfo({ ...modalRequestInfo, notes: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-primary leading-relaxed"
+              onChange={(val) => setModalRequestInfo({ ...modalRequestInfo, notes: val })}
+              className="w-full bg-slate-950 rounded-xl p-3 focus:border-primary leading-relaxed"
             />
           </div>
 

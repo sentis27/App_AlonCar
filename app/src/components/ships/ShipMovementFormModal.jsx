@@ -9,6 +9,7 @@ import {
   summarizeVisitStayDays,
 } from '../../lib/shipVisitsEngine'
 import { changeShipLocationService, openShipVisitService, registerShipZarpeService } from '../../services/shipVisitsService'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export default function ShipMovementFormModal({
   isOpen,
@@ -225,12 +226,14 @@ export default function ShipMovementFormModal({
 
         <div>
           <label className="block text-[11px] font-bold text-slate-300 mb-1">Observaciones</label>
-          <input
-            type="text"
+          <CanonicalMultilineInput
+            variant="field"
+            minRows={1}
+            maxHeight={112}
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={setNotes}
             placeholder="Ej: Subida por maniobra programada, calado, permiso PNA..."
-            className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+            className="w-full bg-slate-950 rounded-xl px-3 py-2"
           />
         </div>
 
