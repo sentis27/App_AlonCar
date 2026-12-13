@@ -57,6 +57,26 @@
       "message": "Prohibido crear datalist crudo de materiales fuera de CanonicalMaterialPicker",
       "legacyMessage": "Datalist legacy de materiales pendiente de migrar a CanonicalMaterialPicker",
       "legacyAllowlist": []
+    },
+    {
+      "id": "FL-028-TEXTAREA",
+      "pattern": "<textarea\\b",
+      "flags": "i",
+      "message": "Prohibido usar <textarea> crudo fuera de app/src/components/canonical/; usar CanonicalMultilineInput (FL-028)",
+      "allowlist": [],
+      "legacyAllowlist": []
+    },
+    {
+      "id": "FL-028-FREETEXT-INPUT",
+      "pattern": "<input\\b(?:[^<>]|(?<==)>)*(?:\\btype\\s*=\\s*[\"']text[\"'](?:[^<>]|(?<==)>)*(?:observ|notes?\\b|notas?\\b|coment|comment|descrip|mensaje|message|motivo|reason|detalle|detail|aclarac|justific)|(?:observ|notes?\\b|notas?\\b|coment|comment|descrip|mensaje|message|motivo|reason|detalle|detail|aclarac|justific)(?:[^<>]|(?<==)>)*\\btype\\s*=\\s*[\"']text[\"'])",
+      "flags": "i",
+      "message": "Prohibido usar <input type=\"text\"> de texto libre fuera de app/src/components/canonical/; usar CanonicalMultilineInput (FL-028)",
+      "allowlist": [
+        "app/src/components/admin/AdminComplianceFilterBar.jsx",
+        "app/src/components/ships/ShipVisitBitacoraDocsSection.jsx",
+        "app/src/components/workOrders/OtCatalogModal.jsx"
+      ],
+      "legacyAllowlist": []
     }
   ],
   "customSelectGuards": [

@@ -80,6 +80,7 @@ export function checkCanonicalComponentsUsage(rootDir, appDir, config) {
   const prohibited = (cfg.prohibitedPatterns || []).map((p) => ({
     ...p,
     re: new RegExp(p.pattern, p.flags || ''),
+    allowlist: new Set(p.allowlist || []),
     legacyAllowlist: new Set(p.legacyAllowlist || []),
   }))
   const selectGuards = (cfg.customSelectGuards || []).map((g) => ({
@@ -117,6 +118,7 @@ export function checkCanonicalComponentsUsage(rootDir, appDir, config) {
 
       for (const pat of prohibited) {
         if (!pat.re.test(content)) continue
+        if (pat.allowlist.has(rel)) continue
         if (pat.legacyAllowlist.has(rel)) alerts.push(`${pat.legacyMessage || pat.message}: ${rel}`)
         else errors.push(`${pat.message}: ${rel}`)
       }

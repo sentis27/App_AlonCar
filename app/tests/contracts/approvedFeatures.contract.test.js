@@ -84,6 +84,11 @@ import {
   parseSheetNumber,
   sortRowsByColumn,
 } from '../../src/lib/sheetSelectionEngine.js'
+import {
+  isNewlineChord,
+  applyMultilineKeyDown,
+  shouldShowMultilinePreview,
+} from '../../src/lib/multilineKeyHandler.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const APP_DIR = path.resolve(__dirname, '../..')
@@ -144,6 +149,7 @@ const COVERED_CONTRACT_IDS = new Set([
   'FL-025',
   'FL-026',
   'FL-027',
+  'FL-028',
 ])
 
 describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', () => {
@@ -1192,5 +1198,229 @@ describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', ()
     const guardSrc = readRepoFile('app/scripts/lib/antiRegressionChecks.mjs')
     expect(guardSrc).toContain('NON_SPREADSHEET_TABLE_ALLOWLIST')
     expect(guardSrc).toContain('FL-027')
+  })
+
+  it('FL-028: blinda Salto de renglón canónico en 3 capas (multilineKeyHandler + piezas canónicas + consumidores + candado repo-hygiene)', () => {
+    expect(STATUS_BY_ID.get('FL-028')).toBe('blindado')
+
+    // Capa 1: Motor puro en app/src/lib/multilineKeyHandler.js
+    expect(fs.existsSync(path.join(ROOT_DIR, 'app/src/lib/multilineKeyHandler.js'))).toBe(true)
+    expect(isNewlineChord({ key: 'Enter', ctrlKey: true })).toBe(true)
+    expect(isNewlineChord({ key: 'Enter', shiftKey: true })).toBe(true)
+    expect(isNewlineChord({ key: 'Enter' })).toBe(false)
+
+    let prevented = false
+    let changedVal = null
+    const ctrlRes = applyMultilineKeyDown(
+      {
+        key: 'Enter',
+        ctrlKey: true,
+        target: { selectionStart: 4, selectionEnd: 4 },
+        preventDefault: () => { prevented = true },
+      },
+      { value: 'HolaMundo', onChange: (v) => { changedVal = v } }
+    )
+    expect(prevented).toBe(true)
+    expect(changedVal).toBe('Hola\nMundo')
+    expect(ctrlRes).toEqual({
+      insertedNewline: true,
+      submitted: false,
+      nextValue: 'Hola\nMundo',
+      nextCaretPos: 5,
+    })
+
+    let shiftVal = null
+    const shiftRes = applyMultilineKeyDown(
+      {
+        key: 'Enter',
+        shiftKey: true,
+        target: { selectionStart: 1, selectionEnd: 1 },
+        preventDefault: () => {},
+      },
+      { value: 'AB', onChange: (v) => { shiftVal = v } }
+    )
+    expect(shiftVal).toBe('A\nB')
+    expect(shiftRes.insertedNewline).toBe(true)
+
+    let enterPrevented = false
+    let submitted = false
+    let changedOnSubmit = false
+    const submitRes = applyMultilineKeyDown(
+      { key: 'Enter', preventDefault: () => { enterPrevented = true } },
+      {
+        value: 'Texto',
+        onChange: () => { changedOnSubmit = true },
+        onSubmitEnter: () => { submitted = true },
+      }
+    )
+    expect(enterPrevented).toBe(true)
+    expect(submitted).toBe(true)
+    expect(changedOnSubmit).toBe(false)
+    expect(submitRes).toEqual({ insertedNewline: false, submitted: true, nextCaretPos: null })
+
+    expect(shouldShowMultilinePreview('')).toBe(false)
+    expect(shouldShowMultilinePreview('   ')).toBe(false)
+    expect(shouldShowMultilinePreview('L1\nL2')).toBe(true)
+    expect(shouldShowMultilinePreview('Simple', { isTruncated: false })).toBe(false)
+    expect(shouldShowMultilinePreview('Largo', { isTruncated: true })).toBe(true)
+
+    // Capa 2 y 3: Piezas canónicas
+    const inputSrc = readRepoFile('app/src/components/canonical/CanonicalMultilineInput.jsx')
+    expect(inputSrc).toContain('applyMultilineKeyDown')
+    expect(inputSrc).toContain('createPortal')
+    expect(inputSrc).toContain('computeGridCellPopoverPosition')
+    expect(inputSrc).toContain('grid-cell')
+
+    const textSrc = readRepoFile('app/src/components/canonical/CanonicalMultilineText.jsx')
+    expect(textSrc).toContain('whitespace-pre-line')
+
+    const previewSrc = readRepoFile('app/src/components/canonical/CanonicalMultilineCellPreview.jsx')
+    expect(previewSrc).toContain('createPortal')
+    expect(previewSrc).toContain('whitespace-pre-line')
+    expect(previewSrc).toContain('shouldShowMultilinePreview')
+    expect(previewSrc).toContain('computeGridCellPopoverPosition')
+
+    // Consumidores migrados (Etapas 2, 3 y 4)
+    const multilineInputConsumers = [
+      'app/src/components/admin/AdminMaterialPricingPolicyCard.jsx',
+      'app/src/components/admin/AdminRolesMatrixPanel.jsx',
+      'app/src/components/admin/AdminWorkflowTriggerModals.jsx',
+      'app/src/components/admin/AdminWorkflowTriggersMatrixPanel.jsx',
+      'app/src/components/admin/SilenceComplianceAlertModal.jsx',
+      'app/src/components/AiGovernancePanel.jsx',
+      'app/src/components/canonical/CanonicalRequestExpansionModal.jsx',
+      'app/src/components/canonical/CanonicalShipTanksEditor.jsx',
+      'app/src/components/canonical/CanonicalTankTestResolutionCard.jsx',
+      'app/src/components/canonical/LaborReviewChatCard.jsx',
+      'app/src/components/canonical/Stage3AlertsTray.jsx',
+      'app/src/components/compras/ComprasOcrPanel.jsx',
+      'app/src/components/compras/ComprasProveedoresPanel.jsx',
+      'app/src/components/compras/ComprasRowCells.jsx',
+      'app/src/components/compras/OrderAttachmentsModal.jsx',
+      'app/src/components/compras/OrderFormModal.jsx',
+      'app/src/components/compras/PartialDeliveryModal.jsx',
+      'app/src/components/ComprasSettingsPanel.jsx',
+      'app/src/components/costControl/CostControlClarificationModal.jsx',
+      'app/src/components/costControl/CostControlMaterialRow.jsx',
+      'app/src/components/dashboard/DashboardShipWorkflowAlertsCard.jsx',
+      'app/src/components/dashboard/DashboardUndockAndZarpeAlertsBlock.jsx',
+      'app/src/components/labor/LaborClockAssignSheet.jsx',
+      'app/src/components/labor/LaborCrewRow.jsx',
+      'app/src/components/labor/LaborModals.jsx',
+      'app/src/components/labor/LaborRowTrailingCells.jsx',
+      'app/src/components/labor/LaborTabulatorPanel.jsx',
+      'app/src/components/labor/resumen/LaborResumenContratadosTable.jsx',
+      'app/src/components/panol/GasFinalReturnModal.jsx',
+      'app/src/components/panol/GasSupplierMovementModal.jsx',
+      'app/src/components/panol/GasTraceabilityGrid.jsx',
+      'app/src/components/panol/MultiWithdrawalModal.jsx',
+      'app/src/components/panol/PanolBasketFastEntryCard.jsx',
+      'app/src/components/panol/PanolModals.jsx',
+      'app/src/components/panol/PanolMovimientosPanel.jsx',
+      'app/src/components/panol/StockAdjustModal.jsx',
+      'app/src/components/panol/StockAuditBatchModal.jsx',
+      'app/src/components/personal/PersonalDeactivateWorkerModal.jsx',
+      'app/src/components/resumenGerencial/BillingLineItemsBlock.jsx',
+      'app/src/components/resumenGerencial/BillingPreSendReviewModal.jsx',
+      'app/src/components/resumenGerencial/BillingVisitPaymentForm.jsx',
+      'app/src/components/resumenGerencial/BillingVisitPaymentsPanel.jsx',
+      'app/src/components/ships/ShipMovementFormModal.jsx',
+      'app/src/components/ships/ShipsModals.jsx',
+      'app/src/components/ships/ShipVisitUndockDateCard.jsx',
+      'app/src/components/terceros/cc/TercerosCcAccountModal.jsx',
+      'app/src/components/terceros/cc/TercerosCcPaymentModal.jsx',
+      'app/src/components/terceros/cc/TercerosCcRateAndEntryModals.jsx',
+      'app/src/components/terceros/prc/TercerosPrcAnnulModal.jsx',
+      'app/src/components/terceros/prc/TercerosPrcIssueModal.jsx',
+      'app/src/components/terceros/TercerosFilasPanel.jsx',
+      'app/src/components/terceros/TercerosModals.jsx',
+      'app/src/components/terceros/TercerosVoucherCrossChangeModal.jsx',
+      'app/src/components/tesoreria/contratados/TesoreriaContratadosInlineRow.jsx',
+      'app/src/components/tesoreria/contratados/TesoreriaContratadosRow.jsx',
+      'app/src/components/tesoreria/TesoreriaCcModal.jsx',
+      'app/src/components/workOrders/BillingExpansionAlertsCard.jsx',
+      'app/src/components/workOrders/ForemanBillingExpansionModal.jsx',
+      'app/src/components/workOrders/OtCatalogEditor.jsx',
+      'app/src/components/workOrders/OtCatalogLineItemsTable.jsx',
+      'app/src/components/workOrders/ReopenWorkOrderModal.jsx',
+      'app/src/components/workOrders/WorkOrderSeparateModal.jsx',
+      'app/src/components/workOrders/WorkOrdersModals.jsx',
+      'app/src/components/workOrders/WorkOrdersUnificadoPanel.jsx',
+      'app/src/components/workOrders/WorkOrderUnifyModal.jsx',
+    ]
+    for (const rel of multilineInputConsumers) {
+      expect(readRepoFile(rel)).toMatch(/^\s*import\b[^\r\n]*\bCanonicalMultilineInput\b/m)
+    }
+
+    const multilineTextConsumers = [
+      'app/src/components/admin/AdminAlertsCompliancePanel.jsx',
+      'app/src/components/admin/SilenceComplianceAlertModal.jsx',
+      'app/src/components/canonical/Stage3AlertsTray.jsx',
+      'app/src/components/costControl/CostControlClarificationModal.jsx',
+      'app/src/components/dashboard/MariaJoseShipDocsAndPrcCard.jsx',
+      'app/src/components/labor/LaborModals.jsx',
+      'app/src/components/personal/MariaJoseContractAlertsCard.jsx',
+      'app/src/components/ships/ShipsEstadiasPanel.jsx',
+      'app/src/components/ships/ShipsModals.jsx',
+      'app/src/components/terceros/cc/TercerosCcHaberTable.jsx',
+      'app/src/components/terceros/TercerosFichasPanel.jsx',
+      'app/src/components/terceros/TercerosModals.jsx',
+      'app/src/components/tesoreria/TesoreriaGovernanceBanner.jsx',
+      'app/src/components/workOrders/BillingExpansionAlertsCard.jsx',
+      'app/src/components/workOrders/MariaJoseBudgetAlertsCard.jsx',
+      'app/src/components/workOrders/WorkOrdersModals.jsx',
+      'app/src/components/ZeroCostAlertHoverCard.jsx',
+    ]
+    for (const rel of multilineTextConsumers) {
+      expect(readRepoFile(rel)).toMatch(/^\s*import\b[^\r\n]*\bCanonicalMultilineText\b/m)
+    }
+
+    const multilinePreviewConsumers = [
+      'app/src/components/compras/ComprasProveedoresPanel.jsx',
+      'app/src/components/compras/ComprasRowCells.jsx',
+      'app/src/components/labor/LaborRowTrailingCells.jsx',
+      'app/src/components/labor/resumen/LaborResumenContratadosTable.jsx',
+      'app/src/components/labor/resumen/LaborResumenNovedadesTable.jsx',
+      'app/src/components/panol/GasTraceabilityGrid.jsx',
+      'app/src/components/panol/PanolEntradasPanel.jsx',
+      'app/src/components/panol/PanolMovimientosPanel.jsx',
+      'app/src/components/panol/PanolStockAuditPanel.jsx',
+      'app/src/components/resumenGerencial/ResumenHojaHorasPanel.jsx',
+      'app/src/components/resumenGerencial/ResumenHojaMaterialesPanel.jsx',
+      'app/src/components/resumenGerencial/ResumenHojaTercerosPanel.jsx',
+      'app/src/components/ships/ShipsEstadiasPanel.jsx',
+      'app/src/components/terceros/prc/TercerosPrcRegistryTable.jsx',
+      'app/src/components/terceros/TercerosFilasPanel.jsx',
+      'app/src/components/tesoreria/contratados/TesoreriaContratadosRow.jsx',
+      'app/src/components/tesoreria/TesoreriaCcTable.jsx',
+      'app/src/components/workOrders/WorkOrdersUnificadoPanel.jsx',
+    ]
+    for (const rel of multilinePreviewConsumers) {
+      expect(readRepoFile(rel)).toMatch(/^\s*import\b[^\r\n]*\bCanonicalMultilineCellPreview\b/m)
+    }
+
+    // Capa 4: Candado mecánico en hygiene.config.json + antiRegressionChecks.mjs
+    const hygieneCfg = JSON.parse(readRepoFile('app/scripts/hygiene.config.json'))
+    const textareaRule = hygieneCfg.prohibitedPatterns.find((p) => p.id === 'FL-028-TEXTAREA')
+    const freetextRule = hygieneCfg.prohibitedPatterns.find((p) => p.id === 'FL-028-FREETEXT-INPUT')
+    expect(textareaRule).toBeDefined()
+    expect(freetextRule).toBeDefined()
+    expect(freetextRule.allowlist).toEqual([
+      'app/src/components/admin/AdminComplianceFilterBar.jsx',
+      'app/src/components/ships/ShipVisitBitacoraDocsSection.jsx',
+      'app/src/components/workOrders/OtCatalogModal.jsx',
+    ])
+    const guardSrc = readRepoFile('app/scripts/lib/antiRegressionChecks.mjs')
+    expect(guardSrc).toContain('pat.allowlist.has(rel)')
+
+    const textareaRe = new RegExp(textareaRule.pattern, textareaRule.flags || '')
+    expect(textareaRe.test('<textarea value={v} />')).toBe(true)
+    expect(textareaRe.test("tagName === 'TEXTAREA'")).toBe(false)
+
+    const freetextRe = new RegExp(freetextRule.pattern, freetextRule.flags || '')
+    expect(freetextRe.test('<input type="text" value={v} onChange={(e) => set(e.target.value)} placeholder="Observaciones" />')).toBe(true)
+    expect(freetextRe.test('<input value={notes} onChange={(e) => set(e.target.value)} type="text" />')).toBe(true)
+    expect(freetextRe.test('<input type="date" value={d} />\n<span>{notes}</span>')).toBe(false)
+    expect(freetextRe.test('<input type="text" value={name} placeholder="Nombre" />\n<p>{description}</p>')).toBe(false)
   })
 })
