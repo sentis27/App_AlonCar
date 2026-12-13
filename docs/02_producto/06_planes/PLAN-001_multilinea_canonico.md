@@ -15,7 +15,7 @@ Rama: `refactor/chasis-core-portable` · Skills: SKL-019, SKL-014, SKL-008, SKL-
 | 1 | Capa 1: `lib/multilineKeyHandler.js`, `CanonicalMultilineInput` (variantes), `CanonicalMultilineText` | HECHA (`ee1b341`) |
 | 2 | Grillas `CARGA_EDICION` (`useSpreadsheetGrid` / `useGridNavigation`, 14 consumidores) | HECHA (`6202f69..8b1db80`) |
 | 3 | Modales y paneles (3a Admin/Compras/Control de Gastos, 3b Labor/Personal/Pañol, 3c Buques/OTs/Terceros/Tesorería/Resumen) | HECHA (3a `af27938..9e03ebf` · 3b `e01716a..c8daa19` · 3c `88a8b02..c411930`) |
-| 4 | Bandejas de mensajes y alertas + visualización | Pendiente |
+| 4 | Bandejas de mensajes y alertas + visualización | HECHA (4a `69d7516` · 4b `3424dcd` · 4c `fcf7d76`) |
 | 5 | Contrato `FL-028` en `repo-hygiene.mjs` y `approvedFeatures.contract.test.js` | Pendiente |
 
 ## Inventario A — Motor de grillas (Etapa 2)
