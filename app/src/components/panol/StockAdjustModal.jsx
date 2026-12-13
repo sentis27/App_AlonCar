@@ -6,6 +6,7 @@ import { PANOL_STOCK_ADJUST_STEP_HELP } from '../../lib/businessHelpRegistry'
 import { STOCK_REASON_LABELS, MATERIAL_CONDITION_LABELS } from '../../lib/stockControlService'
 import { formatDateAr, getTodayArIso } from '../../lib/dateTimeCanonical'
 import { formatUnitMeasureShort } from '../../lib/unitMeasureUtils'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const MODE_OPTIONS = [
   { id: 'ENTRY', label: '+ Entrada', icon: Plus, defaultReason: 'MANUAL_ENTRY', reasons: ['MANUAL_ENTRY', 'RECOVERY', 'INITIALIZATION', 'OTHER'], activeCls: 'bg-emerald-500 text-slate-950 border-emerald-400' },
@@ -239,13 +240,7 @@ export default function StockAdjustModal({ material = null, materials = [], init
 
           <div>
             <label className="block text-slate-300 font-semibold text-[11px] mb-1">Observaciones / Respaldo</label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ej: Remito externo, devolución de obra, rotura en depósito, inventario..."
-              className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400"
-            />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={notes} onChange={setNotes} placeholder="Ej: Remito externo, devolución de obra, rotura en depósito, inventario..." className="w-full px-3 bg-slate-950" />
           </div>
 
           {selectedMat && (

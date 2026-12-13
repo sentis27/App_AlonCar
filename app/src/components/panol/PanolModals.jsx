@@ -5,6 +5,7 @@ import { isGasMaterial } from '../../lib/panolConstants'
 import { formatDateAr, getTodayArIso } from '../../lib/dateTimeCanonical'
 import { PANOL_QUICK_PURCHASE_STEP_HELP, PANOL_GAS_CONTRACTOR_STEP_HELP } from '../../lib/businessHelpRegistry'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import { MaterialAutocompleteInput } from './MaterialAutocompleteInput.jsx'
 import MultiWithdrawalModal from './MultiWithdrawalModal.jsx'
 import { GasFinalReturnModal } from './GasFinalReturnModal.jsx'
@@ -218,7 +219,7 @@ export function GasMovementModal({ operationType, materials, suppliers, ships, w
       </CanonicalStepperStep>
 
       <CanonicalStepperStep step={3} helpEntry={PANOL_GAS_CONTRACTOR_STEP_HELP[3]} title="OBSERVACIONES / TRAZABILIDAD" isLast={true}>
-        <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej: Tubo de acetileno entregado para corte en grada..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-cyan-400" />
+        <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={notes} onChange={setNotes} placeholder="Ej: Tubo de acetileno entregado para corte en grada..." className="w-full bg-slate-950" />
       </CanonicalStepperStep>
     </CanonicalStepperModal>
   )
@@ -309,12 +310,14 @@ export function RequestOtModal({
 
           <div>
             <label className="block text-[11px] font-bold text-slate-300 mb-1">Motivo / Tareas a Realizar</label>
-            <textarea
-              rows={3}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={144}
               value={reason}
-              onChange={(e) => onChangeReason(e.target.value)}
+              onChange={onChangeReason}
               placeholder="Ej: Se requiere retirar insumos para tareas urgentes no contempladas en las OTs actuales..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+              className="w-full bg-slate-950 px-3 py-2 focus:border-amber-400"
             />
           </div>
         </div>
@@ -419,12 +422,14 @@ export function WorkerPermissionModal({
 
           <div>
             <label className="block text-[11px] font-bold text-slate-300 mb-1">Motivo / Justificación</label>
-            <textarea
-              rows={3}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={144}
               value={reason}
-              onChange={(e) => onChangeReason(e.target.value)}
+              onChange={onChangeReason}
               placeholder="Ej: Asignado a tareas urgentes en dique, requiere retirar insumos de trabajo y EPP..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+              className="w-full bg-slate-950 px-3 py-2"
             />
           </div>
         </div>

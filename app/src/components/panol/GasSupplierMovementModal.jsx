@@ -4,6 +4,7 @@ import { GAS_SUPPLIER_OPERATION_TYPES } from '../../lib/panolConstants'
 import { PANOL_GAS_SUPPLIER_STEP_HELP } from '../../lib/businessHelpRegistry'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 function createLine(operationType = 'DEVOLUCION_PROVEEDOR', defaultMaterialId = '') {
   const defaultCond = operationType === 'DEVOLUCION_PROVEEDOR' ? 'VACIO' : 'LLENO'
@@ -284,7 +285,7 @@ export function GasSupplierMovementModal({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
           <div>
             <label className="block text-slate-400 font-semibold text-[11px] mb-1">Observaciones / Motivo del Remito</label>
-            <input type="text" value={generalNotes} onChange={(e) => setGeneralNotes(e.target.value)} placeholder="Ej: Camión semanal Air Liquide, entrega vacíos y recarga CO2..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-cyan-400" />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={generalNotes} onChange={setGeneralNotes} placeholder="Ej: Camión semanal Air Liquide, entrega vacíos y recarga CO2..." className="w-full bg-slate-950" />
           </div>
           <div className="space-y-1">
             <span className="block text-[10px] font-bold uppercase text-indigo-300">Resumen del movimiento en Patio:</span>

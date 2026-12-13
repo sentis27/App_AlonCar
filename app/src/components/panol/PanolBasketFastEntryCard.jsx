@@ -9,6 +9,7 @@ import { evaluateFormulaInput, describeFormula, formatFormulaNumericDisplay } fr
 import { isGasMaterial } from '../../lib/panolConstants'
 import { formatLocalTimeHHMM } from '../../lib/panolBasketsEngine'
 import { formatDateAr } from '../../lib/dateTimeCanonical'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const createEmptyItem = () => ({
   material_id: '', quantity: 1, customCostCenter: 'CLIENTE', notes: '',
@@ -210,10 +211,14 @@ export default function PanolBasketFastEntryCard({
           </div>
           <div className="sm:col-span-2">
             <label className="block text-[11px] font-bold text-slate-300 mb-1">3. Observaciones (opcional)</label>
-            <input
-              type="text" value={notes} onChange={(e) => setNotes(e.target.value)}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={1}
+              maxHeight={84}
+              value={notes}
+              onChange={setNotes}
               placeholder="Detalle del retiro, ubicación en buque..."
-              className="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
+              className="w-full bg-slate-950 focus:border-emerald-400"
             />
           </div>
         </div>
