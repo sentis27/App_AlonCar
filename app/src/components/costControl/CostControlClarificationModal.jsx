@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { MessageSquarePlus, X, Send, Clock, Package } from 'lucide-react'
 import CanonicalVoiceDictationButton from '../canonical/CanonicalVoiceDictationButton.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import {
   buildCombinedClarificationSummary,
   requestCostControlClarificationService,
@@ -165,13 +166,15 @@ export default function CostControlClarificationModal({
               <span className="text-[11px] font-bold text-slate-300">Consulta concreta</span>
               <CanonicalVoiceDictationButton size="xs" value={question} onChange={setQuestion} />
             </div>
-            <textarea
-              rows={3}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={128}
               value={question}
-              onChange={(e) => setQuestion(e.target.value)}
+              onChange={setQuestion}
               onBlur={() => setQuestion((v) => v.trim())}
               placeholder="Ej: Confirmar si el retiro corresponde a esta OT o si faltó cargar parte de horas..."
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 focus:border-amber-400 outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-slate-950 text-slate-100 focus:border-amber-400"
             />
           </div>
 
