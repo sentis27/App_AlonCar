@@ -14,7 +14,7 @@ Rama: `refactor/chasis-core-portable` · Skills: SKL-019, SKL-014, SKL-008, SKL-
 | 0 | Inventario cerrado + persistencia de `\n` | HECHA (este documento) |
 | 1 | Capa 1: `lib/multilineKeyHandler.js`, `CanonicalMultilineInput` (variantes), `CanonicalMultilineText` | HECHA (`ee1b341`) |
 | 2 | Grillas `CARGA_EDICION` (`useSpreadsheetGrid` / `useGridNavigation`, 14 consumidores) | HECHA (`6202f69..8b1db80`) |
-| 3 | Modales y paneles (3a Admin/Compras/Control de Gastos, 3b Labor/Personal/Pañol, 3c Buques/OTs/Terceros/Tesorería/Resumen) | Pendiente |
+| 3 | Modales y paneles (3a Admin/Compras/Control de Gastos, 3b Labor/Personal/Pañol, 3c Buques/OTs/Terceros/Tesorería/Resumen) | 3a HECHA (`af27938..9e03ebf`), 3b/3c pendientes |
 | 4 | Bandejas de mensajes y alertas + visualización | Pendiente |
 | 5 | Contrato `FL-028` en `repo-hygiene.mjs` y `approvedFeatures.contract.test.js` | Pendiente |
 
