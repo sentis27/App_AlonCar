@@ -49,6 +49,11 @@ export const PAIRED_GRID_CLASS =
 export const SHEET_COLS_CLASS =
   'grid grid-cols-[20px_28px_46px_minmax(0,1fr)_72px_82px_40px]'
 
+function countWrappedLines(raw = '', charsPerLine = 42) {
+  const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean)
+  return lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0)
+}
+
 /**
  * Estima el alto visual real (px) de un bloque comercial al ancho estándar A4 (210mm),
  * contemplando saltos explícitos, envoltura de renglones, tamaño de fuente y filas MAT/M.O.
@@ -71,7 +76,7 @@ export function estimateBillingBlockHeightPx(block = {}, options = {}) {
   const mode = block.billing_pricing_mode || 'MO_MAT'
   if (mode === 'ITEMS' && Array.isArray(block.billing_line_items) && block.billing_line_items.length > 0) {
     const items = normalizeBillingLineItems(block.billing_line_items)
-    const itemLines = items.reduce((sum, it) => sum + Math.max(1, Math.ceil((it.text || '').length / charsPerLine)), 0)
+    const itemLines = items.reduce((sum, it) => sum + Math.max(1, countWrappedLines(it.text || '', charsPerLine)), 0)
     const totalLines = 1 + itemLines
     const estimatedItems = Math.ceil(totalLines * lineHeightPx + items.length * 4 + profile.verticalPaddingPx)
     return Math.max(profile.minBlockHeightPx, estimatedItems)
@@ -83,10 +88,7 @@ export function estimateBillingBlockHeightPx(block = {}, options = {}) {
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/gi, ' ')
 
-  const paragraphs = plain.split(/\n/).map((line) => line.trim()).filter(Boolean)
-  const wrappedLines = paragraphs.length === 0
-    ? 2
-    : paragraphs.reduce((sum, p) => sum + Math.max(1, Math.ceil(p.length / charsPerLine)), 0)
+  const wrappedLines = countWrappedLines(plain, charsPerLine) || 2
 
   const suffixPx = mode === 'MO_MAT' ? profile.moMatSuffixPx : profile.otherSuffixPx
   const estimated = Math.ceil(wrappedLines * lineHeightPx + suffixPx + profile.verticalPaddingPx)

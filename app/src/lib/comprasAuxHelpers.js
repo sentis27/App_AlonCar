@@ -90,7 +90,10 @@ export function buildBatchOrderWhatsAppText(supplierName, items = [], activeBuye
 
   items.forEach((item, idx) => {
     text += `*${idx + 1}.* ${item.material_name_raw} — Cantidad: *${item.quantity} ${item.unit_measure || 'unidades'}*`
-    if (item.observations) text += ` _(Nota: ${item.observations})_`
+    if (item.observations) {
+      const obsLines = String(item.observations).replace(/\r\n?/g, '\n').trim().split('\n')
+      text += obsLines.length === 1 ? ` _(Nota: ${obsLines[0]})_` : `\n   _Nota:_\n${obsLines.map((l) => (l.trim() ? `   ${l.trimEnd()}` : '')).join('\n')}`
+    }
     text += '\n'
   })
 

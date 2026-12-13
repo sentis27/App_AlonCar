@@ -185,6 +185,14 @@ export function sortAndGroupDueAlerts(enrichedAlerts = []) {
   return Array.from(groups.values())
 }
 
+function formatWhatsappAlertBody(shipTag, rawMessage) {
+  const normalized = String(rawMessage || '').replace(/\r\n?/g, '\n').trim() || 'Alerta operativa'
+  const [firstLine, ...restLines] = normalized.split('\n')
+  if (restLines.length === 0) return `*${shipTag}${firstLine}*`
+  const tail = restLines.map((ln) => (ln.trim() ? `   ${ln.trimEnd()}` : '')).join('\n')
+  return `*${shipTag}${firstLine}*\n${tail}`
+}
+
 export function formatGroupedWhatsappMessage({ recipientName = 'Responsable', items = [], isAdminEscalation = false, isTestMode = false, realRecipientLabel = '', now = new Date() } = {}) {
   const stamp = formatDateTimeAr(now)
   const header = isAdminEscalation ? `🚨 *AlonCar ERP · ESCALADO A ADMINISTRACIÓN* (${stamp} ART)` : `⚓ *AlonCar ERP · Recordatorio Operativo* (${stamp} ART)`
@@ -199,7 +207,8 @@ export function formatGroupedWhatsappMessage({ recipientName = 'Responsable', it
     const escCount = Number(entry.cycleNumber ?? al.escalation_count) || 0
     const shipTag = entry.shipName ? `[${entry.shipName}] ` : ''
     const statusTag = isAdminEscalation ? `Ciclo #${escCount || 1} vencido (${maxAtt}/${maxAtt})` : `Aviso ${sent + 1}/${maxAtt}${escCount > 0 ? ` · Re-ciclo #${escCount}` : ''}`
-    return `${idx + 1}. *${shipTag}${al.alert_message || entry.requirementName || 'Alerta operativa'}*\n   _${statusTag} · ${entry.ownerLabel || al.responsible_role || 'Responsable'}_`
+    const headline = formatWhatsappAlertBody(shipTag, al.alert_message || entry.requirementName || 'Alerta operativa')
+    return `${idx + 1}. ${headline}\n   _${statusTag} · ${entry.ownerLabel || al.responsible_role || 'Responsable'}_`
   })
   const body = `${header}\n\n${intro}\n\n${lines.join('\n')}\n\n👉 Ingresá a *AlonCar ERP* para resolverla o silenciarla con justificación obligatoria.`
   return isTestMode && realRecipientLabel ? `🧪 *[MODO PRUEBA · Destinatario real: ${realRecipientLabel}]*\n\n${body}` : body
