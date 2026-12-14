@@ -25,11 +25,16 @@
 
 @layer components {
   /* ==========================================================================
-     SISTEMA ESTÁNDAR DE DIFERENCIACIÓN VISUAL DE SECTORES (4 ZONAS + CARGA)
+     SISTEMA ESTÁNDAR DE ZONA 0 + 4 ZONAS (+ CARGA)
      Garantiza que en todos los módulos del ERP el usuario identifique al
-     instante dónde está el Rol/Contexto, los KPIs/Alertas, la Carga de Datos,
+     instante Zona 0 (sistema/notificaciones), el Rol/Contexto, los KPIs,
      la Barra de Búsqueda/Filtros y la Planilla Editable estilo Sheets.
      ========================================================================== */
+
+  /* ZONA 0: Barra Global de Sistema, Notificaciones y Futuras Acciones */
+  .alon-zone-0 {
+    @apply relative z-30 h-14 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between shrink-0;
+  }
 
   /* ZONA 1: Contexto Operativo / Terminal de Rol (Acento Azul Cielo) */
   .alon-zone-context {

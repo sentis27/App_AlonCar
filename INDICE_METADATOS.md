@@ -194,3 +194,4 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/06_planes/PLAN-001_multilinea_canonico.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-13 | ninguno |
 | docs/02_producto/06_planes/PLAN-002_skl020_y_red_flags.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-14 | ninguno |
 | .agents/skills/transversal/systematic-debugging/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
+| docs/02_producto/06_planes/PLAN-003_zona0_notificaciones_y_4_zonas.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-14 | ninguno |
