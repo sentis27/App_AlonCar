@@ -159,3 +159,67 @@ export function buildNextQuincenaCarryOverRows(
   }
   return rows
 }
+
+export const PERSONAL_ALERTS_PAGE_SIZE = 25
+
+function normalizeAlertSearchText(value = '') {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+export function buildPersonalGovernanceAlertViewModel({
+  workers = [],
+  rateCards = [],
+  periodKey = '',
+  todayIso = getTodayArIso(),
+  typeFilter = 'all',
+  searchQuery = '',
+  visibleCount = PERSONAL_ALERTS_PAGE_SIZE,
+} = {}) {
+  const monthTransition = evaluateMonthTransitionUnionRateAlert(rateCards, todayIso)
+  const zeroEval = evaluateZeroRateWorkers(workers, rateCards, periodKey, todayIso)
+  const sortByName = (a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), 'es')
+  const activeWorkers = (workers || []).filter((w) => w.status === 'ACTIVO')
+  const missingDniWorkers = activeWorkers.filter((w) => !String(w.dni || '').trim() && !w.dni_not_required).sort(sortByName)
+  const emptyContractWorkers = activeWorkers.filter((w) => w.admin_center === 'ASTILLERO' && !String(w.contract_type || '').trim()).sort(sortByName)
+
+  const groupMembers = new Map()
+  for (const w of workers || []) {
+    if (String(w.admin_center || '').toUpperCase() !== 'CONTRATISTA' || !isWorkerActiveOnDate(w, todayIso)) continue
+    const grp = String(w.work_group || '').trim().toUpperCase().replace(/\s+AYUDANTE$/, '').trim()
+    if (!grp || !w.name) continue
+    const list = groupMembers.get(grp) || []
+    list.push(w.name)
+    groupMembers.set(grp, list)
+  }
+
+  const toItem = (id, type, parts, payload) => ({ id, type, searchText: normalizeAlertSearchText(parts.join(' ')), payload })
+  const allItems = [
+    ...(monthTransition.needsAlert ? [toItem('MONTH_TRANSITION', 'month_transition', ['cambio de mes tarifario sindicato', monthTransition.nextPeriodKey], monthTransition)] : []),
+    ...zeroEval.zeroRateContractors.map((z) => toItem(`ZERO:${z.groupName}`, 'zero_rate', [z.groupName, z.worker?.name, ...(groupMembers.get(z.groupName) || [])], z)),
+    ...missingDniWorkers.map((w) => toItem(`DNI:${w.id}`, 'missing_dni', [w.name, w.work_group, w.admin_center, w.trade], w)),
+    ...emptyContractWorkers.map((w) => toItem(`CONTRACT:${w.id}`, 'empty_contract', [w.name, w.work_group, w.trade], w)),
+  ]
+
+  const counts = {
+    all: allItems.length,
+    month_transition: monthTransition.needsAlert ? 1 : 0,
+    zero_rate: zeroEval.zeroRateContractors.length,
+    missing_dni: missingDniWorkers.length,
+    empty_contract: emptyContractWorkers.length,
+  }
+  const activeTypeFilter = typeFilter !== 'all' && (counts[typeFilter] || 0) > 0 ? typeFilter : 'all'
+  const query = normalizeAlertSearchText(searchQuery)
+  const filteredItems = allItems.filter((it) => (activeTypeFilter === 'all' || it.type === activeTypeFilter) && (!query || it.searchText.includes(query)))
+  const safeLimit = Math.max(PERSONAL_ALERTS_PAGE_SIZE, Number(visibleCount) || PERSONAL_ALERTS_PAGE_SIZE)
+  const visibleItems = filteredItems.slice(0, safeLimit)
+  const remainingCount = Math.max(0, filteredItems.length - visibleItems.length)
+  return {
+    monthTransition, zeroEval, counts, totalAlerts: allItems.length, activeTypeFilter,
+    filteredCount: filteredItems.length, visibleItems, remainingCount,
+    hasMore: remainingCount > 0, nextBatchCount: Math.min(PERSONAL_ALERTS_PAGE_SIZE, remainingCount),
+  }
+}

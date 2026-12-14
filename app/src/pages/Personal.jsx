@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Users } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { Users, Building2, Settings, Plus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { fetchPersonalBaseDataService } from '../services/personalNominaService'
 import { getActiveUnionRatesForPeriod } from '../lib/personalGovernanceRules'
@@ -10,31 +10,28 @@ import CanonicalActiveSubmoduleBadge from '../components/canonical/CanonicalActi
 import PersonalNominaPanel from '../components/personal/PersonalNominaPanel'
 import PersonalTarifarioPanel from '../components/personal/PersonalTarifarioPanel'
 import PersonalAnalisisPanel from '../components/personal/PersonalAnalisisPanel'
-import PersonalGovernanceAlertsCard from '../components/personal/PersonalGovernanceAlertsCard'
 
 const PERSONAL_REALTIME_TABLES = ['workers', 'rate_cards', 'organization_roles', 'system_settings']
 
 export default function Personal() {
-  const { profile, user, orgRole } = useAuth()
-  const { activeTab, setActiveTab, activeSubmodule } = useModuleTab('personal')
+  const { capabilities } = useAuth()
+  const canCreateWorkers = capabilities ? Boolean(capabilities.canCreateWorkers) : true
+  const { activeTab, activeSubmodule } = useModuleTab('personal')
   const [workers, setWorkers] = useState([])
   const [rateCards, setRateCards] = useState([])
-  const [loading, setLoading] = useState(true)
   const [currentPeriodKey, setCurrentPeriodKey] = useState('')
   const [dollarRate, setDollarRate] = useState(1500)
-  const actor = orgRole?.holder_name || profile?.full_name || user?.email || 'María José'
+  const [showGroupsView, setShowGroupsView] = useState(false)
+  const nominaActionsRef = useRef(null)
 
   const loadWorkers = useCallback(async ({ silent = false } = {}) => {
     try {
-      if (!silent) setLoading(true)
       const data = await fetchPersonalBaseDataService()
       setWorkers(data.workers)
       setRateCards(data.rateCards || [])
       if (!silent) {
         if (data.periodKey) setCurrentPeriodKey(data.periodKey)
         if (data.dollarRate) setDollarRate(data.dollarRate)
-      }
-      if (!silent) {
         syncPersonalTarifarioAlertsService({
           workers: data.workers,
           rateCards: data.rateCards || [],
@@ -44,14 +41,17 @@ export default function Personal() {
     } catch (err) {
       console.error('Error al cargar nómina desde workers:', err)
       if (!silent) setWorkers([])
-    } finally {
-      if (!silent) setLoading(false)
     }
   }, [])
 
   const unionRates = useMemo(
     () => getActiveUnionRatesForPeriod(rateCards, currentPeriodKey),
     [rateCards, currentPeriodKey]
+  )
+
+  const uniqueWorkGroupsCount = useMemo(
+    () => new Set(workers.map((w) => w.work_group).filter(Boolean)).size,
+    [workers]
   )
 
   useSupabaseRealtimeRefresh({
@@ -61,12 +61,16 @@ export default function Personal() {
   })
 
   useEffect(() => {
-    loadWorkers({ silent: false })
+    let active = true
+    Promise.resolve().then(() => {
+      if (active) loadWorkers({ silent: false })
+    })
+    return () => { active = false }
   }, [loadWorkers])
 
   return (
     <div className="space-y-6 w-full pb-10">
-      {/* ZONA 1 (CONTEXTO): CABECERA LIMPIA (Pestañas migradas al Menú Lateral Acordeón) */}
+      {/* ZONA 1 (CONTEXTO): CABECERA LIMPIA + ACCIONES GLOBALES DEL SUBMÓDULO */}
       <div className="alon-zone-context rounded-2xl p-5 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mb-1">
@@ -93,33 +97,60 @@ export default function Personal() {
             Gestión centralizada de personal propio (Astillero), cuadrillas externas (Contratistas), talleres y costos quincenales.
           </p>
         </div>
+
+        {activeTab === 'nomina' && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowGroupsView((prev) => !prev)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border cursor-pointer ${
+                showGroupsView
+                  ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-md shadow-cyan-950/40'
+                  : 'bg-slate-900 hover:bg-slate-800 text-cyan-300 border-cyan-800/60'
+              }`}
+            >
+              <Building2 className="w-4 h-4" />
+              <span>{showGroupsView ? 'Ver Grilla Detallada de Personas' : `Ver por Grupos de Trabajo (${uniqueWorkGroupsCount})`}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => nominaActionsRef.current?.openRolesModal?.()}
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all flex items-center gap-1.5 cursor-pointer"
+              title="Administrar Puestos y Titulares Organizacionales"
+            >
+              <Settings className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Puestos Organizacionales</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!canCreateWorkers}
+              onClick={() => nominaActionsRef.current?.openNewWorkerModal?.()}
+              title={!canCreateWorkers ? 'Solo María José (RRHH) puede dar de alta personal nuevo.' : 'Cargar nuevo operario o contratista'}
+              className="px-4 py-2 bg-gradient-to-r from-primary to-blue-600 hover:brightness-110 text-slate-950 font-extrabold rounded-xl text-xs shadow-lg shadow-cyan-500/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>Cargar Operario / Contratista</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* PESTAÑA 1: PADRÓN OPERATIVO DE PERSONAS & GRUPOS DE TRABAJO */}
       {activeTab === 'nomina' && (
-        <>
-          <PersonalGovernanceAlertsCard
-            workers={workers}
-            rateCards={rateCards}
-            periodKey={unionRates.periodKey || currentPeriodKey}
-            dollarRate={unionRates.dollarRate || dollarRate}
-            actor={actor}
-            onUpdated={() => loadWorkers({ silent: false })}
-            onGoToTarifario={(pk) => {
-              if (pk) setCurrentPeriodKey(pk)
-              setActiveTab('tarifario')
-            }}
-          />
-          <PersonalNominaPanel
-            workers={workers}
-            setWorkers={setWorkers}
-            reloadWorkers={loadWorkers}
-            dollarRate={unionRates.dollarRate || dollarRate}
-            rateOficial={unionRates.rateOficial}
-            rateMedioOficial={unionRates.rateMedioOficial}
-            rateAyudante={unionRates.rateAyudante}
-          />
-        </>
+        <PersonalNominaPanel
+          workers={workers}
+          setWorkers={setWorkers}
+          reloadWorkers={loadWorkers}
+          dollarRate={unionRates.dollarRate || dollarRate}
+          rateOficial={unionRates.rateOficial}
+          rateMedioOficial={unionRates.rateMedioOficial}
+          rateAyudante={unionRates.rateAyudante}
+          showGroupsView={showGroupsView}
+          onShowGroupsViewChange={setShowGroupsView}
+          actionsRef={nominaActionsRef}
+        />
       )}
 
       {/* PESTAÑA 2: TARIFARIO QUINCENAL OFICIAL */}

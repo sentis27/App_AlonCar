@@ -144,8 +144,8 @@ export default function PersonalNominaKpiRadar({
   ]
 
   return (
-    <>
-      <div className="alon-zone-kpis rounded-2xl p-5 shadow-xl space-y-3">
+    <div className="alon-zone-kpis rounded-2xl p-5 shadow-xl space-y-4">
+      <div className="space-y-3">
         <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
           <span className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-amber-400" />
@@ -185,7 +185,7 @@ export default function PersonalNominaKpiRadar({
         </div>
       </div>
 
-      <div className="rounded-2xl p-4 bg-slate-900/60 border border-slate-800/80 shadow-md space-y-2.5">
+      <div className="pt-3.5 border-t border-amber-500/20 space-y-2.5">
         <div className="flex items-center justify-between text-[11px] text-slate-400 font-bold uppercase tracking-wider">
           <span className="flex items-center gap-1.5 text-slate-300">
             <Shield className="w-3.5 h-3.5 text-cyan-400" />
@@ -237,12 +237,12 @@ export default function PersonalNominaKpiRadar({
                 </div>
               </div>
               <span className={`text-[10px] px-2 py-0.5 rounded border ${getCategoryBadgeStyle(cat)}`}>
-                {(rate / dollarRate).toFixed(2)} USD
+                {dollarRate > 0 ? (rate / dollarRate).toFixed(2) : '0.00'} USD
               </span>
             </button>
           ))}
         </div>
       </div>
-    </>
+    </div>
   )
 }
