@@ -1,6 +1,6 @@
-# 🎨 Arquitectura Visual de 4 Zonas y Sistema Cromático
+# 🎨 Arquitectura Visual: Zona 0 + 4 Zonas y Sistema Cromático
 
-Toda pantalla del ERP AlonCar adopta la estética naval oscura de alta legibilidad, enmarcada en 4 zonas delimitadas por bordes laterales de color específicos.
+Toda pantalla del ERP AlonCar adopta la estética naval oscura de alta legibilidad, enmarcada en una arquitectura fija de **Zona 0 + 4 Zonas** (`FL-029`, prohibido agregar zonas extra o bandejas de alertas inline fuera de `canonical/` y `/admin?tab=alertas`).
 
 ---
 
@@ -8,6 +8,7 @@ Toda pantalla del ERP AlonCar adopta la estética naval oscura de alta legibilid
 
 | Zona | Clase Base | Color de Acento | Identidad Visual y Rol |
 | :--- | :--- | :--- | :--- |
+| **Zona 0: Barra Global** | `.alon-zone-0` | Barra Global Superior (`Zone0ActionsBar`) | Cabecera transversal en `Layout.jsx` (`data-testid="zone0-topbar"`). Aloja `CanonicalNotificationBell` (agrupación por los 8 módulos, filtrado por puesto, globito `99+`, modales portal `CanonicalNotificationModal`) y el slot `extraActions` para futuras acciones globales. **Prohibido** colocar bandejas de alertas inline en las pantallas operativas (excepción única: `/admin?tab=alertas`). |
 | **Zona 1: Contexto** | `.alon-zone-context` | Azul Cielo (`border-l-sky-400`) | Título del módulo, indicador compacto de submódulo activo (`CanonicalActiveSubmoduleBadge`), **todos los parámetros y selectores iniciales** (ej. Buque, Orden de Trabajo, Alcance, Año) y botones de acción operativa principal. **Prohibido** colocar tiras de botones de pestañas de submódulo o selectores manuales de Terminal/Rol en Zona 1: toda navegación de submódulos vive exclusivamente en el **Menú Lateral Acordeón Canónico** (`navigationCatalog.js` + `useModuleTab.js`, contrato `FL-021`, con separador de grupo cuando coexisten hojas de *Obra Filtrada* e *Independientes*), y prohibido bajar selectores iniciales a paneles inferiores. |
 | **Zona 2: Radar de KPIs** | `.alon-zone-kpis` | Ámbar Cálido (`border-l-amber-400`) | Monitoreo en vivo de métricas críticas y alertas operativas. *(Opcional: si un módulo funcionalmente no requiere KPIs, esta zona se omite por completo)*. |
 | **Zona 3: Toolbar de Control** | `.alon-zone-toolbar` | Cian Eléctrico (`border-l-cyan-400`) | Pieza canónica única `CanonicalZone3Toolbar` (`app/src/components/canonical/CanonicalZone3Toolbar.jsx`): Nivel 1 buscador omnicanal + Vistas, Nivel 2 variables de filtro a la izquierda y constante fija a la derecha (`Limpiar filtro` rojo carmín solo si hay filtros activos ➔ cápsula fija `Undo/Redo` ➔ toggle `Filas/Fichas`). |

@@ -27,7 +27,7 @@ Fuente Única de Verdad; aplicar en **cada turno**.
 | Nuevo módulo · n8n · Docker/BE | §4 · `SKL-001` · `docs/archivo/skills_referencia/` | `00_INDICE` · JSON+SDD · 4 capas |
 
 - **F1 (ODD):** Tool #1 empírico (`where -- <mod>`, `read_file`/`run_command`, `select('*').limit(1)`). Prohibido editar a ciegas.
-- **F2 (`.githooks` + `check:hygiene --strict`):** límites `200L` (`schemas/repositories`), `250L` (`lib/hooks/services/pages`), `300L` (`components`); 3 Capas (`SKL-019`, `FL-001..028`: `Canonical*`, Menú Acordeón, Zona 3, Fecha AR `UTC-3` `dateTimeCanonical.js`, Excel/Sheets); Supabase solo en `repositories/` (`_baseRepository`+Zod); `auditService`; `onBlur={() => fn()}`; cero React en `lib/`, UI->`repositories/`, clases React o imports UI cruzados.
+- **F2 (`.githooks` + `check:hygiene --strict`):** límites `200L` (`schemas/repositories`), `250L` (`lib/hooks/services/pages`), `300L` (`components`); 3 Capas (`SKL-019`, `FL-001..029`: `Canonical*`, Zona 0+4, Menú Acordeón, Zona 3, Fecha AR `UTC-3` `dateTimeCanonical.js`, Excel/Sheets); Supabase solo en `repositories/` (`_baseRepository`+Zod); `auditService`; `onBlur={() => fn()}`; cero React en `lib/`, UI->`repositories/`, clases React o imports UI cruzados.
 - **F3–F4:** Node (`error===null`, `data.length>0`) + `build` + `lint` + `vitest`; cerrar con `🎯 Objetivo`, `🚫 Fuera de alcance`, Checklist vivo y §5.
 
 ## 3. Pack AlonCar — Contratos Reales Supabase (Prohibido adivinar)

@@ -57,13 +57,13 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/ESTANDARES_MODULOS_UI_UX.md | documentacion-tecnica | ninguno | ignorar | transversal | deprecado | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md | protocolo | consultar-siempre | completo | transversal | activo | 2026-12-09 | INDICE_CENTRAL.md |
 | docs/02_producto/estandares/01_CLASIFICACION_FUNCIONAL_GALLO_O_GALLINA.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
-| docs/02_producto/estandares/02_ARQUITECTURA_VISUAL_4_ZONAS_Y_COLORES.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
+| docs/02_producto/estandares/02_ARQUITECTURA_VISUAL_4_ZONAS_Y_COLORES.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-12-14 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/03_BUSCADOR_OMNICANAL_CRAWLER_PROFUNDO.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/04_ESTANDAR_CARGA_THEAD_RIBBON_Y_BOTONES.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/05_BARRA_INFERIOR_FLOTANTE_CALCULOS_Y_LIMPIEZA.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/06_COMPONENTES_CANONICOS_MODALES.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
 | docs/02_producto/estandares/07_ESTANDAR_TRAZABILIDAD_Y_AUDITORIA.md | protocolo | auditar-reglas | completo | transversal | activo | 2026-11-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md |
-| docs/02_producto/estandares/08_FEATURES_LOCK.md | protocolo | auditar-reglas \| validar-integridad | completo | transversal | activo | 2026-12-13 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md \| app/tests/contracts/approvedFeatures.contract.test.js |
+| docs/02_producto/estandares/08_FEATURES_LOCK.md | protocolo | auditar-reglas \| validar-integridad | completo | transversal | activo | 2026-12-14 | docs/02_producto/estandares/00_INDICE_DE_MODULOS_Y_CLASIFICACION.md \| app/tests/contracts/approvedFeatures.contract.test.js |
 | docs/02_producto/01_decisiones/DEC-003-separacion-indices.md | decision | ninguno | cambios | transversal | activo | 2026-06-11 | docs/02_producto/README.md |
 | docs/02_producto/01_decisiones/DEC-004-desdoblamiento-nodo-validaciones-e4.md | decision | ninguno | cambios | transversal | activo | 2026-07-19 | docs/02_producto/README.md \| docs/01_infraestructura/01_stack_tecnico.md |
 | docs/02_producto/01_decisiones/DEC-005-eliminacion-desdoblamiento-horas-ot-ambiguas.md | decision | ninguno | cambios | transversal | activo | 2026-07-19 | docs/02_producto/README.md \| docs/01_infraestructura/01_stack_tecnico.md |
@@ -150,7 +150,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | .agents/skills/transversal/control-calidad-entrega/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/planificacion-por-etapas/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/ingenieria-codigo-senior/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
-| .agents/skills/transversal/ergonomia-flujo-visual-senior/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
+| .agents/skills/transversal/ergonomia-flujo-visual-senior/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/data-grid-poweruser/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/schema-gatekeeper/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/defensive-erp-contracts/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
@@ -173,7 +173,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | supabase/migrations/0039_gas_tx_link_and_indexes.sql | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | docs/02_producto/01_decisiones/DEC-023-panol-gases-doble-imputacion-y-trazabilidad-gaseras.md |
 | supabase/migrations/0040_gas_supplier_traceability.sql | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | docs/02_producto/01_decisiones/DEC-023-panol-gases-doble-imputacion-y-trazabilidad-gaseras.md |
 | app/scripts/repo-hygiene.mjs | codigo | ninguno | ignorar | transversal | activo | 2026-11-28 | INDICE_METADATOS.md \| app/scripts/lib/antiRegressionChecks.mjs |
-| app/scripts/lib/antiRegressionChecks.mjs | codigo | validar-integridad | ignorar | transversal | activo | 2026-12-13 | docs/02_producto/estandares/08_FEATURES_LOCK.md |
+| app/scripts/lib/antiRegressionChecks.mjs | codigo | validar-integridad | ignorar | transversal | activo | 2026-12-14 | docs/02_producto/estandares/08_FEATURES_LOCK.md |
 | app/src/lib/canonicalHelpers.js | codigo | ninguno | ignorar | transversal | activo | 2026-11-20 | app/src/lib/workOrdersConstants.js \| app/src/lib/allocationEngine.js |
 | app/src/components/canonical/CanonicalOtBadge.jsx | codigo | ninguno | ignorar | transversal | activo | 2026-11-20 | app/src/lib/canonicalHelpers.js |
 | app/src/components/canonical/CanonicalMaterialPicker.jsx | codigo | ninguno | ignorar | transversal | activo | 2026-11-20 | app/src/lib/canonicalHelpers.js |
@@ -195,3 +195,5 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/06_planes/PLAN-002_skl020_y_red_flags.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-14 | ninguno |
 | .agents/skills/transversal/systematic-debugging/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
 | docs/02_producto/06_planes/PLAN-003_zona0_notificaciones_y_4_zonas.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-14 | ninguno |
+| docs/02_producto/01_decisiones/DEC-027-zona0-notificaciones-y-4-zonas.md | decision | ninguno | cambios | transversal | activo | 2026-12-14 | ninguno |
+| docs/02_producto/02_errores/ERR-009-proliferacion-bandejas-alertas-inline-fuera-4-zonas.md | error | auditar-reglas | completo | transversal | activo | 2026-12-14 | ninguno |

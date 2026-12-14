@@ -104,9 +104,19 @@ export function checkCanonicalComponentsUsage(rootDir, appDir, config) {
       if (ent.isDirectory()) { stack.push(full); continue }
       if (!CODE_EXT_RE.test(ent.name)) continue
       const rel = toPosix(path.relative(rootDir, full))
-      if (rel.startsWith(canonicalPrefix)) continue
-
+      const isCanonical = rel.startsWith(canonicalPrefix)
       const content = fs.readFileSync(full, 'utf8')
+
+      for (const pat of prohibited) {
+        if (isCanonical && !pat.includeCanonical) continue
+        if (!pat.re.test(content)) continue
+        if (pat.allowlist.has(rel)) continue
+        if (pat.legacyAllowlist.has(rel)) alerts.push(`${pat.legacyMessage || pat.message}: ${rel}`)
+        else errors.push(`${pat.message}: ${rel}`)
+      }
+
+      if (isCanonical) continue
+
       if (datePolicy.enabled && rel !== datePolicy.canonicalModulePath) {
         if (RAW_UTC_TODAY_RE.test(content)) {
           errors.push(`Prohibido usar new Date().toISOString().split('T')[0]/slice(0,10) (bug UTC-3 tras 21:00 ART); usar getTodayArIso() de ${path.posix.basename(datePolicy.canonicalModulePath || 'dateTimeCanonical.js')} (${datePolicy.ruleId || 'FL-024'}): ${rel}`)
@@ -114,13 +124,6 @@ export function checkCanonicalComponentsUsage(rootDir, appDir, config) {
         if (RAW_UNANCHORED_DATE_LOCALE_RE.test(content)) {
           errors.push(`Prohibido usar new Date().toLocale*String() sin huso horario local; usar formatDateAr/formatDateTimeAr/formatTimeAr (${datePolicy.ruleId || 'FL-024'}): ${rel}`)
         }
-      }
-
-      for (const pat of prohibited) {
-        if (!pat.re.test(content)) continue
-        if (pat.allowlist.has(rel)) continue
-        if (pat.legacyAllowlist.has(rel)) alerts.push(`${pat.legacyMessage || pat.message}: ${rel}`)
-        else errors.push(`${pat.message}: ${rel}`)
       }
 
       for (const guard of selectGuards) {

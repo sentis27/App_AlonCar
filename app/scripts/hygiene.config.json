@@ -77,6 +77,26 @@
         "app/src/components/workOrders/OtCatalogModal.jsx"
       ],
       "legacyAllowlist": []
+    },
+    {
+      "id": "FL-029-INLINE-ALERTS",
+      "pattern": "<(?:Stage3AlertsTray|CanonicalTercerosAlertsCard|PersonalGovernanceAlertsCard|LaborClockReconciliationBanner|ZeroCostDashboardAlertCard|MariaJoseContractAlertsCard|MariaJoseBudgetAlertsCard|BillingExpansionAlertsCard|DashboardShipWorkflowAlertsCard)\\b",
+      "flags": "",
+      "message": "Prohibido renderizar bandejas de alertas inline fuera de app/src/components/canonical/ o /admin?tab=alertas (FL-029)",
+      "allowlist": [
+        "app/src/components/admin/AdminAlertsCompliancePanel.jsx",
+        "app/src/pages/AdminDashboard.jsx"
+      ],
+      "legacyAllowlist": []
+    },
+    {
+      "id": "FL-029-ZONE-BUDGET",
+      "pattern": "\\balon-zone-(?!(?:0|context|kpis?|entry|toolbar|grid)\\b)[a-z0-9-]+",
+      "flags": "i",
+      "includeCanonical": true,
+      "message": "Prohibido declarar clases alon-zone-* fuera de Zona 0 + 4 Zonas (FL-029)",
+      "allowlist": [],
+      "legacyAllowlist": []
     }
   ],
   "customSelectGuards": [

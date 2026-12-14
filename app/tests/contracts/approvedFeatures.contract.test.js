@@ -150,6 +150,7 @@ const COVERED_CONTRACT_IDS = new Set([
   'FL-026',
   'FL-027',
   'FL-028',
+  'FL-029',
 ])
 
 describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', () => {
@@ -1422,5 +1423,54 @@ describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', ()
     expect(freetextRe.test('<input value={notes} onChange={(e) => set(e.target.value)} type="text" />')).toBe(true)
     expect(freetextRe.test('<input type="date" value={d} />\n<span>{notes}</span>')).toBe(false)
     expect(freetextRe.test('<input type="text" value={name} placeholder="Nombre" />\n<p>{description}</p>')).toBe(false)
+  })
+
+  it('FL-029: Zona 0 Centro de Notificaciones + Blindaje 4 Zonas (candado mecánico y casos negativos)', () => {
+    // 1. Zona 0 cableada en Layout + Zone0ActionsBar + CanonicalNotificationBell
+    const layoutSrc = readRepoFile('app/src/components/Layout.jsx')
+    expect(layoutSrc).toContain('alon-zone-0')
+    expect(layoutSrc).toContain('zone0-topbar')
+    expect(layoutSrc).toContain('Zone0ActionsBar')
+
+    const zone0BarSrc = readRepoFile('app/src/components/canonical/Zone0ActionsBar.jsx')
+    expect(zone0BarSrc).toContain('zone0-actions-bar')
+    expect(zone0BarSrc).toContain('CanonicalNotificationBell')
+    expect(zone0BarSrc).toContain('extraActions')
+
+    // 2. Pantallas operativas limpias (sin bandejas inline) y Dashboard con KPI de Deuda en Zona 2
+    const dashboardSrc = readRepoFile('app/src/pages/Dashboard.jsx')
+    expect(dashboardSrc).toContain('DashboardAlertDebtKpiCard')
+    expect(dashboardSrc).not.toMatch(/<(?:Stage3AlertsTray|DashboardShipWorkflowAlertsCard|MariaJoseContractAlertsCard|MariaJoseBudgetAlertsCard|BillingExpansionAlertsCard)\b/)
+
+    expect(readRepoFile('app/src/pages/Personal.jsx')).not.toMatch(/<PersonalGovernanceAlertsCard\b/)
+    expect(readRepoFile('app/src/pages/Terceros.jsx')).not.toMatch(/<CanonicalTercerosAlertsCard\b/)
+    expect(readRepoFile('app/src/pages/Tesoreria.jsx')).not.toMatch(/<Stage3AlertsTray\b/)
+    expect(readRepoFile('app/src/components/labor/LaborCargaPanel.jsx')).not.toMatch(/<LaborClockReconciliationBanner\b/)
+
+    // 3. Candado mecánico FL-029-INLINE-ALERTS y FL-029-ZONE-BUDGET (incluye casos negativos)
+    const hygieneCfg = JSON.parse(readRepoFile('app/scripts/hygiene.config.json'))
+    const inlineAlertsRule = hygieneCfg.prohibitedPatterns.find((p) => p.id === 'FL-029-INLINE-ALERTS')
+    const zoneBudgetRule = hygieneCfg.prohibitedPatterns.find((p) => p.id === 'FL-029-ZONE-BUDGET')
+    expect(inlineAlertsRule).toBeDefined()
+    expect(zoneBudgetRule).toBeDefined()
+    expect(inlineAlertsRule.allowlist).toContain('app/src/components/admin/AdminAlertsCompliancePanel.jsx')
+    expect(zoneBudgetRule.includeCanonical).toBe(true)
+
+    const guardSrc = readRepoFile('app/scripts/lib/antiRegressionChecks.mjs')
+    expect(guardSrc).toContain('pat.includeCanonical')
+
+    const inlineAlertsRe = new RegExp(inlineAlertsRule.pattern, inlineAlertsRule.flags || '')
+    expect(inlineAlertsRe.test('<Stage3AlertsTray alerts={[]} />')).toBe(true)
+    expect(inlineAlertsRe.test('<PersonalGovernanceAlertsCard alerts={[]} />')).toBe(true)
+    expect(inlineAlertsRe.test('<DashboardAlertDebtKpiCard />')).toBe(false)
+
+    const zoneBudgetRe = new RegExp(zoneBudgetRule.pattern, zoneBudgetRule.flags || '')
+    expect(zoneBudgetRe.test('<div className="alon-zone-5">')).toBe(true)
+    expect(zoneBudgetRe.test('<div className="alon-zone-alerts">')).toBe(true)
+    expect(zoneBudgetRe.test('<div className="alon-zone-0">')).toBe(false)
+    expect(zoneBudgetRe.test('<div className="alon-zone-context">')).toBe(false)
+    expect(zoneBudgetRe.test('<div className="alon-zone-kpis">')).toBe(false)
+    expect(zoneBudgetRe.test('<div className="alon-zone-toolbar">')).toBe(false)
+    expect(zoneBudgetRe.test('<div className="alon-zone-grid">')).toBe(false)
   })
 })
