@@ -34,7 +34,7 @@ Antes de ejecutar la primera herramienta en cualquier turno, el agente evalúa l
 | **4. Planillas editables, grillas y tablas operativas** | Vistas de arquetipo `CARGA_EDICION` y `*Grid*` | **`SKL-013`** (`data-grid-poweruser` — Operación 100% teclado, mutación in-situ, motor canónico). |
 | **5. Escritura de lógica, repositorios, esquemas y mutaciones** | `**/repositories/**`, `**/schemas/**`, `**/services/**`, `**/lib/**`, `**/hooks/**`, mutaciones | **`SKL-009`** (`ingenieria-codigo-senior`) + **`SKL-015`** (`defensive-erp-contracts` — `_baseRepository.js`, Zod, atomicidad y trazabilidad) + **`SKL-014`** al editar `schemas/` o `repositories/`. |
 | **6. Contenedores, despliegue o servicios Backend dedicados** | `Dockerfile`, `docker-compose*`, `backend/**` | **`SKL-010`** + **`SKL-011`** (archivadas en `docs/archivo/skills_referencia/` — cargar bajo demanda). |
-| **7. Reporte o corrección de bug, falla o regresión** | Incidente funcional en módulo o regresión post-refactor | **`SKL-004`** (`product-collector` — ficha estandarizada en `docs/02_producto/02_errores/ERR-NNN-...md` + índices; y `SKL-017` si proviene de refactor/auditoría). |
+| **7. Reporte o corrección de bug, falla o regresión** | Incidente funcional, excepción, error SQL/RLS, fallo de build/test o regresión | **`SKL-020` primero** (`systematic-debugging` — 4 fases de causa raíz + test en rojo pre-fix + freno al 3.er intento) + **`SKL-004`** (`ERR-NNN` si deja aprendizaje reutilizable) y **`SKL-018`/`SKL-017`** si proviene de refactor/auditoría. |
 | **8. Cierre de cualquier implementación o modificación** | Antes de dar por terminada la tarea o hacer commit | **`SKL-007`** (`control-calidad-entrega` — Prueba real en caliente y matriz de evidencia). |
 
 ---
