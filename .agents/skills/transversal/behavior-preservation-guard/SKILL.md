@@ -1,6 +1,6 @@
 ---
 name: behavior-preservation-guard
-description: Protocolo anti-regresión y preservación de comportamiento (SKL-018) obligatorio al refactorizar, modularizar o dividir archivos existentes. Impone cirugía mínima, separación Refactor ≠ Feature, Tabla de Paridad (Props/Columnas/Modales/Estados), umbrales por ruta y checkpoints atómicos con rollback.
+description: Usar siempre al dividir, extraer, modularizar o refactorizar archivos existentes, o al editar cualquier módulo referenciado en docs/02_producto/estandares/08_FEATURES_LOCK.md.
 ---
 
 # Blindaje de Preservación Funcional (`SKL-018`)
@@ -65,3 +65,17 @@ Antes de entregar cualquier cambio:
 1. Ejecutar `npm.cmd run check:hygiene` en `app/`.
 2. Revisar la salida de `diff guard` (`checkGitDiffDroppedFeatures`). Si reporta `[REGRESIÓN DIFF]` (eliminación de `<th>`, `isOpen: true`, tooltip de OT o `status:`), justificar explícitamente si el usuario pidió quitarlo o restaurarlo de inmediato.
 3. Confirmar `features lock: ... OK`, `canónicos: OK` y `vitest` 100% en verde.
+
+---
+
+## 3. Red Flags / Racionalizaciones (Freno Anti-Atajos)
+
+Si surge alguna de estas racionalizaciones durante un refactor o edición, **detenerse y volver al mandato correspondiente**:
+
+| Racionalización (Red Flag) | Realidad y acción obligatoria |
+| :--- | :--- |
+| *"Ya que estoy tocando este archivo >300 L lo ordeno"* | Mezclar cambio funcional con refactor rompe trazabilidad e introduce regresiones (`M1`). Aplicar cirugía mínima en esta tarea y separar el refactor en otro paso. |
+| *"Es un refactor chico, no hace falta Tabla de Paridad"* | Las amputaciones silenciosas ocurren en extracciones "simples". Construir la Tabla de Paridad (`M2`) antes de mover código. |
+| *"El test falló pero con otro ajuste rápido lo arreglo"* | Parchar hacia adelante apila fallas ocultas (`M4`). Revertir el paso roto y diagnosticar la causa raíz con `SKL-020` (`systematic-debugging`) antes de reintentar. |
+| *"Esos `<th>` o `isOpen: true` seguro sobran"* | Ningún elemento aprobado se elimina por intuición. Verificar usos reales, `08_FEATURES_LOCK.md` y confirmar explícitamente con el usuario antes de quitar nada. |
+| *"Hago varias extracciones juntas y compilo al final"* | Las olas masivas mezclan causas de fallo e impiden aislar regresiones (`M4`). Hacer una sola extracción estructural por paso con `test` + `build` intermedio. |

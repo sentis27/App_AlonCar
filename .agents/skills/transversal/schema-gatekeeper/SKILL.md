@@ -1,6 +1,6 @@
 ---
 name: schema-gatekeeper
-description: Candado cognitivo contra la invención o asunción de memoria de estructuras de datos, módulos y contratos. Exige verificación empírica previa a cualquier propuesta o edición.
+description: Usar antes de consultar o editar tablas, columnas, esquemas Zod o repositorios, y antes de listar módulos o estimar el alcance transversal de cualquier cambio o diagnóstico.
 ---
 
 # Freno de Inspección Empírica y Cero Asunciones (SKL-014)
@@ -37,3 +37,17 @@ El modelo de lenguaje padece **3 sesgos de memoria estadística**:
 
 ## 4. Freno de Auditoría Pre-Código (Protocolo de Verificación)
 1. **Declaración de Evidencia Fáctica:** Antes de tocar código o presentar un plan, el agente debe poder responder con certeza verificada: *¿Qué archivo índice leí? ¿Qué entidades físicas consulté? ¿Cuáles son los nombres exactos de sus atributos reales?* Si alguna respuesta es "asumo que...", **se detiene la ejecución y se inspecciona primero**.
+
+---
+
+## 5. Red Flags / Racionalizaciones (Freno Anti-Atajos)
+
+Si aparece alguna de estas excusas antes de inspeccionar, **frenar y verificar empíricamente primero**:
+
+| Racionalización (Red Flag) | Realidad y acción obligatoria |
+| :--- | :--- |
+| *"Me acuerdo cómo se llama la columna/tabla"* | La memoria estadística inventa nombres plausibles pero falsos. Consultar el contrato verificado o ejecutar `select('*').limit(1)` en la sesión activa. |
+| *"Creo que los módulos afectados son estos 3"* | Enumerar de memoria omite vistas reales del sistema. Barrer primero el índice maestro de módulos (`where -- <mod>` / índice oficial). |
+| *"El catálogo es estático"* | Varios catálogos viven en BD o fuentes compartidas. Rastrear cómo consumen ese dominio los módulos adyacentes antes de hardcodear opciones. |
+| *"Edito el repositorio primero y después veo el schema Zod"* | El contrato Zod gobierna los campos válidos y `registerTrapKeys`. Verificar y actualizar primero `app/src/schemas/*.schema.js` antes de tocar el repositorio. |
+| *"Es igual que la otra tabla"* | Tablas vecinas suelen diferir en PK, FKs y columnas trampa. Inspeccionar cada tabla de forma independiente; ante un error SQL/RLS inesperado, activar `SKL-020`. |

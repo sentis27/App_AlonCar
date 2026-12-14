@@ -1,6 +1,6 @@
 ---
 name: planificacion-por-etapas
-description: Analiza lotes de pedidos del usuario (2 o más tareas, o 1 tarea que toque varias capas), los clasifica por afinidad técnica y dependencia, y propone un plan dividido en etapas verificables antes de escribir código.
+description: Usar cuando el usuario solicita 2 o más cambios en un mismo mensaje, un pedido que atraviesa múltiples capas, un requerimiento abierto o ambiguo, o cuando pide explícitamente un plan antes de ejecutar.
 ---
 
 # Planificación y División por Etapas (SKL-008)
@@ -18,6 +18,7 @@ Esta skill evita el trabajo en masa sin estructura. Convierte cualquier lista de
 - Cuando el usuario pide **más de 2 cambios** en un mismo mensaje.
 - Cuando un único pedido atraviesa **más de una capa** (por ejemplo: base de datos + servicio + interfaz + panel de administración).
 - Cuando el usuario pide explícitamente un plan antes de ejecutar.
+- Cuando el pedido es abierto o ambiguo (sin especificación cerrada) y requiere acotar alcance antes de planificar.
 
 ---
 
@@ -51,6 +52,7 @@ Cada etapa declara en una frase **por qué va en esa posición**. Esto hace tran
 
 ## 2. Procedimiento obligatorio
 
+0. **Desambiguación opcional (solo pedidos abiertos/ambiguos):** **únicamente** cuando el pedido carezca de especificación cerrada (alcance abierto, criterios de negocio indefinidos o múltiples soluciones válidas), formular hasta **2–3 preguntas concretas de negocio** y presentar **2 enfoques con trade-offs** antes de congelar el plan. Si el pedido ya es concreto o tiene especificación cerrada, **saltear directo al Paso 1** sin agregar fricción.
 1. **Inventario (`T1…Tn`):** numerar todos los pedidos del usuario y los arrastrados.
 2. **Clasificación:** asignar a cada tarea su Capa (`0` a `4`) y los archivos afectados.
 3. **Armado de etapas:** agrupar tareas según correlación y riesgo (P4).
@@ -88,3 +90,16 @@ Cada etapa declara en una frase **por qué va en esa posición**. Esto hace tran
 ```
 
 Para planes de una sola subetapa en el chat se usa la misma tabla sin guardar archivo.
+
+---
+
+## 4. Red Flags / Racionalizaciones (Freno Anti-Atajos)
+
+Si aparece alguna de estas excusas al recibir un lote o pedido abierto, **frenar y aplicar el procedimiento**:
+
+| Racionalización (Red Flag) | Realidad y acción obligatoria |
+| :--- | :--- |
+| *"Ya entendí más o menos qué quiere, arranco sin aclarar"* | Suponer requisitos en pedidos abiertos genera retrabajo. Ejecutar el Paso 0 (2–3 preguntas + 2 enfoques con trade-offs) antes de congelar el plan. |
+| *"Son solo 2 subetapas chicas, las encadeno en este mismo chat"* | Encadenar subetapas viola `§2b` y degrada la verificación. Cerrar la subetapa actual con `SKL-007`, actualizar el plan y entregar prompt de traspaso. |
+| *"El plan queda en el chat, no hace falta guardarlo en archivo"* | Todo plan con 2+ tareas o subetapas debe persistirse en `docs/02_producto/06_planes/PLAN-NNN-*.md` y sincronizarse con `sync:meta` (`§2 Paso 4`). |
+| *"Ejecuto todo junto para ahorrar vueltas aunque cruce BD + UI"* | Cruzar capas profundas exige Modo Quirúrgico (`P4`) y orden cimiento-a-techo (`P3`) para aislar fallas y regresiones. |

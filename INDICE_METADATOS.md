@@ -147,16 +147,16 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | .agents/skills/transversal/product-collector/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-15 | INDICE_CENTRAL.md |
 | .agents/skills/transversal/rtk/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-07-23 | INDICE_CENTRAL.md |
 | .agents/skills/transversal/session-audit/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-28 | INDICE_CENTRAL.md |
-| .agents/skills/transversal/control-calidad-entrega/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
-| .agents/skills/transversal/planificacion-por-etapas/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-12 | .agents/skills/SKILLS_REGISTRY.md |
+| .agents/skills/transversal/control-calidad-entrega/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
+| .agents/skills/transversal/planificacion-por-etapas/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/ingenieria-codigo-senior/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/ergonomia-flujo-visual-senior/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/data-grid-poweruser/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
-| .agents/skills/transversal/schema-gatekeeper/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
+| .agents/skills/transversal/schema-gatekeeper/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/defensive-erp-contracts/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-13 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/context-aware-skill-router/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
 | .agents/skills/transversal/architectural-modularity-auditor/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-11-15 | .agents/skills/SKILLS_REGISTRY.md |
-| .agents/skills/transversal/behavior-preservation-guard/SKILL.md | skill | auditar-reglas | primera-vez | transversal | activo | 2026-11-20 | .agents/skills/SKILLS_REGISTRY.md \| docs/02_producto/estandares/08_FEATURES_LOCK.md |
+| .agents/skills/transversal/behavior-preservation-guard/SKILL.md | skill | auditar-reglas | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md \| docs/02_producto/estandares/08_FEATURES_LOCK.md |
 | .agents/skills/transversal/piezas-replicables-solucion/SKILL.md | skill | auditar-reglas | primera-vez | transversal | activo | 2026-11-20 | GEMINI.md \| .agents/skills/SKILLS_REGISTRY.md \| docs/02_producto/estandares/08_FEATURES_LOCK.md |
 | mcp-server/index.js | codigo | ninguno | ignorar | fase-1 | activo | 2026-06-14 | docs/01_infraestructura/04_arquitectura_mcp.md |
 | mcp-server/package.json | codigo | ninguno | ignorar | fase-1 | activo | 2026-06-10 | mcp-server/index.js |
