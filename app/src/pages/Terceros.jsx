@@ -15,7 +15,6 @@ import TercerosFilasPanel from '../components/terceros/TercerosFilasPanel'
 import TercerosFichasPanel from '../components/terceros/TercerosFichasPanel'
 import { TercerosModalsContainer } from '../components/terceros/TercerosModals'
 import TercerosVoucherCrossChangeModal from '../components/terceros/TercerosVoucherCrossChangeModal'
-import CanonicalTercerosAlertsCard from '../components/canonical/CanonicalTercerosAlertsCard'
 import TercerosCuentasCorrientesPanel from '../components/terceros/cc/TercerosCuentasCorrientesPanel'
 import TercerosPrcRegistryPanel from '../components/terceros/prc/TercerosPrcRegistryPanel'
 import CanonicalPrcConfirmModal from '../components/canonical/CanonicalPrcConfirmModal'
@@ -257,7 +256,6 @@ export default function Terceros() {
       )}
       <TercerosHeader canEditAmounts={canEditAmounts} canMutateRows={canMutateRows} activeSubmodule={activeSubmodule} onOpenNewModal={handleOpenNewModal} />
       <TercerosKpiRadar kpiFilter={kpiFilter} setKpiFilter={setKpiFilter} kpiCounts={kpiCounts} />
-      <CanonicalTercerosAlertsCard scope="terceros" capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} services={services} panolRemitoTx={panolRemitoTx} materials={materials} ships={ships} workOrders={workOrders} workItems={workItems} onSelectKpiFilter={setKpiFilter} onUpdated={loadData} />
 
       {/* BLOQUE OPERATIVO UNIFICADO (ZONAS 3 Y 4) */}
       <div className="alon-workspace-block">

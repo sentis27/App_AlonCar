@@ -1,5 +1,6 @@
 import { Scale, RefreshCw, ArrowRight, Users, Ship, Calendar } from 'lucide-react'
 import CanonicalActiveSubmoduleBadge from '../canonical/CanonicalActiveSubmoduleBadge.jsx'
+import CostControlTesoreriaGateBar from './CostControlTesoreriaGateBar.jsx'
 import { getFilterSelectClass } from '../../lib/filterThemeConstants.js'
 
 const KPI_CARDS = [
@@ -28,6 +29,10 @@ export default function CostControlHeaderAndRadar({
   loading = false,
   onReload,
   onStepNextContractor,
+  readiness = null,
+  validationRecord = null,
+  saving = false,
+  onValidatePeriod,
 }) {
   const kpis = snapshot?.kpis || {
     pendingLines: 0, possibleShipErrorLines: 0, prevQuincenaMatchLines: 0, okLines: 0, validatedExceptions: 0,
@@ -128,6 +133,16 @@ export default function CostControlHeaderAndRadar({
               ))}
             </select>
           </label>
+        </div>
+
+        <div className="mt-3 pt-3 border-t border-sky-500/20">
+          <CostControlTesoreriaGateBar
+            periodKey={periodKey}
+            readiness={readiness}
+            validationRecord={validationRecord}
+            saving={saving}
+            onValidatePeriod={onValidatePeriod}
+          />
         </div>
       </div>
 

@@ -3,7 +3,6 @@ import { Wallet, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useModuleTab } from '../hooks/useModuleTab'
 import CanonicalActiveSubmoduleBadge from '../components/canonical/CanonicalActiveSubmoduleBadge'
-import Stage3AlertsTray from '../components/canonical/Stage3AlertsTray'
 import TesoreriaGovernanceBanner from '../components/tesoreria/TesoreriaGovernanceBanner'
 import TesoreriaDeduccionesPanel from '../components/tesoreria/TesoreriaDeduccionesPanel'
 import TesoreriaCcPanel from '../components/tesoreria/TesoreriaCcPanel'
@@ -40,7 +39,6 @@ export default function Tesoreria() {
 
   const [selectedPeriod, setSelectedPeriod] = useState(() => getCurrentQuincenaKey())
   const [data, setData] = useState(null)
-  const [govNonce, setGovNonce] = useState(0)
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState(null)
 
@@ -86,53 +84,32 @@ export default function Tesoreria() {
     return () => { active = false }
   }, [selectedPeriod, pauseDeductions])
 
-  const tesoreriaTray = (
-    <div className="space-y-3">
-      <Stage3AlertsTray scope="tesoreria" capabilities={capabilities} profile={profile} orgRole={orgRole} user={user} onUpdated={() => setGovNonce((n) => n + 1)} />
-      <TesoreriaGovernanceBanner
-        selectedPeriod={selectedPeriod}
-        deductionsData={data}
-        canManageCc={canManageCc}
-        actor={actor}
-        refreshNonce={govNonce}
-        onResolved={() => { setGovNonce((n) => n + 1); loadPeriod(selectedPeriod, { silent: true }) }}
-      />
-    </div>
-  )
-
   if (isContratadosTab) {
     return (
-      <div className="space-y-4">
-        {tesoreriaTray}
-        <TesoreriaContratadosPanel
-          selectedPeriod={selectedPeriod}
-          onPeriodChange={(nextPeriod) => setSelectedPeriod(nextPeriod)}
-          activeSubmodule={activeSubmodule}
-          canManageCc={canManageCc}
-          actor={actor}
-        />
-      </div>
+      <TesoreriaContratadosPanel
+        selectedPeriod={selectedPeriod}
+        onPeriodChange={(nextPeriod) => setSelectedPeriod(nextPeriod)}
+        activeSubmodule={activeSubmodule}
+        canManageCc={canManageCc}
+        actor={actor}
+      />
     )
   }
 
   if (isCcTab) {
     return (
-      <div className="space-y-4">
-        {tesoreriaTray}
-        <TesoreriaCcPanel
-          selectedPeriod={selectedPeriod}
-          onPeriodChange={(nextPeriod) => setSelectedPeriod(nextPeriod)}
-          activeSubmodule={activeSubmodule}
-          canManageCc={canManageCc}
-          actor={actor}
-        />
-      </div>
+      <TesoreriaCcPanel
+        selectedPeriod={selectedPeriod}
+        onPeriodChange={(nextPeriod) => setSelectedPeriod(nextPeriod)}
+        activeSubmodule={activeSubmodule}
+        canManageCc={canManageCc}
+        actor={actor}
+      />
     )
   }
 
   return (
     <div className="space-y-4 font-sans">
-      {tesoreriaTray}
       {/* ZONA 1: CONTEXTO Y ACCIONES PRINCIPALES */}
       <div className="alon-zone-context">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -170,6 +147,12 @@ export default function Tesoreria() {
             <span>Actualizar Quincena</span>
           </button>
         </div>
+
+        <TesoreriaGovernanceBanner
+          selectedPeriod={selectedPeriod}
+          deductionsData={data}
+          embedded
+        />
       </div>
 
       {errorMsg && (

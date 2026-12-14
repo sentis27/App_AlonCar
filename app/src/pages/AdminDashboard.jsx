@@ -141,8 +141,6 @@ export default function AdminDashboard() {
         onSelectAlerts={() => setActiveTab('alertas')}
       />
 
-      <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
-
       {/* RENDERIZADO MODULAR DE SUBMÓDULOS (Navegación vía Menú Lateral Acordeón) */}
       {activeTab === 'matriz' && <AdminRolesMatrixPanel onRoleCountChange={setRolesCount} />}
       {activeTab === 'macro' && (
@@ -153,6 +151,7 @@ export default function AdminDashboard() {
       )}
       {activeTab === 'alertas' && (
         <div className="space-y-6">
+          <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
           <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />
           <AdminWorkflowTriggersMatrixPanel />
         </div>

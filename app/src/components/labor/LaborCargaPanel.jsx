@@ -1,10 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React from 'react'
 import { useLaborCargaCrewState } from '../../hooks/useLaborCargaCrewState.js'
 import { useLaborCargaActions } from '../../hooks/useLaborCargaActions.js'
 import { useLaborCargaGridState } from '../../hooks/useLaborCargaGridState.js'
-import { loadFacialClockDayStateService } from '../../services/facialClockService.js'
-import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
-import LaborClockReconciliationBanner from './LaborClockReconciliationBanner.jsx'
 import LaborLogsToolbar from './LaborLogsToolbar.jsx'
 import LaborLogsTable from './LaborLogsTable.jsx'
 import LaborTextMessageModal from './LaborTextMessageModal.jsx'
@@ -80,27 +77,9 @@ export default function LaborCargaPanel({
   })
 
   const cModal = gridState.contractorPickerModal
-  const [clockState, setClockState] = useState(null)
-
-  const refreshClockState = useCallback(() => {
-    loadFacialClockDayStateService({ workDate: gridState.filterDate || getTodayArIso(), existingLogs: recentLogs })
-      .then((res) => setClockState(res))
-      .catch(() => {})
-  }, [gridState.filterDate, recentLogs])
-
-  useEffect(() => {
-    refreshClockState()
-  }, [refreshClockState])
 
   return (
     <div className="space-y-3">
-      <LaborClockReconciliationBanner
-        clockState={clockState}
-        recentLogs={recentLogs}
-        actor={user?.email || 'Sabrina'}
-        onOpenClockModal={(mode) => setActiveLoadModal?.(mode)}
-        onUpdated={refreshClockState}
-      />
       {/* ZONA 3 + ZONA 4 UNIFICADAS (Estilo Google Sheets al tope de la pantalla) */}
       <div className="alon-workspace-block">
         <LaborLogsToolbar
