@@ -59,14 +59,20 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
     ? (data.missingDocsSummary?.incompleteShipsCount || 0) + (data.pendingContractorItems?.length || 0)
     : 0
   const foremanTotal = mooringItems.length + navalItems.length + undockDateItems.length + tankTestItems.length
+  const totalVisible = martinItems.length + hugoItems.length + foremanTotal + mariaCount + jorgeCierreCount
+  if (totalVisible === 0) return null
 
-  const tabs = [
-    visibility.isAdminAll && { id: 'todos', label: 'Todos los Puestos', count: martinItems.length + hugoItems.length + foremanTotal + mariaCount + jorgeCierreCount },
+  const specificTabs = [
     visibility.canSeeMartin && { id: 'martin', label: 'Martín · Jefes de Obra', count: martinItems.length },
     visibility.canSeeHugo && { id: 'hugo', label: 'Hugo · INA Varadero', count: hugoItems.length },
     visibility.canSeeForemanTasks && { id: 'jefe_obra', label: 'Jefe de Obra · Varadero', count: foremanTotal },
     visibility.isAdminAll && { id: 'jorge_cierre', label: 'Jorge · Varadero & Zarpe', count: jorgeCierreCount },
     visibility.canSeeMariaJose && { id: 'maria_jose', label: 'María José · Docs & PRC', count: mariaCount },
+  ].filter((t) => t && t.count > 0)
+
+  const tabs = [
+    visibility.isAdminAll && specificTabs.length > 1 && { id: 'todos', label: 'Todos los Puestos', count: totalVisible },
+    ...specificTabs,
   ].filter(Boolean)
 
   const activeTab = tabs.some((t) => t.id === selectedTab) ? selectedTab : (tabs[0]?.id || 'todos')
@@ -267,8 +273,12 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
               </div>
             )
           })}
-          <CanonicalTankTestResolutionCard items={tankTestItems} actor={actor} moduleRoute="/" onUpdated={onUpdated} compact />
-          <DashboardUndockAndZarpeAlertsBlock mode="jefe_obra" undockDatePendingItems={undockDateItems} actor={actor} onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated} />
+          {tankTestItems.length > 0 && (
+            <CanonicalTankTestResolutionCard items={tankTestItems} actor={actor} moduleRoute="/" onUpdated={onUpdated} compact />
+          )}
+          {undockDateItems.length > 0 && (
+            <DashboardUndockAndZarpeAlertsBlock mode="jefe_obra" undockDatePendingItems={undockDateItems} actor={actor} onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated} />
+          )}
         </div>
       )}
 
@@ -276,7 +286,7 @@ export default function DashboardShipWorkflowAlertsCard({ data, profile, orgRole
         <DashboardUndockAndZarpeAlertsBlock mode="jorge" preUndockJorgeItems={jorgePreUndock} zarpeCloseJorgeItems={jorgeZarpe} actor={actor} onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated} />
       )}
 
-      {showSection('maria_jose') && visibility.canSeeMariaJose && (
+      {showSection('maria_jose') && visibility.canSeeMariaJose && mariaCount > 0 && (
         <MariaJoseShipDocsAndPrcCard missingDocsSummary={data.missingDocsSummary} pendingContractorItems={data.pendingContractorItems} thirdPartyContractorsCatalog={data.thirdPartyContractorsCatalog} actor={actor} onFeedback={(type, text) => setFeedback({ type, text })} onUpdated={onUpdated} />
       )}
     </div>
