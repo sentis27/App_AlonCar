@@ -37,8 +37,11 @@ import {
   ROLE_PERMISSION_PRESETS,
   getModuleSelectionState,
   normalizeAllowedSections,
-  toggleModulePermission
 } from '../../lib/permissionsEngine.js'
+import {
+  clearRoleModuleSnapshots,
+  toggleModuleWithSnapshot,
+} from '../../lib/roleModuleSnapshotStorage.js'
 import {
   loadAdminRolesMatrixService,
   patchOrganizationRoleService,
@@ -47,6 +50,7 @@ import {
 } from '../../services/adminGovernanceService.js'
 import HighlightText from '../HighlightText.jsx'
 import RolePermissionsEditorBlock from './RolePermissionsEditorBlock.jsx'
+import RoleModuleStatusTooltip from './RoleModuleStatusTooltip.jsx'
 
 const MODULE_META_UI = {
   dashboard: { icon: LayoutDashboard, color: 'text-sky-400', short: 'Inicio' },
@@ -246,7 +250,7 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
 
   // Toggle interactivo de 1 clic para habilitar/deshabilitar un módulo completo en la tabla
   async function toggleSectionPermission(role, moduleDef) {
-    const newSections = toggleModulePermission(role.allowed_sections || [], moduleDef)
+    const newSections = toggleModuleWithSnapshot(role.allowed_sections || [], moduleDef, role.role_key)
 
     // Actualización optimista
     setRoles(prev => prev.map(r => r.role_key === role.role_key ? { ...r, allowed_sections: newSections } : r))
@@ -373,6 +377,7 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
       }
 
       await upsertOrganizationRoleService(payload)
+      clearRoleModuleSnapshots(payload.role_key)
       refreshPermissions?.()
 
       setRoleMessage({
@@ -629,30 +634,13 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
                       {/* 11 Módulos Reales del ERP - Píldoras Interactivas (Completo / Parcial / Bloqueado) */}
                       {SYSTEM_MODULES.map(mod => {
                         const sel = getModuleSelectionState(allowed, mod)
-                        const isFull = sel.mode === 'full'
-                        const isPartial = sel.mode === 'partial'
                         return (
                           <td key={mod.key} className="py-2 px-1 text-center">
-                            <button
-                              type="button"
-                              onClick={() => toggleSectionPermission(r, mod)}
-                              className={`min-w-[28px] px-1 h-6 rounded flex items-center justify-center text-[10px] font-black mx-auto transition-all cursor-pointer ${
-                                isFull
-                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-600 hover:bg-emerald-900 shadow-sm'
-                                  : isPartial
-                                  ? 'bg-amber-950/80 text-amber-300 border border-amber-500/70 hover:bg-amber-900/70 shadow-sm'
-                                  : 'bg-slate-950 text-slate-600 border border-slate-800 hover:border-slate-700 hover:text-slate-400'
-                              }`}
-                              title={
-                                isFull
-                                  ? `${mod.fullName}: Habilitado completo. Clic para bloquear.`
-                                  : isPartial
-                                  ? `${mod.fullName}: Parcial (${sel.enabledCount}/${sel.totalCount} submódulos). Clic para habilitar todo o editá el puesto para ajustar submódulos.`
-                                  : `${mod.fullName}: Bloqueado. Clic para habilitar completo.`
-                              }
-                            >
-                              {isFull ? '✓' : isPartial ? `◐${sel.enabledCount}/${sel.totalCount}` : '--'}
-                            </button>
+                            <RoleModuleStatusTooltip
+                              moduleDef={mod}
+                              selection={sel}
+                              onToggle={() => toggleSectionPermission(r, mod)}
+                            />
                           </td>
                         )
                       })}

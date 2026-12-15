@@ -65,12 +65,16 @@ export function getModuleSelectionState(rawSections, moduleDef) {
   return { mode: 'partial', enabledCount: enabledChildren.length, totalCount: children.length, enabledChildIds: enabledChildren.map((c) => c.id) }
 }
 
-export function toggleModulePermission(rawSections, moduleDef) {
+export function toggleModulePermission(rawSections, moduleDef, restoredModuleSections = null) {
   const normalized = normalizeAllowedSections(rawSections)
   const childKeys = new Set((moduleDef.children || []).map((c) => c.permissionKey))
   const { mode } = getModuleSelectionState(normalized, moduleDef)
   const withoutModule = normalized.filter((k) => k !== moduleDef.permissionKey && !childKeys.has(k))
   if (mode === 'full' || normalized.includes(moduleDef.permissionKey)) return withoutModule
+  if (mode === 'none' && Array.isArray(restoredModuleSections) && restoredModuleSections.length > 0) {
+    const validRestored = restoredModuleSections.filter((k) => k === moduleDef.permissionKey || childKeys.has(k))
+    if (validRestored.length > 0) return normalizeAllowedSections([...withoutModule, ...validRestored])
+  }
   return [...withoutModule, moduleDef.permissionKey]
 }
 
