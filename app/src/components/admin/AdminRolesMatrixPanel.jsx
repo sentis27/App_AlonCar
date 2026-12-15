@@ -51,6 +51,9 @@ import {
 import HighlightText from '../HighlightText.jsx'
 import RolePermissionsEditorBlock from './RolePermissionsEditorBlock.jsx'
 import RoleModuleStatusTooltip from './RoleModuleStatusTooltip.jsx'
+import RoleChainedTasksEditor from './RoleChainedTasksEditor.jsx'
+import RoleChainedTasksDetailSection from './RoleChainedTasksDetailSection.jsx'
+import { isChainedTask } from '../../lib/chainedTasksModel.js'
 
 const MODULE_META_UI = {
   dashboard: { icon: LayoutDashboard, color: 'text-sky-400', short: 'Inicio' },
@@ -359,6 +362,10 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
         ? roleForm.key_responsibilities.split('\n').map(s => s.trim()).filter(Boolean)
         : (roleForm.key_responsibilities || [])
 
+      const normalizedLinks = (roleForm.departmental_links || []).map((item) =>
+        isChainedTask(item) ? { ...item, responsible_role_key: key } : item
+      )
+
       const payload = {
         role_key: key,
         role_title: roleForm.role_title.trim(),
@@ -372,7 +379,7 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
         reports_to: roleForm.reports_to?.trim() || null,
         job_mission: roleForm.job_mission?.trim() || null,
         key_responsibilities: responsibilitiesArray,
-        departmental_links: roleForm.departmental_links || [],
+        departmental_links: normalizedLinks,
         updated_at: new Date().toISOString()
       }
 
@@ -772,55 +779,8 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
                 )}
               </div>
 
-              {/* Vinculaciones Inter-Departamentales */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs uppercase font-extrabold text-slate-300 tracking-wider">
-                    <Workflow className="w-4 h-4 text-purple-400" />
-                    <span>Vinculaciones e Interacciones Inter-Departamentales</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    {Array.isArray(roleDetailModal.role.departmental_links) ? roleDetailModal.role.departmental_links.length : 0} conexiones
-                  </span>
-                </div>
-
-                {Array.isArray(roleDetailModal.role.departmental_links) && roleDetailModal.role.departmental_links.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    {roleDetailModal.role.departmental_links.map((link, idx) => {
-                      const type = (link.interaction_type || '').toUpperCase()
-                      const badgeClass = type.includes('SALIDA') || type.includes('ENTREGABLE')
-                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700'
-                        : type.includes('ENTRADA') || type.includes('INSUMO')
-                        ? 'bg-cyan-950/80 text-cyan-300 border-cyan-700'
-                        : 'bg-purple-950/80 text-purple-300 border-purple-700'
-
-                      return (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 shadow-sm">
-                          <div className="flex items-center justify-between">
-                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${badgeClass}`}>
-                              {link.interaction_type || 'Interacción'}
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-bold">{link.target_department}</span>
-                          </div>
-                          <p className="text-xs text-white font-semibold leading-snug">
-                            {link.deliverable || link.description}
-                          </p>
-                          {link.rule && (
-                            <div className="text-[10px] text-amber-300/90 font-mono bg-amber-950/30 p-1.5 rounded border border-amber-900/50 flex items-start gap-1">
-                              <ShieldAlert className="w-3 h-3 text-amber-400 shrink-0 mt-0.5" />
-                              <span>{link.rule}</span>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500 italic p-3 bg-slate-950/40 rounded-xl border border-slate-800/60">
-                    No se han registrado vinculaciones inter-departamentales específicas.
-                  </p>
-                )}
-              </div>
+              {/* Tareas Encadenadas y Vinculaciones Inter-Departamentales */}
+              <RoleChainedTasksDetailSection role={roleDetailModal.role} roles={roles} />
 
               {/* Acceso a Módulos */}
               <div className="space-y-2 pt-2 border-t border-slate-800">
@@ -1082,6 +1042,9 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
                         <CanonicalMultilineInput variant="field" minRows={3} maxHeight={120} value={roleForm.key_responsibilities} onChange={(val) => setRoleForm({ ...roleForm, key_responsibilities: val })} placeholder="Escribí una tarea o responsabilidad por línea:&#10;• Negociación de valores hora con contratistas&#10;• Fijación de la paritaria testigo del astillero&#10;• Autorización de órdenes de trabajo" className="w-full rounded-xl text-slate-200 focus:border-indigo-400 font-mono leading-relaxed" />
                       </div>
                     </div>
+
+                    {/* BLOQUE 2B: TAREAS ENCADENADAS (Componente modular RoleChainedTasksEditor) */}
+                    <RoleChainedTasksEditor roleForm={roleForm} setRoleForm={setRoleForm} roles={roles} />
                   </div>
 
                   {/* COLUMNA DERECHA: BLOQUES 3 Y 4 (Componente modular RolePermissionsEditorBlock) */}
