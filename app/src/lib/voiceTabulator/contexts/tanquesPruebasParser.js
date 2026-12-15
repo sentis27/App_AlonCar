@@ -8,7 +8,7 @@ const stripAccents = (s = '') =>
   String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 const NEGATIVE_RE =
-  /\b(no\s+se\s+(?:hicieron|realizaron|efectuaron|probo)\s+(?:pruebas?|ningun\s+tanque)|no\s+hubo\s+pruebas?|sin\s+pruebas?|no\s+aplica|negativo)\b/i
+  /\b(no\s+se\s+(?:hicieron|hizo|realizaron|realizo|efectuaron|efectuo|probo|probaron)\s+(?:pruebas?|ningun\s+tanque|tanques?)|no\s+hubo\s+pruebas?|sin\s+pruebas?|no\s+aplica|negativo)\b/i
 
 const ISSUE_RE =
   /\b(con\s+novedad(?:es)?|perdida|fuga|pinchadura|fisura|falla|fallo|problema|reparar|soldar|rechazad[oa]|no\s+paso)\b/i
@@ -120,6 +120,11 @@ export function buildTanquesPruebasPrompt(transcript, contextData = {}, prompts 
   const base = prompts.find((p) => p.slug === 'voice_ctx_tanques_pruebas')?.prompt_template
   const inv = getShipTanksInventory(contextData?.ship).map((t) => `${t.id}: ${formatTankDisplayLabel(t)}`).join('\n') || 'Sin tanques cargados'
   return `${base || 'Sos un asistente técnico naval de Astillero AlonCar. Tabulá dictados de pruebas de tanques en JSON estricto.'}
+
+Reglas obligatorias:
+1. Aunque el inventario diga "Sin tanques cargados" o un tanque dictado no figure en el inventario, extraé igualmente todos los tanques mencionados en "items" con "answer": "SI" (se crearán en la ficha del buque al confirmar).
+2. Devolvé "answer": "NO" con "items": [] únicamente si el usuario niega explícitamente haber hecho pruebas (ej: "no se hicieron pruebas", "sin pruebas", "no hubo pruebas", "no aplica", "negativo").
+3. Ante ruido de transcripción de voz (ej: "página de 50 metros cúbicos" por capacidad, muletillas) o mención de limpieza/trabajos/inspección en tanques, interpretá la intención naval y extraé los tanques en "items" con "answer": "SI" (si no especifica tipo de prueba usá "NEUMATICA"; si no especifica novedad/fuga/falla usá "OK").
 
 Inventario actual del buque (${contextData?.ship?.name || 'BUQUE'}):
 ${inv}

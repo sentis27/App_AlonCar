@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { tabulateVoiceTranscript } from '../../src/lib/voiceTabulator/voiceTabulatorEngine.js'
+import { buildTanquesPruebasPrompt } from '../../src/lib/voiceTabulator/contexts/tanquesPruebasParser.js'
+import { normalizeAndValidateTanquesPruebas } from '../../src/lib/voiceTabulator/contexts/tanquesPruebasContext.js'
 import { buildTankTestBitacoraSummary, validateTankTestResponse } from '../../src/lib/shipTanksEngine.js'
 
 const mockShipUpdate = vi.fn()
@@ -191,5 +193,77 @@ describe('Subetapa 1.2 — Contexto TANQUES_PRUEBAS y Servicio Atómico', () => 
     expect(confirmed.syncedInventory).toBe(true)
     expect(confirmed.ship.technical_specs.tanks_inventory[0].capacidad_m3).toBe(5.7)
     expect(confirmed.workOrder.tank_test_results[0].capacidad_m3).toBe(5.7)
+  })
+
+  it('soporta caso mixto: 1 tanque existente en ficha + 1 tanque nuevo', async () => {
+    const res = await tabulateVoiceTranscript({
+      contextId: 'TANQUES_PRUEBAS',
+      rawText: 'Prueba neumática en gasoil popa estribor 5.7 m3 sin complicaciones y tanque de agua en bodega centro 12 m3 hidráulica ok',
+      contextData: { ship: BASE_SHIP },
+      configOverride: { mode: 'local', apiKey: '' },
+      skipLog: true,
+    })
+
+    expect(res.status).toBe('NEEDS_REVIEW')
+    expect(res.meta.answer).toBe('SI')
+    expect(res.meta.needsInventorySync).toBe(true)
+    expect(res.items).toHaveLength(2)
+    expect(res.items[0]).toMatchObject({ tank_id: 'tank_comb_popa_eb', syncAction: 'MATCHED', test_type: 'NEUMATICA' })
+    expect(res.items[1]).toMatchObject({ tipo: 'AGUA', zona: 'BODEGA', lugar: 'CENTRO', capacidad_m3: 12, syncAction: 'CREATE_TANK', test_type: 'HIDRAULICA' })
+  })
+
+  it('buque sin tanques cargados y ruido de voz ("página de 50 metros cúbicos") extrae el tanque como CREATE_TANK', async () => {
+    const emptyShip = { id: 'ship-empty-2', name: 'BUQUE VACIO', technical_specs: {} }
+    const transcript = 'prueba neumática en tanque de gasoil de bodega con una página de 50 metros cúbicos'
+    const prompt = buildTanquesPruebasPrompt(transcript, { ship: emptyShip })
+    expect(prompt).toContain('Sin tanques cargados')
+    expect(prompt).toContain('"answer": "SI"')
+    expect(prompt).toMatch(/únicamente.*niega/i)
+
+    const res = await tabulateVoiceTranscript({
+      contextId: 'TANQUES_PRUEBAS',
+      rawText: transcript,
+      contextData: { ship: emptyShip },
+      configOverride: { mode: 'local', apiKey: '' },
+      skipLog: true,
+    })
+
+    expect(res.status).toBe('NEEDS_REVIEW')
+    expect(res.meta.answer).toBe('SI')
+    expect(res.items).toHaveLength(1)
+    expect(res.items[0]).toMatchObject({
+      tipo: 'COMBUSTIBLE',
+      zona: 'BODEGA',
+      capacidad_m3: 50,
+      test_type: 'NEUMATICA',
+      syncAction: 'CREATE_TANK',
+    })
+  })
+
+  it('rescata tanques cuando el LLM devuelve falsamente answer:"NO" o items:[] sin negación explícita (incl. limpieza)', () => {
+    const emptyShip = { id: 'ship-empty-3', name: 'BUQUE VACIO', technical_specs: {} }
+    const rescuedNoise = normalizeAndValidateTanquesPruebas(
+      { answer: 'NO', items: [], tank_test_notes: '' },
+      { ship: emptyShip, transcript: 'prueba neumática en tanque de gasoil de bodega con una página de 50 metros cúbicos' }
+    )
+    expect(rescuedNoise.meta.answer).toBe('SI')
+    expect(rescuedNoise.items).toHaveLength(1)
+    expect(rescuedNoise.items[0]).toMatchObject({ tipo: 'COMBUSTIBLE', zona: 'BODEGA', capacidad_m3: 50, syncAction: 'CREATE_TANK' })
+
+    const rescuedCleaning = normalizeAndValidateTanquesPruebas(
+      { answer: 'SÍ', items: [] },
+      { ship: emptyShip, transcript: 'limpieza y trabajo en tanque de agua proa babor' }
+    )
+    expect(rescuedCleaning.meta.answer).toBe('SI')
+    expect(rescuedCleaning.items).toHaveLength(1)
+    expect(rescuedCleaning.items[0]).toMatchObject({ tipo: 'AGUA', zona: 'PROA', lugar: 'BABOR', syncAction: 'CREATE_TANK' })
+
+    const explicitNo = normalizeAndValidateTanquesPruebas(
+      { answer: 'NO', items: [] },
+      { ship: emptyShip, transcript: 'No se hicieron pruebas en los tanques' }
+    )
+    expect(explicitNo.status).toBe('READY')
+    expect(explicitNo.meta.answer).toBe('NO')
+    expect(explicitNo.items).toEqual([])
   })
 })

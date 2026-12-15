@@ -27,8 +27,24 @@ function matchTankInInventory(candidate, inventory = []) {
 }
 
 export function normalizeAndValidateTanquesPruebas(rawPayload = {}, contextData = {}) {
-  const answer = String(rawPayload?.answer || '').trim().toUpperCase()
+  let answer = String(rawPayload?.answer || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase()
   const inventory = getShipTanksInventory(contextData?.ship || null)
+  let rawItems = Array.isArray(rawPayload?.items) ? rawPayload.items : []
+
+  if (rawItems.length === 0 && contextData?.transcript) {
+    const localRescued = parseTanquesPruebasLocal(contextData.transcript)
+    if (localRescued.answer === 'SI' && localRescued.items.length > 0) {
+      answer = 'SI'
+      rawItems = localRescued.items
+    } else if (localRescued.answer === 'NO') {
+      answer = 'NO'
+    }
+  }
+  if (rawItems.length > 0 && answer !== 'SI') answer = 'SI'
 
   if (answer === 'NO') {
     return {
@@ -47,7 +63,6 @@ export function normalizeAndValidateTanquesPruebas(rawPayload = {}, contextData 
     }
   }
 
-  const rawItems = Array.isArray(rawPayload?.items) ? rawPayload.items : []
   if (answer !== 'SI' || rawItems.length === 0) {
     return {
       status: 'EMPTY',
