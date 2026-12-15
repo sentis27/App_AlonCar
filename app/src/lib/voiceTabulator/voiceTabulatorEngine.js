@@ -5,6 +5,7 @@
  */
 import { supabase } from '../supabase.js'
 import { aiSharedConfigRepository } from '../../repositories/aiGovernanceRepository.js'
+import { organizationRolesRepository } from '../../repositories/organizationRolesRepository.js'
 import { VoiceTabulatorResultSchema } from '../../schemas/aiGovernance.schema.js'
 import { getTodayArIso } from '../dateTimeCanonical.js'
 import {
@@ -15,6 +16,11 @@ import {
 } from '../aiPrompts.js'
 import { getVoiceTabulatorContext } from './voiceTabulatorRegistry.js'
 import './contexts/tanquesPruebasContext.js'
+
+export async function loadVoiceGovernanceRoles() {
+  const { data } = await organizationRolesRepository.listRoles().catch(() => ({ data: [] }))
+  return Array.isArray(data) ? data : []
+}
 
 export async function loadEffectiveAiConfig() {
   const localCfg = loadAiProviderConfig()

@@ -89,6 +89,10 @@ import {
   applyMultilineKeyDown,
   shouldShowMultilinePreview,
 } from '../../src/lib/multilineKeyHandler.js'
+import { listVoiceTabulatorContexts } from '../../src/lib/voiceTabulator/voiceTabulatorRegistry.js'
+import { canRoleUseVoiceTabulator } from '../../src/lib/voiceTabulator/voiceTabulatorPermissions.js'
+import { VoiceTabulatorConfigSchema } from '../../src/schemas/aiGovernance.schema.js'
+import '../../src/lib/voiceTabulator/contexts/tanquesPruebasContext.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const APP_DIR = path.resolve(__dirname, '../..')
@@ -151,6 +155,7 @@ const COVERED_CONTRACT_IDS = new Set([
   'FL-027',
   'FL-028',
   'FL-029',
+  'FL-030',
 ])
 
 describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', () => {
@@ -1288,7 +1293,8 @@ describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', ()
       'app/src/components/admin/AdminWorkflowTriggerModals.jsx',
       'app/src/components/admin/AdminWorkflowTriggersMatrixPanel.jsx',
       'app/src/components/admin/SilenceComplianceAlertModal.jsx',
-      'app/src/components/AiGovernancePanel.jsx',
+      'app/src/components/admin/ai/AiPromptsVersionCard.jsx',
+      'app/src/components/admin/ai/AiSandboxAndLogsSection.jsx',
       'app/src/components/canonical/CanonicalRequestExpansionModal.jsx',
       'app/src/components/canonical/CanonicalShipTanksEditor.jsx',
       'app/src/components/canonical/CanonicalTankTestResolutionCard.jsx',
@@ -1472,5 +1478,49 @@ describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', ()
     expect(zoneBudgetRe.test('<div className="alon-zone-kpis">')).toBe(false)
     expect(zoneBudgetRe.test('<div className="alon-zone-toolbar">')).toBe(false)
     expect(zoneBudgetRe.test('<div className="alon-zone-grid">')).toBe(false)
+  })
+
+  it('FL-030: Motor General de Dictado por Voz -> Datos Tabulados en 3 Capas + Gobernanza /admin?tab=ia', () => {
+    // Capa 1: Contrato Zod compartido + permisos extensibles por puesto
+    const cfg = VoiceTabulatorConfigSchema.parse({ enabledRoleKeys: ['PANOLERO'] })
+    expect(cfg.enabledContexts).toContain('TANQUES_PRUEBAS')
+    expect(canRoleUseVoiceTabulator({ orgRole: { role_key: 'JEFE_OBRA_1', security_level: 'OPERATIVO' } })).toBe(true)
+    expect(canRoleUseVoiceTabulator({ orgRole: { role_key: 'PANOLERO', security_level: 'OPERATIVO' } })).toBe(false)
+    expect(
+      canRoleUseVoiceTabulator({
+        orgRole: { role_key: 'PANOLERO', security_level: 'OPERATIVO' },
+        extraEnabledRoleKeys: cfg.enabledRoleKeys,
+      })
+    ).toBe(true)
+
+    // Capa 2: Registro multi-contexto con TANQUES_PRUEBAS implementado + parseo determinístico sin escritura ciega
+    const contexts = listVoiceTabulatorContexts({ includeUnimplemented: true })
+    const tanquesCtx = contexts.find((c) => c.id === 'TANQUES_PRUEBAS')
+    expect(tanquesCtx?.implemented).toBe(true)
+    const parsed = tanquesCtx.parseLocal('gasoil popa estribor 5.7 m3 sin complicaciones')
+    expect(parsed.answer).toBe('SI')
+    expect(parsed.items[0].tipo).toBe('COMBUSTIBLE')
+
+    // Capa 3 & 4: UI canónica conectada + AiGovernancePanel modularizado (<=300L) + Edge Function multi-contexto + candado hygiene
+    const cardSrc = readRepoFile('app/src/components/canonical/CanonicalTankTestResolutionCard.jsx')
+    expect(cardSrc).toContain('CanonicalVoiceTabulatorPanel')
+    expect(cardSrc).toContain('canUseVoiceTabulator')
+
+    for (const rel of [
+      'app/src/components/AiGovernancePanel.jsx',
+      'app/src/components/admin/ai/AiProviderConfigCard.jsx',
+      'app/src/components/admin/ai/AiPromptsVersionCard.jsx',
+      'app/src/components/admin/ai/AiSandboxAndLogsSection.jsx',
+    ]) {
+      const lines = readRepoFile(rel).split(/\r?\n/).length
+      expect(lines).toBeLessThanOrEqual(300)
+    }
+
+    const edgeSrc = readRepoFile('supabase/functions/parse-crew-message/index.ts')
+    expect(edgeSrc).toContain('contextId')
+
+    const hygieneCfg = JSON.parse(readRepoFile('app/scripts/hygiene.config.json'))
+    const voiceGroup = (hygieneCfg.requiredSurfaces?.groups || []).find((g) => g.id === 'voice-tabulator-3layers')
+    expect(voiceGroup?.requiredTokens).toContain('CanonicalVoiceTabulatorPanel')
   })
 })
