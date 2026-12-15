@@ -78,7 +78,7 @@ export default function CanonicalVoiceTabulatorPanel({
   }
 
   const handleConfirm = async () => {
-    if (!result || !onConfirm) return
+    if ((!result && !draft) || !onConfirm) return
     setBusyConfirm(true)
     setErrorMsg('')
     try {
@@ -94,6 +94,8 @@ export default function CanonicalVoiceTabulatorPanel({
   const headerTitle = title || ctx?.label || 'Dictado por Voz Tabulado'
   const headerSubtitle = subtitle || ctx?.description || 'Dictá o escribí en lenguaje natural, revisá la tabla generada y confirmá.'
   const engineLabel = result?.engineUsed?.startsWith('local') ? 'Motor Local' : `IA (${result?.engineUsed || 'remoto'})`
+  const resolvedConfirmLabel = typeof confirmLabel === 'function' ? confirmLabel(draft, result) : confirmLabel
+  const hasConfirmableDraft = Boolean(draft?.answer === 'NO' || (draft?.items && draft.items.length > 0))
 
   const panelBody = (
     <div className="p-3 rounded-xl bg-slate-950/95 border border-cyan-500/45 space-y-2.5 text-xs shadow-lg">
@@ -210,11 +212,11 @@ export default function CanonicalVoiceTabulatorPanel({
             <button
               type="button"
               onClick={handleConfirm}
-              disabled={disabled || busyConfirm || result.status === 'EMPTY'}
+              disabled={disabled || busyConfirm || (result.status === 'EMPTY' && !hasConfirmableDraft)}
               className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{busyConfirm ? 'Confirmando...' : confirmLabel}</span>
+              <span>{busyConfirm ? 'Confirmando...' : resolvedConfirmLabel}</span>
             </button>
           </div>
         </div>
