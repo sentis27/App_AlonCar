@@ -29,6 +29,7 @@ import BillingExpansionAlertsCard from '../workOrders/BillingExpansionAlertsCard
 import ForemanBillingExpansionModal from '../workOrders/ForemanBillingExpansionModal.jsx'
 import SilenceComplianceAlertModal from './SilenceComplianceAlertModal.jsx'
 import CanonicalTercerosAlertsCard from '../canonical/CanonicalTercerosAlertsCard.jsx'
+import ChainedTasksAlertsCard from './ChainedTasksAlertsCard.jsx'
 
 export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
   const { profile, user } = useAuth()
@@ -47,9 +48,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
   const [silenceTarget, setSilenceTarget] = useState(null)
   const [panelError, setPanelError] = useState('')
 
-  useEffect(() => {
-    loadAlertData()
-  }, [])
+  useEffect(() => { loadAlertData() }, [])
 
   async function loadAlertData() {
     try {
@@ -161,7 +160,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
   }
 
       const contractAlerts = complianceAlerts.filter((a) => classifyAdminComplianceAlert(a).isContractAlert)
-      const tableAlerts = complianceAlerts.filter((a) => !classifyAdminComplianceAlert(a).isContractAlert)
+      const tableAlerts = complianceAlerts.filter((a) => !classifyAdminComplianceAlert(a).isContractAlert && a.entity_type !== 'chained_task' && a.entity_type !== 'chained_task_handoff')
       const visibleTableAlerts = filterAdminComplianceAlerts(tableAlerts, { roleFilter, searchTerm: alertSearch })
 
       return (
@@ -171,6 +170,7 @@ export default function AdminAlertsCompliancePanel({ onSummaryChange }) {
       )}
 
       <AdminAlertsKpiGrid alertSummary={alertSummary} pendingRubroCount={pendingRubroMaterials.length} />
+      <ChainedTasksAlertsCard actorName={profile?.full_name || user?.email || 'Jorge Sentis'} onBoardUpdated={() => loadAlertData()} />
       <AdminStage4EconomicCloseCard data={stage4Summary} syncing={syncingStage4} onSyncDigest={handleSyncTercerosDigest} />
       <CanonicalTercerosAlertsCard scope="admin" capabilities={{ isMasterAdmin: true, rolePerspective: 'admin' }} profile={profile} user={user} onUpdated={() => loadAlertData()} />
       <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
