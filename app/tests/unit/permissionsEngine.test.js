@@ -1,10 +1,10 @@
 import { describe, expect, it, beforeEach } from 'vitest'
-import { getNavigationModuleById } from '../navigationCatalog.js'
-import { getModuleSelectionState, toggleModulePermission } from '../permissionsEngine.js'
+import { getNavigationModuleById } from '../../src/lib/navigationCatalog.js'
+import { getModuleSelectionState, toggleModulePermission } from '../../src/lib/permissionsEngine.js'
 import {
   clearRoleModuleSnapshots,
   toggleModuleWithSnapshot,
-} from '../roleModuleSnapshotStorage.js'
+} from '../../src/lib/roleModuleSnapshotStorage.js'
 
 function createMemoryStorage() {
   const store = new Map()

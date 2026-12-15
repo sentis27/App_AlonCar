@@ -199,3 +199,4 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/02_errores/ERR-009-proliferacion-bandejas-alertas-inline-fuera-4-zonas.md | error | auditar-reglas | completo | transversal | activo | 2026-12-14 | ninguno |
 | docs/02_producto/06_planes/PLAN-003_motor_dictado_voz_tabulado.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-15 | ninguno |
 | docs/02_producto/06_planes/PLAN-004_planilla_organica_tanques_voz.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-15 | ninguno |
+| docs/02_producto/06_planes/PLAN-005_matriz_permisos_tareas_encadenadas_alertas.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-15 | ninguno |
