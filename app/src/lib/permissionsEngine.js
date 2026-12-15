@@ -12,6 +12,7 @@ import {
   isSupervisorOrAdminRole,
   resolveModuleTab,
 } from './navigationCatalog.js'
+import { canRoleUseVoiceTabulator } from './voiceTabulator/voiceTabulatorPermissions.js'
 
 const LEGACY_SECTION_MAP = {
   tarifario: 'personal.tarifario',
@@ -144,7 +145,7 @@ export function mapSecurityLevelToProfileRole(securityLevel) {
   return 'Supervisor'
 }
 
-export function resolveUserCapabilities(profile = null, orgRole = null) {
+export function resolveUserCapabilities(profile = null, orgRole = null, options = {}) {
   const secLevel = String(orgRole?.security_level || '').trim().toUpperCase()
   const roleKey = String(orgRole?.role_key || profile?.role_key || '').trim().toUpperCase()
   const isMasterAdmin = secLevel === 'ADMINISTRADOR' || (!orgRole && isSupervisorOrAdminRole(profile))
@@ -192,12 +193,14 @@ export function resolveUserCapabilities(profile = null, orgRole = null) {
   const isHoursClockManager = isMasterAdmin || rolePerspective === 'sabrina'
   const isTesoreria = rolePerspective === 'tesoreria' || roleKey.includes('TESORERIA')
   const canReviewLaborDialogue = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'sabrina'
+  const canUseVoiceTabulator = canRoleUseVoiceTabulator({ profile, orgRole, allowedSections: effectiveSections, extraEnabledRoleKeys: options?.extraVoiceRoleKeys })
 
   return {
     isMasterAdmin, rolePerspective, canEditTercerosAmounts, canMutateTercerosRows,
     canManageTercerosCc, canManageContractorCc, canAccessPrcRegistry, canManagePrcRegistry,
     canAccessResumenHoras, canManageResumenHoras, isPanolAdmin, canUseComprasCompleteMode,
-    canCreateWorkers, canManageWorkerContracts, canCloseBilling, isHoursClockManager, isTesoreria, canReviewLaborDialogue,
+    canCreateWorkers, canManageWorkerContracts, canCloseBilling, isHoursClockManager, isTesoreria,
+    canReviewLaborDialogue, canUseVoiceTabulator,
     allowedSections: effectiveSections, hasSection,
   }
 }

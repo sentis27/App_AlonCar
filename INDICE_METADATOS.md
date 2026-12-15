@@ -1,7 +1,7 @@
 # Índice de Metadatos — App_AlonCar
 
 > **schema-version:** 1.1
-> **Última actualización:** 2026-12-14
+> **Última actualización:** 2026-12-15
 > **Propósito:** Tabla máquina para consumo exclusivo del Agente IA. Para navegación humana, usar `INDICE_CENTRAL.md`.
 
 ## Vocabularios Controlados
@@ -197,3 +197,4 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/06_planes/PLAN-003_zona0_notificaciones_y_4_zonas.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-14 | ninguno |
 | docs/02_producto/01_decisiones/DEC-027-zona0-notificaciones-y-4-zonas.md | decision | ninguno | cambios | transversal | activo | 2026-12-14 | ninguno |
 | docs/02_producto/02_errores/ERR-009-proliferacion-bandejas-alertas-inline-fuera-4-zonas.md | error | auditar-reglas | completo | transversal | activo | 2026-12-14 | ninguno |
+| docs/02_producto/06_planes/PLAN-003_motor_dictado_voz_tabulado.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-15 | ninguno |
