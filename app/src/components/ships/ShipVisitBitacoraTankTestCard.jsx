@@ -52,14 +52,22 @@ export default function ShipVisitBitacoraTankTestCard({ visitWos = [] }) {
 
               {summary.status === 'SI' && summary.results.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {summary.results.map((r, idx) => (
-                    <span
-                      key={r.tank_id || idx}
-                      className="px-2 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-600/40 text-emerald-200 text-[11px]"
-                    >
-                      {r.label} · <strong>{getTankTestTypeLabel(r.test_type)}</strong>
-                    </span>
-                  ))}
+                  {summary.results.map((r, idx) => {
+                    const hasIssue = String(r?.resultado || 'OK').toUpperCase() === 'CON_NOVEDAD'
+                    const chipCls = hasIssue
+                      ? 'bg-amber-950/60 border-amber-500/50 text-amber-200'
+                      : 'bg-emerald-950/60 border-emerald-600/40 text-emerald-200'
+                    return (
+                      <span
+                        key={r.tank_id || idx}
+                        className={`px-2 py-0.5 rounded-md border text-[11px] ${chipCls}`}
+                      >
+                        {r.label} · <strong>{getTankTestTypeLabel(r.test_type)}</strong>
+                        {hasIssue ? ' · Con novedad' : ''}
+                        {r.observacion ? ` — ${r.observacion}` : ''}
+                      </span>
+                    )
+                  })}
                 </div>
               )}
 

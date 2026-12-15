@@ -163,6 +163,9 @@ export function validateTankTestResponse({ answer, ship, selectedItems = [] }) {
     seenIds.add(tank.id)
     const rawTest = String(item?.test_type || 'NEUMATICA').trim().toUpperCase()
     const testType = VALID_TESTS.has(rawTest) ? rawTest : 'NEUMATICA'
+    const rawRes = String(item?.resultado || 'OK').trim().toUpperCase()
+    const resultado = rawRes === 'CON_NOVEDAD' ? 'CON_NOVEDAD' : 'OK'
+    const observacion = String(item?.observacion || '').trim()
     normalizedItems.push({
       tank_id: tank.id,
       tipo: tank.tipo,
@@ -171,6 +174,8 @@ export function validateTankTestResponse({ answer, ship, selectedItems = [] }) {
       capacidad_m3: tank.capacidad_m3,
       label: formatTankDisplayLabel(tank),
       test_type: testType,
+      resultado,
+      observacion,
     })
   }
   if (normalizedItems.length === 0) {
@@ -194,8 +199,45 @@ export function buildTankTestBitacoraSummary(workOrder) {
   if (status === 'PENDIENTE') summaryLine = 'Pendiente de respuesta del Jefe de Obra'
   else if (status === 'NO') summaryLine = 'NO se realizaron pruebas neumáticas/hidráulicas'
   else if (status === 'SI') {
-    const detail = results.map((r) => `${r.label || formatTankDisplayLabel(r)} (${getTankTestTypeLabel(r.test_type)})`).join(' | ')
+    const detail = results
+      .map((r) => {
+        const resTag = r.resultado === 'CON_NOVEDAD' ? ' · Con novedad' : ''
+        const obsTag = r.observacion ? ` — ${r.observacion}` : ''
+        return `${r.label || formatTankDisplayLabel(r)} (${getTankTestTypeLabel(r.test_type)}${resTag})${obsTag}`
+      })
+      .join(' | ')
     summaryLine = detail ? `SÍ · ${results.length} tanque(s): ${detail}` : 'SÍ · Pruebas confirmadas'
   }
   return { status, results, answeredAt, answeredBy, notes, summaryLine }
+}
+
+export function mergeShipTankUpserts(ship, tankUpserts = []) {
+  const next = getShipTanksInventory(ship).map((t) => ({ ...t }))
+  const usedIds = new Set(next.map((t) => t.id))
+  const idMap = {}
+  let changed = false
+
+  for (const item of tankUpserts || []) {
+    if (!item) continue
+    const norm = normalizeTankRecord(item, next.length)
+    const refKey = item.tank_id || item.tempId || item.id
+    let target = next.find((t) => (item.tank_id && t.id === item.tank_id) || (t.tipo === norm.tipo && t.zona === norm.zona && t.lugar === norm.lugar))
+    if (target) {
+      if (norm.capacidad_m3 != null && norm.capacidad_m3 !== target.capacidad_m3) {
+        target.capacidad_m3 = norm.capacidad_m3
+        changed = true
+      }
+      if (refKey) idMap[refKey] = target.id
+    } else {
+      let newId = norm.id
+      if (usedIds.has(newId)) newId = `${newId}_${next.length + 1}`
+      usedIds.add(newId)
+      const created = { ...norm, id: newId }
+      next.push(created)
+      changed = true
+      if (refKey) idMap[refKey] = created.id
+    }
+  }
+
+  return { nextTanks: next, idMap, changed }
 }

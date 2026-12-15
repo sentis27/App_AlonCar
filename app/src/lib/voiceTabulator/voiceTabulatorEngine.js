@@ -14,6 +14,7 @@ import {
   recordAiProcessingLog,
 } from '../aiPrompts.js'
 import { getVoiceTabulatorContext } from './voiceTabulatorRegistry.js'
+import './contexts/tanquesPruebasContext.js'
 
 export async function loadEffectiveAiConfig() {
   const localCfg = loadAiProviderConfig()

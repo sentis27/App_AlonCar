@@ -8,6 +8,7 @@ import { cleanShipName } from '../lib/shipsConstants.js'
 import {
   buildTankTestBitacoraSummary,
   isTanquesWorkOrderTitle,
+  mergeShipTankUpserts,
   syncShipTechnicalSpecsWithTanks,
   validateTankTestResponse,
 } from '../lib/shipTanksEngine.js'
@@ -26,14 +27,8 @@ function emitNotificationsRefresh() {
 }
 
 export async function triggerOtTanquesIfNeededService({
-  otTitle,
-  itemStatus = 'En ejecución',
-  ship = null,
-  visit = null,
-  shipId = null,
-  shipVisitId = null,
-  workOrder = null,
-  actor = 'Supervisor',
+  otTitle, itemStatus = 'En ejecución', ship = null, visit = null,
+  shipId = null, shipVisitId = null, workOrder = null, actor = 'Supervisor',
 } = {}) {
   const titleToCheck = otTitle || workOrder?.title
   if (!isTanquesWorkOrderTitle(titleToCheck)) return { triggered: false }
@@ -111,47 +106,27 @@ export async function triggerOtTanquesIfNeededService({
 }
 
 export async function saveShipTanksInventoryService({
-  ship,
-  tanks = [],
-  actor = 'Operador',
-  moduleRoute = '/barcos',
+  ship, tanks = [], actor = 'Operador', moduleRoute = '/barcos',
 } = {}) {
   if (!ship?.id) throw new Error('Buque requerido para guardar inventario de tanques.')
   const nextSpecs = syncShipTechnicalSpecsWithTanks(ship.technical_specs, tanks)
   if (!Array.isArray(nextSpecs.tanks_inventory) || nextSpecs.tanks_inventory.length === 0) {
     throw new Error('Agregá al menos un tanque antes de guardar.')
   }
-
-  const { data: updatedShip, error } = await shipsRepository.updateById(
-    ship.id,
-    { technical_specs: nextSpecs },
-    { select: '*' }
-  )
+  const { data: updatedShip, error } = await shipsRepository.updateById(ship.id, { technical_specs: nextSpecs }, { select: '*' })
   if (error) throw new Error(error)
-
   await logRowAction({
-    action: 'UPDATE',
-    entityType: 'ships',
-    entityId: String(ship.id),
+    action: 'UPDATE', entityType: 'ships', entityId: String(ship.id),
     entityName: `${cleanShipName(ship.name)} · Tanques (${nextSpecs.tanks_inventory.length})`,
     details: { tanksCount: nextSpecs.tanks_inventory.length, tanks: nextSpecs.tanks_inventory },
-    sheetName: 'Barcos · Inventario de Tanques',
-    moduleRoute,
-    changeOrigin: 'SHIP_TANKS_INVENTORY_SAVE',
-    user: actor,
+    sheetName: 'Barcos · Inventario de Tanques', moduleRoute, changeOrigin: 'SHIP_TANKS_INVENTORY_SAVE', user: actor,
   })
   emitNotificationsRefresh()
   return updatedShip || { ...ship, technical_specs: nextSpecs }
 }
 
 export async function respondOtTankTestService({
-  workOrder,
-  ship,
-  answer,
-  selectedItems = [],
-  notes = '',
-  actor = 'Jefe de Obra',
-  moduleRoute = '/',
+  workOrder, ship, answer, selectedItems = [], notes = '', actor = 'Jefe de Obra', moduleRoute = '/',
 } = {}) {
   if (!workOrder?.id) throw new Error('Orden de Trabajo TANQUES requerida.')
 
@@ -182,23 +157,14 @@ export async function respondOtTankTestService({
   const summary = buildTankTestBitacoraSummary(mergedWo)
 
   await closeComplianceAlertsByRequirement({
-    requirementCode: REQ_CODE,
-    entityType: 'work_orders',
-    entityId: workOrder.id,
-    completedBy: actor,
-    notes: summary.summaryLine,
+    requirementCode: REQ_CODE, entityType: 'work_orders', entityId: workOrder.id,
+    completedBy: actor, notes: summary.summaryLine,
   })
-
   await logRowAction({
-    action: 'STATUS_CHANGE',
-    entityType: 'work_orders',
-    entityId: String(workOrder.id),
+    action: 'STATUS_CHANGE', entityType: 'work_orders', entityId: String(workOrder.id),
     entityName: `${workOrder.ot_number || 'OT'} · TANQUES (${cleanShipName(resolvedShip?.name || 'BUQUE')})`,
     details: { ...patch, summaryLine: summary.summaryLine },
-    sheetName: 'Bitácora · Pruebas en OT TANQUES',
-    moduleRoute,
-    changeOrigin: 'OT_TANQUES_PRESSURE_TEST_RESPONSE',
-    user: actor,
+    sheetName: 'Bitácora · Pruebas en OT TANQUES', moduleRoute, changeOrigin: 'OT_TANQUES_PRESSURE_TEST_RESPONSE', user: actor,
   })
   emitNotificationsRefresh()
   return { workOrder: mergedWo, summary }
@@ -234,4 +200,38 @@ export async function listPendingTankTestOrdersService({ ships = null, visits = 
     ship: shipMap.get(wo.ship_id) || { id: wo.ship_id, name: 'BUQUE', technical_specs: {} },
     visit: wo.ship_visit_id ? (visitMap.get(wo.ship_visit_id) || null) : null,
   }))
+}
+
+export async function confirmVoiceTankTestResolutionService({
+  workOrder, ship, answer, selectedItems = [], tankUpserts = [],
+  notes = '', actor = 'Jefe de Obra', moduleRoute = '/',
+} = {}) {
+  if (!workOrder?.id) throw new Error('Orden de Trabajo TANQUES requerida.')
+  let resolvedShip = ship
+  if ((!resolvedShip?.id || resolvedShip.technical_specs === undefined) && (ship?.id || workOrder.ship_id)) {
+    const { data } = await shipsRepository.findById(ship?.id || workOrder.ship_id, {
+      select: 'id, name, technical_specs',
+    })
+    if (data) resolvedShip = data
+  }
+  let idMap = {}
+  let syncedInventory = false
+  if (String(answer || '').trim().toUpperCase() === 'SI' && Array.isArray(tankUpserts) && tankUpserts.length > 0) {
+    const merged = mergeShipTankUpserts(resolvedShip, tankUpserts)
+    idMap = merged.idMap
+    if (merged.changed) {
+      resolvedShip = await saveShipTanksInventoryService({
+        ship: resolvedShip, tanks: merged.nextTanks, actor, moduleRoute,
+      })
+      syncedInventory = true
+    }
+  }
+  const mappedItems = (selectedItems || []).map((item) => ({
+    ...item,
+    tank_id: idMap[item?.tank_id || item?.tempId] || item?.tank_id,
+  }))
+  const res = await respondOtTankTestService({
+    workOrder, ship: resolvedShip, answer, selectedItems: mappedItems, notes, actor, moduleRoute,
+  })
+  return { ...res, ship: resolvedShip, syncedInventory }
 }
