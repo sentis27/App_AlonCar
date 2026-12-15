@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, Droplets, Gauge, CheckSquare, Square } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Droplets, Gauge, CheckSquare, Square, Mic } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext.jsx'
 import { cleanShipName } from '../../lib/shipsConstants.js'
 import {
-  TANK_TEST_TYPES,
-  formatTankDisplayLabel,
-  getShipTanksInventory,
-  hasLoadedShipTanks,
+  TANK_TEST_TYPES, formatTankDisplayLabel, getShipTanksInventory, hasLoadedShipTanks,
 } from '../../lib/shipTanksEngine.js'
-import { respondOtTankTestService } from '../../services/tankTestsWorkflowService.js'
+import { confirmVoiceTankTestResolutionService, respondOtTankTestService } from '../../services/tankTestsWorkflowService.js'
 import CanonicalMultilineInput from './CanonicalMultilineInput.jsx'
 import CanonicalShipTanksEditor from './CanonicalShipTanksEditor.jsx'
 import CanonicalVoiceDictationButton from './CanonicalVoiceDictationButton.jsx'
+import CanonicalVoiceTabulatorPanel from './CanonicalVoiceTabulatorPanel.jsx'
+import CanonicalTankTestVoicePreview, { buildTankTestConfirmPayload, buildTankTestVoiceInitialDraft } from './CanonicalTankTestVoicePreview.jsx'
 
 /**
  * Pieza Canónica (SKL-019): Resolución persistente de pruebas neumáticas/hidráulicas
@@ -23,19 +23,17 @@ export default function CanonicalTankTestResolutionCard({
   onUpdated,
   compact = false,
 }) {
+  const { capabilities } = useAuth()
+  const canUseVoice = Boolean(capabilities?.canUseVoiceTabulator)
   const [drafts, setDrafts] = useState({})
   const [localShips, setLocalShips] = useState({})
   const [busyId, setBusyId] = useState('')
+  const [voiceOpenId, setVoiceOpenId] = useState('')
   const [feedback, setFeedback] = useState(null)
 
   if (!items || items.length === 0) return null
 
-  const getDraft = (woId) => drafts[woId] || {
-    answerChoice: '',
-    selectedMap: {},
-    defaultTestType: 'NEUMATICA',
-    notes: '',
-  }
+  const getDraft = (woId) => drafts[woId] || { answerChoice: '', selectedMap: {}, defaultTestType: 'NEUMATICA', notes: '' }
 
   const patchDraft = (woId, patch) => {
     setDrafts((prev) => ({
@@ -92,6 +90,15 @@ export default function CanonicalTankTestResolutionCard({
     }
   }
 
+  const handleVoiceConfirm = async ({ workOrder, ship, draft }) => {
+    const payload = buildTankTestConfirmPayload(draft)
+    const res = await confirmVoiceTankTestResolutionService({ workOrder, ship, ...payload, actor, moduleRoute })
+    if (res.syncedInventory && res.ship?.id) setLocalShips((prev) => ({ ...prev, [res.ship.id]: res.ship }))
+    setVoiceOpenId('')
+    setFeedback({ type: 'success', text: `Registrado por voz en Bitácora: ${res.summary.summaryLine}` })
+    await onUpdated?.(res)
+  }
+
   return (
     <div className={`${compact ? 'space-y-2.5' : 'rounded-2xl border border-amber-500/45 bg-slate-900/90 p-4 space-y-3 shadow-xl'}`}>
       {!compact && (
@@ -145,26 +152,41 @@ export default function CanonicalTankTestResolutionCard({
               <button
                 type="button"
                 onClick={() => patchDraft(workOrder.id, { answerChoice: 'SI' })}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black border cursor-pointer transition-colors ${
-                  d.answerChoice === 'SI'
-                    ? 'bg-emerald-600 border-emerald-400 text-white'
-                    : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-emerald-500/50'
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-black border cursor-pointer transition-colors ${d.answerChoice === 'SI' ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-emerald-500/50'}`}
               >
                 Sí, se hicieron
               </button>
               <button
                 type="button"
                 onClick={() => patchDraft(workOrder.id, { answerChoice: 'NO', selectedMap: {} })}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black border cursor-pointer transition-colors ${
-                  d.answerChoice === 'NO'
-                    ? 'bg-slate-700 border-slate-400 text-white'
-                    : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-black border cursor-pointer transition-colors ${d.answerChoice === 'NO' ? 'bg-slate-700 border-slate-400 text-white' : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'}`}
               >
                 No se hicieron
               </button>
+              {canUseVoice && (
+                <button
+                  type="button"
+                  onClick={() => setVoiceOpenId((prev) => (prev === workOrder.id ? '' : workOrder.id))}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${voiceOpenId === workOrder.id ? 'bg-cyan-600 border-cyan-400 text-white' : 'bg-cyan-500/15 border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25'}`}
+                >
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>Dictar y Tabular</span>
+                </button>
+              )}
             </div>
+
+            {canUseVoice && voiceOpenId === workOrder.id && (
+              <CanonicalVoiceTabulatorPanel
+                contextId="TANQUES_PRUEBAS"
+                contextData={{ ship: resolvedShip, workOrder, visit }}
+                actor={actor}
+                onClose={() => setVoiceOpenId('')}
+                buildInitialDraft={buildTankTestVoiceInitialDraft}
+                renderPreview={({ draft, setDraft }) => <CanonicalTankTestVoicePreview draft={draft} setDraft={setDraft} />}
+                onConfirm={(draft) => handleVoiceConfirm({ workOrder, ship: resolvedShip, draft })}
+                confirmLabel="Confirmar y Archivar en Bitácora"
+              />
+            )}
 
             {d.answerChoice === 'SI' && (
               !hasTanks ? (
@@ -242,18 +264,8 @@ export default function CanonicalTankTestResolutionCard({
 
             {d.answerChoice && (
               <div className="flex flex-wrap items-start gap-2 pt-1">
-                <CanonicalMultilineInput
-                  value={d.notes}
-                  onChange={(val) => patchDraft(workOrder.id, { notes: val })}
-                  placeholder="Observación opcional... (Ctrl+Enter o Shift+Enter: salto de renglón)"
-                  className="flex-1 min-w-[210px] bg-slate-950"
-                />
-                <CanonicalVoiceDictationButton
-                  size="icon"
-                  value={d.notes}
-                  onChange={(val) => patchDraft(workOrder.id, { notes: val })}
-                  title="Dictar observación por voz (es-AR)"
-                />
+                <CanonicalMultilineInput value={d.notes} onChange={(val) => patchDraft(workOrder.id, { notes: val })} placeholder="Observación opcional... (Ctrl+Enter o Shift+Enter: salto de renglón)" className="flex-1 min-w-[210px] bg-slate-950" />
+                <CanonicalVoiceDictationButton size="icon" value={d.notes} onChange={(val) => patchDraft(workOrder.id, { notes: val })} title="Dictar observación por voz (es-AR)" />
                 <button
                   type="button"
                   disabled={busy || (d.answerChoice === 'SI' && (!hasTanks || selectedCount === 0))}
