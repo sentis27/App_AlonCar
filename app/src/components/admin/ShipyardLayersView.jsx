@@ -4,8 +4,13 @@
  * plano limpio + reproductor paso a paso + botón general Alertas ON/OFF + detalle por operario.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Map as MapIcon, Network, RefreshCw } from 'lucide-react'
-import { SHIPYARD_LAYER_ALERTS, SHIPYARD_LAYER_BASE, SHIPYARD_LAYER_SHIPS } from '../../lib/shipyardProcessCatalog.js'
+import { EyeOff, Map as MapIcon, Network, RefreshCw } from 'lucide-react'
+import {
+  SHIPYARD_LAYER_ALERTS,
+  SHIPYARD_LAYER_BASE,
+  SHIPYARD_LAYER_SHIPS,
+  SHIPYARD_NO_FLOW_ID,
+} from '../../lib/shipyardProcessCatalog.js'
 import { fetchShipyardLayeredSnapshotService } from '../../services/shipyardMapService.js'
 import ShipyardBuildingDetail from './ShipyardBuildingDetail.jsx'
 import ShipyardBuildingPlan from './ShipyardBuildingPlan.jsx'
@@ -26,6 +31,7 @@ function findAdjacentStepIndex(steps, currentIndex, direction, viewMode) {
 export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = null }) {
   const [activeLayers, setActiveLayers] = useState([SHIPYARD_LAYER_BASE])
   const [flowId, setFlowId] = useState(tracedFlowRequest?.flowId || 'TOBERA_FABRICAR')
+  const [lastActiveFlowId, setLastActiveFlowId] = useState(tracedFlowRequest?.flowId || 'TOBERA_FABRICAR')
   const [snapshot, setSnapshot] = useState(null)
   const [selectedBuildingId, setSelectedBuildingId] = useState('')
   const [selectedShipZone, setSelectedShipZone] = useState({ zoneId: '', shipId: '' })
@@ -36,9 +42,10 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
 
+  const isCleanView = flowId === SHIPYARD_NO_FLOW_ID
   const showAlerts = activeLayers.includes(SHIPYARD_LAYER_ALERTS)
   const showShips = activeLayers.includes(SHIPYARD_LAYER_SHIPS)
-  const flow = snapshot?.flow || null
+  const flow = isCleanView ? null : snapshot?.flow || null
   const flowSteps = useMemo(() => flow?.steps || [], [flow])
   const activeStep = flowStepIndex !== null ? flowSteps[flowStepIndex] || null : null
 
@@ -61,7 +68,10 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
 
   useEffect(() => {
     if (!tracedFlowRequest?.nonce) return
-    if (tracedFlowRequest.flowId) setFlowId(tracedFlowRequest.flowId)
+    if (tracedFlowRequest.flowId) {
+      setFlowId(tracedFlowRequest.flowId)
+      setLastActiveFlowId(tracedFlowRequest.flowId)
+    }
     setSelectedBuildingId('')
     setSelectedShipZone({ zoneId: '', shipId: '' })
     setIsPlaying(false)
@@ -145,6 +155,18 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
     setTracedFromAi(false)
   }
 
+  function handleToggleCleanView() {
+    setIsPlaying(false)
+    setFlowStepIndex(null)
+    setTracedFromAi(false)
+    if (isCleanView) {
+      setFlowId(lastActiveFlowId || 'TOBERA_FABRICAR')
+    } else {
+      if (flowId && flowId !== SHIPYARD_NO_FLOW_ID) setLastActiveFlowId(flowId)
+      setFlowId(SHIPYARD_NO_FLOW_ID)
+    }
+  }
+
   const selectedBuilding = useMemo(
     () => (snapshot?.buildings || []).find((b) => b.id === selectedBuildingId) || null,
     [snapshot, selectedBuildingId]
@@ -172,6 +194,18 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleCleanView}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                isCleanView
+                  ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
+                  : 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200'
+              }`}
+            >
+              <EyeOff className="w-3.5 h-3.5 text-cyan-400" />
+              {isCleanView ? 'Sin proceso (Vista limpia)' : 'Ver sin proceso'}
+            </button>
             <button
               type="button"
               onClick={() => loadSnapshot(activeLayers)}
@@ -248,6 +282,8 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
             activeStep={activeStep}
             flowSteps={flowSteps}
             viewMode={viewMode}
+            isCleanView={isCleanView}
+            onToggleCleanView={handleToggleCleanView}
             onSelectBuilding={handleSelectBuilding}
             onSelectShipZone={handleSelectShipZone}
             onToggleLayer={handleToggleLayer}

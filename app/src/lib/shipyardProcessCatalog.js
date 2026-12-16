@@ -8,6 +8,8 @@
 export const SHIPYARD_LAYER_BASE = 'base'
 export const SHIPYARD_LAYER_ALERTS = 'alerts'
 export const SHIPYARD_LAYER_SHIPS = 'ships'
+export const SHIPYARD_NO_FLOW_ID = 'NONE'
+export const SHIPYARD_CUSTOM_FLOWS_KEY = 'shipyard_custom_flows'
 
 export const SHIPYARD_SHIP_ZONES = {
   MUELLE: 'MUELLE',
@@ -59,7 +61,17 @@ export const LEGACY_RESPONSIBLE_ROLE_ALIASES = {
   graciela: 'TESORERIA',
 }
 
-const step = (n, buildingId, o) => ({ step: n, buildingId, outsideSystem: false, eliminatedInFuture: false, improvementNote: '', ...o })
+const step = (n, buildingId, o) => ({
+  step: n,
+  buildingId,
+  outsideSystem: false,
+  eliminatedInFuture: false,
+  improvementNote: '',
+  conditionRule: '',
+  validationMethod: '',
+  faqItems: [],
+  ...o,
+})
 
 export const SHIPYARD_PROCESS_FLOWS = [
   {
@@ -77,6 +89,9 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: ['JEFE_OBRA_MARTIN_OBREGOZO', 'OFICINA_TECNICA'],
         action: 'Hugo o Martín avisan el ingreso del buque Prueba Uno y disparan el pedido de fabricación de la tobera.',
         rule: 'Cambia el disparador inicial (Hugo o Martín); el flujo hacia abajo es el mismo.',
+        conditionRule: 'Buque ingresado/confirmado y OT habilitada o solicitada.',
+        validationMethod: 'Aviso directo de Dirección o Jefe de Obra a Oficina Técnica.',
+        faqItems: [{ q: '¿Cambia el circuito si avisa Hugo o Martín?', a: 'No, ambos disparan el mismo recorrido hacia Omar.' }],
       }),
       step(2, 'ots_taller', {
         title: 'Recepción en Oficina Técnica',
@@ -86,6 +101,8 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: ['OFICINA_TECNICA'],
         action: 'Omar recibe el pedido de fabricación de la tobera y define materiales necesarios para ir a Pañol.',
         rule: 'Condición de paso: con el pedido en mano, Omar pasa directo a Pañol.',
+        conditionRule: 'Listado de materiales definidos para fabricar la tobera.',
+        validationMethod: 'Revisión técnica en OT antes de consultar stock.',
       }),
       step(3, 'panol', {
         title: 'Consulta de stock en Pañol',
@@ -95,6 +112,9 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: ['PA_OLERO', 'SUPERVISOR_COMPRAS'],
         action: 'Omar consulta materiales en Pañol: si hay stock retira con remito; si falta pide a Jorge Sentís.',
         rule: 'Con stock: inventory_transactions. Sin stock: pedido a Compras.',
+        conditionRule: 'Con stock: vale de retiro en Pañol. Sin stock: pedido de compra directa.',
+        validationMethod: 'Control físico de stock en Pañol.',
+        faqItems: [{ q: '¿Qué pasa si falta un material crítico?', a: 'Se solicita compra directa imputada a la OT TOBERA FABRICAR.' }],
         improvementNote: 'Disparar la compra directa desde Pañol, sin pasar por Jorge.',
       }),
       step(4, 'compras', {
@@ -105,6 +125,8 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: ['SUPERVISOR_COMPRAS'],
         action: 'Jorge Sentís compra lo faltante como compra directa (DIRECT) imputada a la OT TOBERA FABRICAR.',
         rule: 'Piezas estándar (toberas, bisagras, maniguetas, enfriadores) van en su OT específica.',
+        conditionRule: '1 sola firma en remito o factura alcanza para validar la recepción.',
+        validationMethod: 'Remito o factura de compra directa imputada a la OT.',
         eliminatedInFuture: true,
       }),
       step(5, 'ots_taller', {
@@ -115,6 +137,9 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: ['ADMIN_GENERAL'],
         action: 'Omar negocia el precio con el contratista y entrega el remito con el valor acordado.',
         rule: 'Hoy pasa siempre por Jorge (no hay clasificación de trabajos estándar).',
+        conditionRule: 'Costo cargado por Omar en el remito antes de entregarlo.',
+        validationMethod: 'Remito valorizado y conformado por Oficina Técnica.',
+        faqItems: [{ q: '¿Puede pasar sin precio en el remito?', a: 'No; sin valor acordado no se puede imputar en Terceros.' }],
         improvementNote: 'Trabajos estándar tabulados pasan directo a María José.',
       }),
       step(6, 'control_gastos', {
@@ -125,6 +150,8 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: ['LIQUIDACION_SUELDOS'],
         action: 'Jorge verifica el centro de costo / OT para asegurar que María José impute en la OT correcta.',
         rule: 'Condición de paso: habilita el pase a María José López.',
+        conditionRule: 'Centro de costo / OT validado por Administración.',
+        validationMethod: 'Visto bueno de Jorge Sentís sobre la imputación.',
         eliminatedInFuture: true,
         improvementNote: 'Si Jorge habilita la OT y carga el presupuesto, María José solo imputa.',
       }),
@@ -136,6 +163,8 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: ['TESORERIA'],
         action: 'María José carga el remito con costo en la planilla de Terceros imputado a TOBERA FABRICAR.',
         rule: 'Presupuesto imputado a OT TOBERA FABRICAR ➔ pasa a Tesorería.',
+        conditionRule: 'Remito valorizado + OT verificada (1 sola firma en remito o factura alcanza).',
+        validationMethod: 'Registro cargado en Terceros con monto y OT asociada.',
         improvementNote: 'Evitar doble carga cuando el presupuesto nazca al habilitar la OT.',
       }),
       step(8, 'tesoreria', {
@@ -146,6 +175,8 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: ['TESORERIA', 'DIRECCION_OPERACIONES'],
         action: 'Graciela registra el saldo pendiente del contratista y consulta a Hugo para liberar cada pago.',
         rule: 'Autorización de pago por Hugo y avance con Omar ocurren fuera del sistema.',
+        conditionRule: 'Autorización de pago de Hugo según avance informado por Omar.',
+        validationMethod: 'Saldo conciliado en Cuenta Corriente + liberación de pago.',
         outsideSystem: true,
       }),
       step(9, 'gerencia', {
@@ -156,31 +187,42 @@ export const SHIPYARD_PROCESS_FLOWS = [
         toRoleKeys: [],
         action: 'Pagos completados, trabajo finalizado y archivado; gastos quedan como estadística.',
         rule: 'Base estadística para automatización completa futura.',
+        conditionRule: 'Saldo cancelado al 100% y OT cerrada.',
+        validationMethod: 'Archivo de comprobantes y reflejo en Resumen Gerencial.',
       }),
     ],
   },
 ]
 
-export function listProcessFlows() {
-  return SHIPYARD_PROCESS_FLOWS.map(({ flowId, title, keywords, steps = [] }) => ({
-    flowId,
-    title,
-    keywords,
-    stepsCount: steps.length,
-    traceable: steps.length > 0,
+export function mergeShipyardFlows(customFlows = []) {
+  const customList = Array.isArray(customFlows) ? customFlows.filter((f) => f && f.flowId) : []
+  const byId = new Map(SHIPYARD_PROCESS_FLOWS.map((f) => [String(f.flowId).toUpperCase(), { ...f, isCustom: false }]))
+  for (const cf of customList) {
+    const id = String(cf.flowId).toUpperCase()
+    const steps = Array.isArray(cf.steps) ? cf.steps.map((s, idx) => step(s.step ?? idx + 1, s.buildingId, s)) : []
+    byId.set(id, { ...cf, flowId: id, steps, isCustom: true })
+  }
+  return Array.from(byId.values())
+}
+
+export function listProcessFlows(customFlows = []) {
+  return mergeShipyardFlows(customFlows).map(({ flowId, title, keywords = [], steps = [], isCustom = false }) => ({
+    flowId, title, keywords, stepsCount: steps.length, traceable: steps.length > 0, isCustom,
   }))
 }
 
-export function getProcessFlowById(flowId) {
-  return SHIPYARD_PROCESS_FLOWS.find((f) => f.flowId === String(flowId || '').toUpperCase()) || null
+export function getProcessFlowById(flowId, customFlows = []) {
+  const target = String(flowId || '').toUpperCase()
+  if (!target || target === SHIPYARD_NO_FLOW_ID) return null
+  return mergeShipyardFlows(customFlows).find((f) => f.flowId === target) || null
 }
 
 /** Búsqueda por texto libre (consulta IA: "Mostrame el recorrido de un nuevo trabajo"). */
-export function findProcessFlowsByQuery(query = '') {
+export function findProcessFlowsByQuery(query = '', customFlows = []) {
   const q = String(query || '').toLowerCase()
   if (!q.trim()) return []
   const generic = /recorrido|nuevo trabajo|flujo|proceso/.test(q)
-  return SHIPYARD_PROCESS_FLOWS.filter((f) => generic || f.keywords.some((k) => q.includes(k)))
+  return mergeShipyardFlows(customFlows).filter((f) => generic || (f.keywords || []).some((k) => q.includes(k)))
 }
 
 export function getBuildingById(buildingId) {

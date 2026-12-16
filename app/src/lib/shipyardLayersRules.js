@@ -14,6 +14,7 @@ import {
   SHIPYARD_SHIP_ZONES,
   buildProcessFlowEdges,
   getProcessFlowById,
+  listProcessFlows,
 } from './shipyardProcessCatalog.js'
 
 const KNOWN_ROLE_KEYS = new Set(SHIPYARD_BUILDINGS.flatMap((b) => b.roleKeys))
@@ -139,11 +140,12 @@ export function buildLayeredShipyardView({
   activeShipRows = [],
   activeLayers = [SHIPYARD_LAYER_BASE],
   flowId = 'TOBERA_FABRICAR',
+  customFlows = [],
 } = {}) {
   const active = new Set([SHIPYARD_LAYER_BASE, ...(Array.isArray(activeLayers) ? activeLayers : [])])
   const showAlerts = active.has(SHIPYARD_LAYER_ALERTS)
   const showShips = active.has(SHIPYARD_LAYER_SHIPS)
-  const flow = getProcessFlowById(flowId)
+  const flow = getProcessFlowById(flowId, customFlows)
   const alerts = normalizeShipyardAlerts({ chainedPendingRows, compliancePendingAlerts })
   const counts = countAlertsByBuildingAndOperator({ alerts, roles })
   const shipsLayer = showShips ? buildShipyardShipsLayer(activeShipRows) : null
@@ -167,6 +169,7 @@ export function buildLayeredShipyardView({
 
   return {
     layers: SHIPYARD_MAP_LAYERS.map((l) => ({ ...l, active: active.has(l.id) })),
+    availableFlows: listProcessFlows(customFlows),
     flow: flow ? { flowId: flow.flowId, title: flow.title, workOrder: flow.workOrder, steps, edges: buildProcessFlowEdges(flow) } : null,
     buildings,
     ships: shipsLayer,

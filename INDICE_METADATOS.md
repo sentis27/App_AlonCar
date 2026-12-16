@@ -204,3 +204,4 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/06_planes/FLUJO_PILOTO_PRUEBA_UNO_TOBERA.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-16 | ninguno |
 | docs/02_producto/06_planes/PLAN-007_plano_isometrico_barcos.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-16 | ninguno |
 | docs/02_producto/06_planes/PLAN-010_asistente_guia_y_acciones_admin.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-16 | ninguno |
+| docs/02_producto/06_planes/PLAN-008_vista_limpia_gestor_procesos.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-16 | ninguno |

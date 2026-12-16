@@ -1,6 +1,7 @@
 /**
  * ShipyardIsoFlowEdges.jsx
- * Flechas curvas SVG elevadas por encima de los edificios con etiquetas de posta (PLAN-007).
+ * Flechas curvas SVG limpias por encima de los edificios con nodo numérico discreto
+ * e interacción hover/clic para ficha estilo OT (PLAN-008 · 1.1).
  */
 
 function getPinAnchor(b) {
@@ -33,26 +34,35 @@ export default function ShipyardIsoFlowEdges({
   flowSteps = [],
   activeStep = null,
   isAfter = false,
+  selectedEdgeId = '',
+  onHoverEdge,
+  onSelectEdge,
 }) {
+  if (!Array.isArray(flowSteps) || flowSteps.length < 2) return null
+
   const buildingMap = new Map(buildings.map((b) => [b.id, b]))
 
   const edges = flowSteps
     .slice(1)
     .map((toStep, idx) => {
       const fromStep = flowSteps[idx]
-      const fromPt = getPinAnchor(buildingMap.get(fromStep.buildingId))
-      const toPt = getPinAnchor(buildingMap.get(toStep.buildingId))
+      const fromBuilding = buildingMap.get(fromStep.buildingId)
+      const toBuilding = buildingMap.get(toStep.buildingId)
+      const fromPt = getPinAnchor(fromBuilding)
+      const toPt = getPinAnchor(toBuilding)
       if (!fromPt || !toPt) return null
       const geom = buildCurvedEdge(fromPt, toPt, idx)
       const eliminated =
         isAfter && (Boolean(fromStep.eliminatedInFuture) || Boolean(toStep.eliminatedInFuture))
       const isCurrentEdge = activeStep?.step === toStep.step
       const isVisitedEdge = Boolean(activeStep && toStep.step < activeStep.step) && !eliminated
-      const shortText = fromStep.handoffLabel || `${fromStep.step}→${toStep.step}`
       return {
         id: `${fromStep.step}-${toStep.step}`,
-        label: shortText,
-        tooltip: `${fromStep.actorName ? `${fromStep.actorName}: ` : ''}${fromStep.action || ''} (${fromStep.rule || ''})`,
+        stepNum: fromStep.step,
+        fromStep,
+        toStep,
+        fromBuildingLabel: fromBuilding?.label || fromStep.buildingId,
+        toBuildingLabel: toBuilding?.label || toStep.buildingId,
         ...geom,
         eliminated,
         isCurrentEdge,
@@ -63,52 +73,63 @@ export default function ShipyardIsoFlowEdges({
     .filter(Boolean)
 
   return (
-    <g pointerEvents="none">
+    <g>
       {edges.map((edge) => {
+        const isSelected = selectedEdgeId === edge.id
         const stroke = edge.isAmber
           ? '#fbbf24'
-          : edge.isCurrentEdge
+          : edge.isCurrentEdge || isSelected
           ? '#22d3ee'
           : edge.isVisitedEdge
           ? '#0ea5e9'
           : '#64748b'
         const marker = edge.isAmber
           ? 'url(#iso-arrow-amber)'
-          : edge.isCurrentEdge
+          : edge.isCurrentEdge || isSelected
           ? 'url(#iso-arrow-active)'
           : 'url(#iso-arrow-muted)'
-        const pillW = Math.max(40, Math.min(118, edge.label.length * 5.6 + 16))
+
         return (
-          <g key={edge.id} opacity={edge.eliminated ? 0.22 : edge.isCurrentEdge ? 1 : 0.85}>
-            <title>{edge.tooltip}</title>
+          <g
+            key={edge.id}
+            opacity={edge.eliminated ? 0.25 : edge.isCurrentEdge || isSelected ? 1 : 0.82}
+            className="cursor-pointer"
+            onMouseEnter={() => onHoverEdge?.(edge)}
+            onMouseLeave={() => onHoverEdge?.(null)}
+            onClick={(e) => {
+              e.stopPropagation()
+              onSelectEdge?.(edge)
+            }}
+          >
+            <path d={edge.d} fill="none" stroke="transparent" strokeWidth="14" pointerEvents="stroke" />
             <path
               d={edge.d}
               fill="none"
               stroke={stroke}
-              strokeWidth={edge.isCurrentEdge ? 2.8 : 1.65}
-              strokeDasharray={edge.eliminated || !edge.isCurrentEdge ? '5 4' : undefined}
+              strokeWidth={edge.isCurrentEdge || isSelected ? 2.6 : 1.6}
+              strokeDasharray={edge.eliminated || (!edge.isCurrentEdge && !isSelected) ? '5 4' : undefined}
               markerEnd={marker}
-              filter={edge.isCurrentEdge ? 'url(#iso-glow)' : undefined}
+              filter={edge.isCurrentEdge || isSelected ? 'url(#iso-glow)' : undefined}
+              pointerEvents="none"
             />
-            <rect
-              x={edge.midX - pillW / 2}
-              y={edge.midY - 9}
-              width={pillW}
-              height="18"
-              rx="9"
-              fill={edge.isCurrentEdge ? '#083344' : '#0b1320'}
+            <circle
+              cx={edge.midX}
+              cy={edge.midY}
+              r={isSelected || edge.isCurrentEdge ? 9 : 7.5}
+              fill={isSelected || edge.isCurrentEdge ? '#083344' : '#0f172a'}
               stroke={stroke}
-              strokeWidth="1.15"
+              strokeWidth="1.25"
             />
             <text
               x={edge.midX}
-              y={edge.midY + 3.2}
+              y={edge.midY + 3}
               textAnchor="middle"
-              fill={edge.isCurrentEdge ? '#a5f3fc' : '#e2e8f0'}
+              fill={isSelected || edge.isCurrentEdge ? '#a5f3fc' : '#cbd5e1'}
               fontSize="8.5"
               fontWeight="800"
+              pointerEvents="none"
             >
-              {edge.label}
+              {edge.stepNum}
             </text>
           </g>
         )

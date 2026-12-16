@@ -66,6 +66,9 @@ export default function ShipyardIsoBuildings({
   flowSteps = [],
   viewMode = 'before',
   onSelectBuilding,
+  selectedEdgeId = '',
+  onHoverEdge,
+  onSelectEdge,
 }) {
   const isAfter = viewMode === 'after'
 
@@ -239,6 +242,9 @@ export default function ShipyardIsoBuildings({
         flowSteps={flowSteps}
         activeStep={activeStep}
         isAfter={isAfter}
+        selectedEdgeId={selectedEdgeId}
+        onHoverEdge={onHoverEdge}
+        onSelectEdge={onSelectEdge}
       />
     </g>
   )
