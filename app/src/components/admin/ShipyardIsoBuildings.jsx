@@ -83,11 +83,16 @@ export default function ShipyardIsoBuildings({
         const isPlanned = Boolean(building.planned)
         const alertCount = showAlerts ? Number(building.alertCount || 0) : 0
         const hasAlerts = showAlerts && alertCount > 0
-        const buildingStep = flowSteps.find((s) => s.buildingId === building.id) || null
+        const matchingSteps = flowSteps.filter((s) => s.buildingId === building.id)
         const isActiveBuilding = activeStep?.buildingId === building.id
+        const visitedSteps = activeStep
+          ? matchingSteps.filter((s) => s.step < activeStep.step && !(isAfter && s.eliminatedInFuture))
+          : []
+        const buildingStep = isActiveBuilding
+          ? activeStep
+          : visitedSteps[visitedSteps.length - 1] || matchingSteps[0] || null
         const isEliminatedInAfter = isAfter && Boolean(buildingStep?.eliminatedInFuture)
-        const isVisited =
-          Boolean(activeStep && buildingStep && buildingStep.step < activeStep.step) && !isEliminatedInAfter
+        const isVisited = !isActiveBuilding && visitedSteps.length > 0 && !isEliminatedInAfter
 
         const accent = TYPE_ACCENT[building.dependencyType] || '#22d3ee'
         const strokeColor = isActiveBuilding
@@ -122,7 +127,15 @@ export default function ShipyardIsoBuildings({
         const bottomLeftPt = `${cx - rx},${cy}`
         const bottomRightPt = `${cx + rx},${cy}`
 
-        const pillW = Math.max(88, Math.min(136, building.label.length * 6.2 + 20))
+        const personTag = isActiveBuilding && activeStep?.actorName
+          ? activeStep.actorName
+          : building.ownerLabel || ''
+        const displayLabel = isPlanned
+          ? `${building.label} (Prev.)`
+          : personTag
+          ? `${building.label} · ${personTag}`
+          : building.label
+        const pillW = Math.max(94, Math.min(188, displayLabel.length * 5.6 + 20))
 
         return (
           <g
@@ -209,11 +222,11 @@ export default function ShipyardIsoBuildings({
                 y="12.5"
                 textAnchor="middle"
                 fill={isEliminatedInAfter ? '#94a3b8' : isPlanned ? '#94a3b8' : '#f1f5f9'}
-                fontSize="9"
+                fontSize="8.8"
                 fontWeight="800"
                 textDecoration={isEliminatedInAfter ? 'line-through' : undefined}
               >
-                {isPlanned ? `${building.label} (Prev.)` : building.label}
+                {displayLabel}
               </text>
             </g>
           </g>

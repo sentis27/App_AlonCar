@@ -48,9 +48,11 @@ export default function ShipyardIsoFlowEdges({
         isAfter && (Boolean(fromStep.eliminatedInFuture) || Boolean(toStep.eliminatedInFuture))
       const isCurrentEdge = activeStep?.step === toStep.step
       const isVisitedEdge = Boolean(activeStep && toStep.step < activeStep.step) && !eliminated
+      const shortText = fromStep.handoffLabel || `${fromStep.step}→${toStep.step}`
       return {
         id: `${fromStep.step}-${toStep.step}`,
-        label: `${fromStep.step}→${toStep.step}`,
+        label: shortText,
+        tooltip: `${fromStep.actorName ? `${fromStep.actorName}: ` : ''}${fromStep.action || ''} (${fromStep.rule || ''})`,
         ...geom,
         eliminated,
         isCurrentEdge,
@@ -75,8 +77,10 @@ export default function ShipyardIsoFlowEdges({
           : edge.isCurrentEdge
           ? 'url(#iso-arrow-active)'
           : 'url(#iso-arrow-muted)'
+        const pillW = Math.max(40, Math.min(118, edge.label.length * 5.6 + 16))
         return (
-          <g key={edge.id} opacity={edge.eliminated ? 0.22 : edge.isCurrentEdge ? 1 : 0.78}>
+          <g key={edge.id} opacity={edge.eliminated ? 0.22 : edge.isCurrentEdge ? 1 : 0.85}>
+            <title>{edge.tooltip}</title>
             <path
               d={edge.d}
               fill="none"
@@ -87,9 +91,9 @@ export default function ShipyardIsoFlowEdges({
               filter={edge.isCurrentEdge ? 'url(#iso-glow)' : undefined}
             />
             <rect
-              x={edge.midX - 16}
+              x={edge.midX - pillW / 2}
               y={edge.midY - 9}
-              width="32"
+              width={pillW}
               height="18"
               rx="9"
               fill={edge.isCurrentEdge ? '#083344' : '#0b1320'}
@@ -98,10 +102,10 @@ export default function ShipyardIsoFlowEdges({
             />
             <text
               x={edge.midX}
-              y={edge.midY + 3.5}
+              y={edge.midY + 3.2}
               textAnchor="middle"
-              fill={edge.isCurrentEdge ? '#a5f3fc' : '#cbd5e1'}
-              fontSize="9"
+              fill={edge.isCurrentEdge ? '#a5f3fc' : '#e2e8f0'}
+              fontSize="8.5"
               fontWeight="800"
             >
               {edge.label}

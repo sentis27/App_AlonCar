@@ -176,6 +176,16 @@ export default function ShipyardFlowPlayer({
                   <Building2 className="w-3.5 h-3.5 text-cyan-400" />
                   {getBuildingLabel(buildings, currentStep.buildingId)}
                 </span>
+                {currentStep.actorName && (
+                  <span className="rounded-md border border-amber-500/40 bg-amber-950/40 px-2 py-0.5 font-extrabold text-amber-200">
+                    {currentStep.actorName}
+                  </span>
+                )}
+                {currentStep.handoffLabel && (
+                  <span className="rounded-md border border-rose-500/40 bg-rose-950/40 px-2 py-0.5 font-extrabold text-rose-200">
+                    Entrega: {currentStep.handoffLabel}
+                  </span>
+                )}
               </div>
               <h4 className="text-sm font-black text-white">{currentStep.title}</h4>
             </div>
@@ -215,11 +225,11 @@ export default function ShipyardFlowPlayer({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
             <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5">
-              <span className="block text-[10px] font-black uppercase text-slate-400 mb-0.5">Acción</span>
+              <span className="block text-[10px] font-black uppercase text-slate-400 mb-0.5">Qué hace / Por qué</span>
               <p className="text-slate-200 leading-relaxed">{currentStep.action}</p>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5">
-              <span className="block text-[10px] font-black uppercase text-slate-400 mb-0.5">Regla / Control</span>
+              <span className="block text-[10px] font-black uppercase text-slate-400 mb-0.5">Condición para pasar</span>
               <p className="text-slate-300 leading-relaxed">{currentStep.rule}</p>
             </div>
           </div>
