@@ -154,6 +154,7 @@ export const NAVIGATION_MODULES = [
     defaultTab: 'matriz',
     children: [
       { id: 'matriz', label: 'Matriz de Puestos & Permisos', shortLabel: 'Matriz de Puestos', iconKey: 'Building2', permissionKey: 'admin.matriz', theme: 'purple' },
+      { id: 'vista_simple', label: 'Plano del Astillero (Vista Simple)', shortLabel: 'Plano del Astillero', iconKey: 'Layers', permissionKey: 'admin.vista_simple', theme: 'cyan' },
       { id: 'macro', label: 'Variables Macro & Cierre', shortLabel: 'Variables Macro', iconKey: 'DollarSign', permissionKey: 'admin.macro', theme: 'emerald' },
       { id: 'alertas', label: 'Alertas & Cumplimiento', shortLabel: 'Alertas', iconKey: 'ShieldAlert', permissionKey: 'admin.alertas', theme: 'amber' },
       { id: 'integraciones', label: 'WhatsApp & Automatizaciones', shortLabel: 'WhatsApp & Auto', iconKey: 'MessageSquare', permissionKey: 'admin.integraciones', theme: 'emerald' },

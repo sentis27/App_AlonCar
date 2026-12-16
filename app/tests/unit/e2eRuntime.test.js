@@ -70,9 +70,9 @@ describe('sgai-core Etapa 4: e2eRuntime, Fusible A y portabilidad Playwright', (
     }
   })
 
-  it('loadSmokeTargets genera los 43 destinos (dashboard + 42 submódulos) con selectores válidos', async () => {
+  it('loadSmokeTargets genera los 44 destinos (dashboard + 43 submódulos) con selectores válidos', async () => {
     const catalog = await loadSmokeTargets(ROOT_DIR)
-    expect(catalog.targets).toHaveLength(43)
+    expect(catalog.targets).toHaveLength(44)
     expect(catalog.loginSelectors?.email).toBeTruthy()
     expect(catalog.errorBoundarySelector).toBeTruthy()
     for (const target of catalog.targets) {

@@ -131,6 +131,7 @@
       "readySelector": "[data-testid=\"active-submodule-badge\"]",
       "submodules": {
         "matriz": { "smoke": true },
+        "vista_simple": { "smoke": true },
         "macro": { "smoke": true },
         "alertas": { "smoke": true },
         "integraciones": { "smoke": true },

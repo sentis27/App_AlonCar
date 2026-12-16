@@ -31,13 +31,11 @@ export default function AdminDashboard() {
   const { profile, user } = useAuth()
   const { activeTab, setActiveTab, activeSubmodule } = useModuleTab('admin')
   const [rolesCount, setRolesCount] = useState(0)
-  const [alertsView, setAlertsView] = useState('bandeja')
   const [tracedFlowRequest, setTracedFlowRequest] = useState(null)
 
   const handleTraceFlowInMap = (flowId) => {
     setTracedFlowRequest({ flowId, nonce: Date.now() })
-    setAlertsView('mapa')
-    setActiveTab('alertas')
+    setActiveTab('vista_simple')
   }
 
   // Radar Operativo y Contadores de Alertas en Vivo
@@ -152,6 +150,7 @@ export default function AdminDashboard() {
 
       {/* RENDERIZADO MODULAR DE SUBMÓDULOS (Navegación vía Menú Lateral Acordeón) */}
       {activeTab === 'matriz' && <AdminRolesMatrixPanel onRoleCountChange={setRolesCount} />}
+      {activeTab === 'vista_simple' && <ShipyardVisualMapPanel tracedFlowRequest={tracedFlowRequest} />}
       {activeTab === 'macro' && (
         <div className="space-y-5">
           <AdminMaterialPricingPolicyCard />
@@ -159,40 +158,10 @@ export default function AdminDashboard() {
         </div>
       )}
       {activeTab === 'alertas' && (
-        <div className="space-y-4">
-          <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/80 p-1 gap-1">
-            <button
-              type="button"
-              onClick={() => setAlertsView('bandeja')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                alertsView === 'bandeja'
-                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Bandeja de Alertas & Pendientes
-            </button>
-            <button
-              type="button"
-              onClick={() => setAlertsView('mapa')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                alertsView === 'mapa'
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Mapa Visual del Astillero
-            </button>
-          </div>
-          {alertsView === 'mapa' ? (
-            <ShipyardVisualMapPanel tracedFlowRequest={tracedFlowRequest} />
-          ) : (
-            <div className="space-y-6">
-              <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
-              <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />
-              <AdminWorkflowTriggersMatrixPanel />
-            </div>
-          )}
+        <div className="space-y-6">
+          <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
+          <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />
+          <AdminWorkflowTriggersMatrixPanel />
         </div>
       )}
       {activeTab === 'integraciones' && <AdminWhatsappIntegrationsPanel />}

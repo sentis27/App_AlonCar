@@ -2,12 +2,16 @@
  * shipyardLayersRules.js
  * Reglas puras (PLAN-006 · 1.2): vista por capas del astillero y conteo de alertas por edificio/operario.
  */
+import { cleanLocation } from './shipsConstants.js'
 import {
   LEGACY_RESPONSIBLE_ROLE_ALIASES,
   SHIPYARD_BUILDINGS,
   SHIPYARD_LAYER_ALERTS,
   SHIPYARD_LAYER_BASE,
+  SHIPYARD_LAYER_SHIPS,
   SHIPYARD_MAP_LAYERS,
+  SHIPYARD_MAP_ZONES,
+  SHIPYARD_SHIP_ZONES,
   buildProcessFlowEdges,
   getProcessFlowById,
 } from './shipyardProcessCatalog.js'
@@ -86,24 +90,75 @@ export function countAlertsByBuildingAndOperator({ alerts = [], roles = [] } = {
   return result
 }
 
+/** Clasifica una locación de buque en `MUELLE`, `VARADERO`, `ALDANA` (matcheando `PUERTO * ALDANA`) u `OTRA`. */
+export function classifyShipMapZone(location = '') {
+  const loc = cleanLocation(location)
+  if (loc.includes('VARADERO')) return SHIPYARD_SHIP_ZONES.VARADERO
+  if (loc.includes('MUELLE')) return SHIPYARD_SHIP_ZONES.MUELLE
+  if (/^PUERTO\b.*\bALDANA$/.test(loc) || (loc.includes('PUERTO') && loc.includes('ALDANA'))) {
+    return SHIPYARD_SHIP_ZONES.ALDANA
+  }
+  return SHIPYARD_SHIP_ZONES.OTRA
+}
+
+/** Agrupa buques activos por zona del plano isométrico (`MUELLE`, `VARADERO`, `ALDANA`). */
+export function buildShipyardShipsLayer(activeShipRows = []) {
+  const byZone = {
+    [SHIPYARD_SHIP_ZONES.MUELLE]: [],
+    [SHIPYARD_SHIP_ZONES.VARADERO]: [],
+    [SHIPYARD_SHIP_ZONES.ALDANA]: [],
+    [SHIPYARD_SHIP_ZONES.OTRA]: [],
+  }
+  const ships = (Array.isArray(activeShipRows) ? activeShipRows : []).map((row) => {
+    const zone = classifyShipMapZone(row?.currentLocation || '')
+    const item = { ...row, zone }
+    byZone[zone].push(item)
+    return item
+  })
+  return {
+    zones: SHIPYARD_MAP_ZONES,
+    ships,
+    byZone,
+    counts: {
+      [SHIPYARD_SHIP_ZONES.MUELLE]: byZone[SHIPYARD_SHIP_ZONES.MUELLE].length,
+      [SHIPYARD_SHIP_ZONES.VARADERO]: byZone[SHIPYARD_SHIP_ZONES.VARADERO].length,
+      [SHIPYARD_SHIP_ZONES.ALDANA]: byZone[SHIPYARD_SHIP_ZONES.ALDANA].length,
+      [SHIPYARD_SHIP_ZONES.OTRA]: byZone[SHIPYARD_SHIP_ZONES.OTRA].length,
+      total: ships.length,
+    },
+  }
+}
+
 /**
- * Vista por capas. La capa `base` nunca incluye alertas; `alerts` agrega conteos por edificio/operario.
+ * Vista por capas. `base` nunca incluye alertas; `alerts` agrega conteos; `ships` clasifica buques activos.
  */
 export function buildLayeredShipyardView({
   roles = [],
   chainedPendingRows = [],
   compliancePendingAlerts = [],
+  activeShipRows = [],
   activeLayers = [SHIPYARD_LAYER_BASE],
   flowId = 'TOBERA_FABRICAR',
 } = {}) {
   const active = new Set([SHIPYARD_LAYER_BASE, ...(Array.isArray(activeLayers) ? activeLayers : [])])
   const showAlerts = active.has(SHIPYARD_LAYER_ALERTS)
+  const showShips = active.has(SHIPYARD_LAYER_SHIPS)
   const flow = getProcessFlowById(flowId)
   const alerts = normalizeShipyardAlerts({ chainedPendingRows, compliancePendingAlerts })
   const counts = countAlertsByBuildingAndOperator({ alerts, roles })
+  const shipsLayer = showShips ? buildShipyardShipsLayer(activeShipRows) : null
 
   const buildings = SHIPYARD_BUILDINGS.map((b) => {
-    const base = { id: b.id, label: b.label, route: b.route, moduleIds: b.moduleIds, roleKeys: b.roleKeys }
+    const base = {
+      id: b.id,
+      label: b.label,
+      dependencyType: b.dependencyType,
+      planned: Boolean(b.planned),
+      coords: b.coords || null,
+      route: b.route,
+      moduleIds: b.moduleIds,
+      roleKeys: b.roleKeys,
+    }
     return showAlerts ? { ...base, ...counts[b.id] } : base
   })
   const steps = (flow?.steps || []).map((s) =>
@@ -114,6 +169,12 @@ export function buildLayeredShipyardView({
     layers: SHIPYARD_MAP_LAYERS.map((l) => ({ ...l, active: active.has(l.id) })),
     flow: flow ? { flowId: flow.flowId, title: flow.title, workOrder: flow.workOrder, steps, edges: buildProcessFlowEdges(flow) } : null,
     buildings,
-    summary: { totalAlerts: showAlerts ? alerts.length : null, totalBuildings: buildings.length, totalSteps: steps.length },
+    ships: shipsLayer,
+    summary: {
+      totalAlerts: showAlerts ? alerts.length : null,
+      totalShips: showShips ? shipsLayer.counts.total : null,
+      totalBuildings: buildings.length,
+      totalSteps: steps.length,
+    },
   }
 }

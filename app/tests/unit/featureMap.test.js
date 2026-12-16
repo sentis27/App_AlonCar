@@ -62,12 +62,12 @@ describe('sgai-core Etapa 3: Feature Map y data-testid en canónicos Core', () =
     expect(clean.errors).toEqual([])
   })
 
-  it('checkFeatureMapIntegrity valida paridad 1:1 (12 módulos, 42 submódulos, >=30 testids) en el repo real', async () => {
+  it('checkFeatureMapIntegrity valida paridad 1:1 (12 módulos, 43 submódulos, >=30 testids) en el repo real', async () => {
     const cfg = loadHygieneConfig(ROOT_DIR)
     const res = await checkFeatureMapIntegrity(ROOT_DIR, cfg)
     expect(res.errors).toEqual([])
     expect(res.moduleCount).toBe(12)
-    expect(res.submoduleCount).toBe(42)
+    expect(res.submoduleCount).toBe(43)
     expect(res.testIdCount).toBeGreaterThanOrEqual(30)
   })
 
