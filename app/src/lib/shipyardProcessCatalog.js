@@ -42,7 +42,7 @@ const step = (n, buildingId, o) => ({ step: n, buildingId, outsideSystem: false,
 export const SHIPYARD_PROCESS_FLOWS = [
   {
     flowId: 'TOBERA_FABRICAR',
-    title: 'Prueba Uno — Fabricación de Tobera',
+    title: 'Fabricar Tobera',
     keywords: ['tobera', 'prueba uno', 'nuevo trabajo', 'recorrido', 'fabricar'],
     workOrder: 'Astillero — TOBERA FABRICAR',
     purchaseMode: 'DIRECT',
@@ -115,7 +115,13 @@ export const SHIPYARD_PROCESS_FLOWS = [
 ]
 
 export function listProcessFlows() {
-  return SHIPYARD_PROCESS_FLOWS.map(({ flowId, title, keywords }) => ({ flowId, title, keywords }))
+  return SHIPYARD_PROCESS_FLOWS.map(({ flowId, title, keywords, steps = [] }) => ({
+    flowId,
+    title,
+    keywords,
+    stepsCount: steps.length,
+    traceable: steps.length > 0,
+  }))
 }
 
 export function getProcessFlowById(flowId) {

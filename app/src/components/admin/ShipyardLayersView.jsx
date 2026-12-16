@@ -22,13 +22,15 @@ function findAdjacentStepIndex(steps, currentIndex, direction, viewMode) {
   return null
 }
 
-export default function ShipyardLayersView({ onOpenClassic }) {
+export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = null }) {
   const [activeLayers, setActiveLayers] = useState([SHIPYARD_LAYER_BASE])
+  const [flowId, setFlowId] = useState(tracedFlowRequest?.flowId || 'TOBERA_FABRICAR')
   const [snapshot, setSnapshot] = useState(null)
   const [selectedBuildingId, setSelectedBuildingId] = useState('')
-  const [flowStepIndex, setFlowStepIndex] = useState(null)
+  const [flowStepIndex, setFlowStepIndex] = useState(() => (tracedFlowRequest?.flowId ? 0 : null))
   const [isPlaying, setIsPlaying] = useState(false)
   const [viewMode, setViewMode] = useState('before')
+  const [tracedFromAi, setTracedFromAi] = useState(Boolean(tracedFlowRequest?.flowId))
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -37,22 +39,31 @@ export default function ShipyardLayersView({ onOpenClassic }) {
   const flowSteps = useMemo(() => flow?.steps || [], [flow])
   const activeStep = flowStepIndex !== null ? flowSteps[flowStepIndex] || null : null
 
-  const loadSnapshot = useCallback(async (layersToLoad) => {
+  const loadSnapshot = useCallback(async (layersToLoad, targetFlowId = flowId) => {
     setLoading(true)
     setErrorMsg('')
     try {
-      const data = await fetchShipyardLayeredSnapshotService({ activeLayers: layersToLoad })
+      const data = await fetchShipyardLayeredSnapshotService({ activeLayers: layersToLoad, flowId: targetFlowId })
       setSnapshot(data)
     } catch (err) {
       setErrorMsg(err?.message || 'No se pudo cargar el plano por capas del astillero.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [flowId])
 
   useEffect(() => {
-    loadSnapshot(activeLayers)
-  }, [activeLayers, loadSnapshot])
+    loadSnapshot(activeLayers, flowId)
+  }, [activeLayers, flowId, loadSnapshot])
+
+  useEffect(() => {
+    if (!tracedFlowRequest?.nonce) return
+    if (tracedFlowRequest.flowId) setFlowId(tracedFlowRequest.flowId)
+    setSelectedBuildingId('')
+    setIsPlaying(false)
+    setFlowStepIndex(0)
+    setTracedFromAi(true)
+  }, [tracedFlowRequest?.nonce, tracedFlowRequest?.flowId])
 
   useEffect(() => {
     if (!isPlaying || flowSteps.length === 0) return undefined
@@ -113,6 +124,7 @@ export default function ShipyardLayersView({ onOpenClassic }) {
   function handleResetFlow() {
     setIsPlaying(false)
     setFlowStepIndex(null)
+    setTracedFromAi(false)
   }
 
   const selectedBuilding = useMemo(
@@ -127,8 +139,13 @@ export default function ShipyardLayersView({ onOpenClassic }) {
           <div className="flex items-center gap-2.5">
             <MapIcon className="w-5 h-5 text-cyan-400" />
             <div>
-              <h2 className="text-sm font-black text-white uppercase tracking-wide">
-                Plano del Astillero por Capas
+              <h2 className="text-sm font-black text-white uppercase tracking-wide flex items-center gap-2 flex-wrap">
+                <span>Plano del Astillero por Capas</span>
+                {tracedFromAi && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-500/40 text-emerald-300">
+                    Trazado desde Motor de IA
+                  </span>
+                )}
               </h2>
               <p className="text-[11px] text-slate-400">
                 Vista Simple de edificios. Encendé o apagá capas arriba sin perder el plano limpio.

@@ -18,6 +18,7 @@ import { listVoiceTabulatorContexts } from '../lib/voiceTabulator/voiceTabulator
 import { getTodayArIso } from '../lib/dateTimeCanonical'
 import AiProviderConfigCard from './admin/ai/AiProviderConfigCard.jsx'
 import AiPromptsVersionCard from './admin/ai/AiPromptsVersionCard.jsx'
+import AiProcessFlowCard from './admin/ai/AiProcessFlowCard.jsx'
 import AiSandboxAndLogsSection from './admin/ai/AiSandboxAndLogsSection.jsx'
 
 const SAMPLE_HORAS =
@@ -27,7 +28,7 @@ const SAMPLE_HORAS =
  * Tablero de Gobernanza IA: proveedor compartido, contextos de dictado por voz,
  * prompts versionados, sandbox multi-contexto y auditoría. Solo desde /admin.
  */
-export default function AiGovernancePanel() {
+export default function AiGovernancePanel({ onTraceFlowInMap }) {
   const [config, setConfig] = useState(() => loadAiProviderConfig())
   const [showKey, setShowKey] = useState(false)
   const [savingConfig, setSavingConfig] = useState(false)
@@ -167,6 +168,8 @@ export default function AiGovernancePanel() {
           {msg.text}
         </div>
       )}
+
+      <AiProcessFlowCard onTraceFlowInMap={onTraceFlowInMap} />
 
       <AiProviderConfigCard
         config={config}

@@ -14,7 +14,7 @@ import ShipyardLayersView from './ShipyardLayersView.jsx'
 import ShipyardMapCanvas from './ShipyardMapCanvas.jsx'
 import ShipyardNodeInspector from './ShipyardNodeInspector.jsx'
 
-export default function ShipyardVisualMapPanel() {
+export default function ShipyardVisualMapPanel({ tracedFlowRequest = null }) {
   const { profile, user } = useAuth()
   const [viewMode, setViewMode] = useState('layers')
   const [boardData, setBoardData] = useState({ roles: [], tasks: [], pendingRows: [], completedRows: [] })
@@ -95,8 +95,17 @@ export default function ShipyardVisualMapPanel() {
     }
   }
 
+  useEffect(() => {
+    if (tracedFlowRequest?.nonce) setViewMode('layers')
+  }, [tracedFlowRequest?.nonce])
+
   if (viewMode === 'layers') {
-    return <ShipyardLayersView onOpenClassic={() => setViewMode('classic')} />
+    return (
+      <ShipyardLayersView
+        tracedFlowRequest={tracedFlowRequest}
+        onOpenClassic={() => setViewMode('classic')}
+      />
+    )
   }
 
   return (

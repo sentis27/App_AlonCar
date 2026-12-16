@@ -32,6 +32,13 @@ export default function AdminDashboard() {
   const { activeTab, setActiveTab, activeSubmodule } = useModuleTab('admin')
   const [rolesCount, setRolesCount] = useState(0)
   const [alertsView, setAlertsView] = useState('bandeja')
+  const [tracedFlowRequest, setTracedFlowRequest] = useState(null)
+
+  const handleTraceFlowInMap = (flowId) => {
+    setTracedFlowRequest({ flowId, nonce: Date.now() })
+    setAlertsView('mapa')
+    setActiveTab('alertas')
+  }
 
   // Radar Operativo y Contadores de Alertas en Vivo
   const [alertSummary, setAlertSummary] = useState({
@@ -178,7 +185,7 @@ export default function AdminDashboard() {
             </button>
           </div>
           {alertsView === 'mapa' ? (
-            <ShipyardVisualMapPanel />
+            <ShipyardVisualMapPanel tracedFlowRequest={tracedFlowRequest} />
           ) : (
             <div className="space-y-6">
               <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
@@ -189,7 +196,7 @@ export default function AdminDashboard() {
         </div>
       )}
       {activeTab === 'integraciones' && <AdminWhatsappIntegrationsPanel />}
-      {activeTab === 'ia' && <AiGovernancePanel />}
+      {activeTab === 'ia' && <AiGovernancePanel onTraceFlowInMap={handleTraceFlowInMap} />}
       {activeTab === 'compras' && <ComprasSettingsPanel />}
       {activeTab === 'rubros' && <TradesManagementPanel />}
       {activeTab === 'auditoria' && <AdminAuditLedger />}
