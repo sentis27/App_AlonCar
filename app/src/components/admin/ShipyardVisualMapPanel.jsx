@@ -3,18 +3,20 @@
  * Vista gerencial: Mapa Visual Minimalista del Astillero (Etapa 4 PLAN-005).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Layers, RefreshCw, Search } from 'lucide-react'
+import { ArrowLeft, Layers, RefreshCw, Search } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { buildShipyardMapGraph, filterShipyardMap } from '../../lib/shipyardMapRules.js'
 import {
   completeChainedTaskService,
   loadChainedTasksBoardService,
 } from '../../services/chainedTasksAlertsService.js'
+import ShipyardLayersView from './ShipyardLayersView.jsx'
 import ShipyardMapCanvas from './ShipyardMapCanvas.jsx'
 import ShipyardNodeInspector from './ShipyardNodeInspector.jsx'
 
 export default function ShipyardVisualMapPanel() {
   const { profile, user } = useAuth()
+  const [viewMode, setViewMode] = useState('layers')
   const [boardData, setBoardData] = useState({ roles: [], tasks: [], pendingRows: [], completedRows: [] })
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
@@ -45,8 +47,8 @@ export default function ShipyardVisualMapPanel() {
   }, [])
 
   useEffect(() => {
-    loadMapData()
-  }, [loadMapData])
+    if (viewMode === 'classic') loadMapData()
+  }, [viewMode, loadMapData])
 
   const graph = useMemo(
     () =>
@@ -93,12 +95,24 @@ export default function ShipyardVisualMapPanel() {
     }
   }
 
+  if (viewMode === 'layers') {
+    return <ShipyardLayersView onOpenClassic={() => setViewMode('classic')} />
+  }
+
   return (
     <div className="space-y-4">
       {/* Cabecera y KPIs minimalistas */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('layers')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-950/30 hover:bg-cyan-900/40 px-2.5 py-1.5 text-xs font-bold text-cyan-200"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Plano por Capas
+            </button>
             <Layers className="w-5 h-5 text-cyan-400" />
             <div>
               <h2 className="text-sm font-black text-white uppercase tracking-wide">
