@@ -1,20 +1,15 @@
 /**
  * ShipyardFlowPlayer.jsx
- * Reproductor paso a paso del recorrido de información sobre la Vista Simple (PLAN-006 · 1.4).
- * Soporta Play/Pausa/Anterior/Siguiente, detalle de posta actual y modo Antes/Después.
+ * Reproductor paso a paso del recorrido de información sobre la Vista Simple (PLAN-006/008).
+ * Incluye selector de proceso (con modo Sin proceso), modal Ver Documento y modo Antes/Después.
  */
+import { useState } from 'react'
 import {
-  AlertTriangle,
-  ArrowRight,
-  Building2,
-  Pause,
-  Play,
-  RotateCcw,
-  SkipBack,
-  SkipForward,
-  Sparkles,
-  XCircle,
+  AlertTriangle, ArrowRight, Building2, FileText, Pause, Play,
+  RotateCcw, SkipBack, SkipForward, Sparkles, XCircle,
 } from 'lucide-react'
+import { SHIPYARD_NO_FLOW_ID } from '../../lib/shipyardProcessCatalog.js'
+import ShipyardFlowDocumentModal from './ShipyardFlowDocumentModal.jsx'
 
 function getBuildingLabel(buildings, buildingId) {
   return buildings.find((b) => b.id === buildingId)?.label || buildingId
@@ -22,10 +17,13 @@ function getBuildingLabel(buildings, buildingId) {
 
 export default function ShipyardFlowPlayer({
   flow,
+  flowId = SHIPYARD_NO_FLOW_ID,
+  availableFlows = [],
   buildings = [],
   activeStepIndex = null,
   isPlaying = false,
   viewMode = 'before',
+  onSelectFlow,
   onTogglePlay,
   onPrev,
   onNext,
@@ -33,98 +31,133 @@ export default function ShipyardFlowPlayer({
   onReset,
   onChangeMode,
 }) {
+  const [isDocOpen, setIsDocOpen] = useState(false)
   const steps = flow?.steps || []
-  if (!flow || steps.length === 0) return null
+  const hasFlow = Boolean(flow && steps.length > 0)
 
   const isAfter = viewMode === 'after'
-  const isActive = activeStepIndex !== null && activeStepIndex >= 0 && activeStepIndex < steps.length
+  const isActive = hasFlow && activeStepIndex !== null && activeStepIndex >= 0 && activeStepIndex < steps.length
   const currentStep = isActive ? steps[activeStepIndex] : null
   const eliminatedCount = steps.filter((s) => s.eliminatedInFuture).length
 
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[10px] font-black uppercase tracking-wider text-cyan-400">
-              Recorrido paso a paso
+              Proceso en el plano
             </span>
-            <span className="rounded-md border border-slate-700 bg-slate-950/80 px-2 py-0.5 text-[10px] font-bold text-slate-300">
-              {flow.workOrder}
-            </span>
+            {hasFlow && flow.workOrder && (
+              <span className="rounded-md border border-slate-700 bg-slate-950/80 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+                {flow.workOrder}
+              </span>
+            )}
           </div>
-          <h3 className="text-xs sm:text-sm font-black text-white mt-0.5 truncate">{flow.title}</h3>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Modo Antes o Después"
-            className="inline-flex rounded-xl border border-slate-700 bg-slate-950/80 p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => onChangeMode?.('before')}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
-                !isAfter ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
-              }`}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Seleccionar proceso"
+              value={flowId || SHIPYARD_NO_FLOW_ID}
+              onChange={(e) => onSelectFlow?.(e.target.value)}
+              className="max-w-full sm:max-w-xs rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-extrabold text-white focus:border-cyan-400 focus:outline-none"
             >
-              Hoy (Antes)
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeMode?.('after')}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
-                isAfter ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Sparkles className="w-3 h-3" />
-              Con Sistema ({eliminatedCount} menos)
-            </button>
-          </div>
-
-          <div className="inline-flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onPrev}
-              disabled={!isActive || activeStepIndex === 0}
-              title="Posta anterior"
-              className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 p-1.5 text-slate-200 disabled:opacity-40"
-            >
-              <SkipBack className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/50 bg-cyan-950/50 hover:bg-cyan-900/50 px-3 py-1.5 text-xs font-extrabold text-cyan-200"
-            >
-              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {isPlaying ? 'Pausar' : isActive ? 'Reproducir' : 'Iniciar recorrido'}
-            </button>
-            <button
-              type="button"
-              onClick={onNext}
-              disabled={isActive && activeStepIndex >= steps.length - 1}
-              title="Posta siguiente"
-              className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 p-1.5 text-slate-200 disabled:opacity-40"
-            >
-              <SkipForward className="w-3.5 h-3.5" />
-            </button>
-            {isActive && (
+              <option value={SHIPYARD_NO_FLOW_ID}>Sin proceso (Vista limpia)</option>
+              {availableFlows.map((item) => (
+                <option key={item.flowId} value={item.flowId}>
+                  {item.title} ({item.stepsCount} postas)
+                </option>
+              ))}
+            </select>
+            {hasFlow && (
               <button
                 type="button"
-                onClick={onReset}
-                title="Reiniciar / Cerrar recorrido"
-                className="rounded-xl border border-slate-700 bg-slate-950/70 hover:bg-slate-800 p-1.5 text-slate-400 hover:text-slate-200"
+                onClick={() => setIsDocOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-950/40 hover:bg-cyan-900/50 px-3 py-1.5 text-xs font-extrabold text-cyan-200 transition"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <FileText className="w-3.5 h-3.5" />
+                Ver Documento
               </button>
             )}
           </div>
         </div>
+
+        {hasFlow && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Modo Antes o Después"
+              className="inline-flex rounded-xl border border-slate-700 bg-slate-950/80 p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => onChangeMode?.('before')}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  !isAfter ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Hoy (Antes)
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeMode?.('after')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  isAfter ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Sparkles className="w-3 h-3" />
+                Con Sistema ({eliminatedCount} menos)
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={onPrev}
+                disabled={!isActive || activeStepIndex === 0}
+                title="Posta anterior"
+                className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 p-1.5 text-slate-200 disabled:opacity-40"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onTogglePlay}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/50 bg-cyan-950/50 hover:bg-cyan-900/50 px-3 py-1.5 text-xs font-extrabold text-cyan-200"
+              >
+                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {isPlaying ? 'Pausar' : isActive ? 'Reproducir' : 'Iniciar recorrido'}
+              </button>
+              <button
+                type="button"
+                onClick={onNext}
+                disabled={isActive && activeStepIndex >= steps.length - 1}
+                title="Posta siguiente"
+                className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 p-1.5 text-slate-200 disabled:opacity-40"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+              </button>
+              {isActive && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  title="Reiniciar / Cerrar recorrido"
+                  className="rounded-xl border border-slate-700 bg-slate-950/70 hover:bg-slate-800 p-1.5 text-slate-400 hover:text-slate-200"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+      {!hasFlow ? (
+        <p className="text-[11px] text-slate-400">
+          Sin proceso seleccionado: vista limpia del astillero activa. Elegí un proceso en el desplegable para trazar sus postas o abrir su documento.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
         {steps.map((step, index) => {
           const selected = index === activeStepIndex
           const eliminated = isAfter && step.eliminatedInFuture
@@ -247,6 +280,17 @@ export default function ShipyardFlowPlayer({
           )}
         </div>
       )}
+        </>
+      )}
+
+      <ShipyardFlowDocumentModal
+        isOpen={isDocOpen}
+        flow={flow}
+        buildings={buildings}
+        viewMode={viewMode}
+        onClose={() => setIsDocOpen(false)}
+        onSelectStep={onSelectStep}
+      />
     </div>
   )
 }

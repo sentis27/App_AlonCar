@@ -6,10 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { EyeOff, Map as MapIcon, Network, RefreshCw } from 'lucide-react'
 import {
-  SHIPYARD_LAYER_ALERTS,
-  SHIPYARD_LAYER_BASE,
-  SHIPYARD_LAYER_SHIPS,
-  SHIPYARD_NO_FLOW_ID,
+  SHIPYARD_LAYER_ALERTS, SHIPYARD_LAYER_BASE, SHIPYARD_LAYER_SHIPS, SHIPYARD_NO_FLOW_ID,
 } from '../../lib/shipyardProcessCatalog.js'
 import { fetchShipyardLayeredSnapshotService } from '../../services/shipyardMapService.js'
 import ShipyardBuildingDetail from './ShipyardBuildingDetail.jsx'
@@ -155,22 +152,25 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
     setTracedFromAi(false)
   }
 
-  function handleToggleCleanView() {
+  function handleSelectFlow(nextFlowId) {
+    const target = nextFlowId || SHIPYARD_NO_FLOW_ID
     setIsPlaying(false)
     setFlowStepIndex(null)
     setTracedFromAi(false)
-    if (isCleanView) {
-      setFlowId(lastActiveFlowId || 'TOBERA_FABRICAR')
-    } else {
+    if (target === SHIPYARD_NO_FLOW_ID) {
       if (flowId && flowId !== SHIPYARD_NO_FLOW_ID) setLastActiveFlowId(flowId)
       setFlowId(SHIPYARD_NO_FLOW_ID)
+      return
     }
+    setLastActiveFlowId(target)
+    setFlowId(target)
   }
 
-  const selectedBuilding = useMemo(
-    () => (snapshot?.buildings || []).find((b) => b.id === selectedBuildingId) || null,
-    [snapshot, selectedBuildingId]
-  )
+  function handleToggleCleanView() {
+    handleSelectFlow(isCleanView ? (lastActiveFlowId || 'TOBERA_FABRICAR') : SHIPYARD_NO_FLOW_ID)
+  }
+
+  const selectedBuilding = useMemo(() => (snapshot?.buildings || []).find((b) => b.id === selectedBuildingId) || null, [snapshot, selectedBuildingId])
 
   return (
     <div className="space-y-4">
@@ -263,10 +263,13 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
         <>
           <ShipyardFlowPlayer
             flow={flow}
+            flowId={flowId}
+            availableFlows={snapshot?.availableFlows || []}
             buildings={snapshot?.buildings || []}
             activeStepIndex={flowStepIndex}
             isPlaying={isPlaying}
             viewMode={viewMode}
+            onSelectFlow={handleSelectFlow}
             onTogglePlay={handleTogglePlay}
             onPrev={handlePrevStep}
             onNext={handleNextStep}
