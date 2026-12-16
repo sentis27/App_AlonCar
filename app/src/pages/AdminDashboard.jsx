@@ -19,6 +19,7 @@ import AdminRolesMatrixPanel from '../components/admin/AdminRolesMatrixPanel.jsx
 import AdminMacroPanel from '../components/admin/AdminMacroPanel.jsx'
 import AdminMaterialPricingPolicyCard from '../components/admin/AdminMaterialPricingPolicyCard.jsx'
 import AdminAlertsCompliancePanel from '../components/admin/AdminAlertsCompliancePanel.jsx'
+import ShipyardVisualMapPanel from '../components/admin/ShipyardVisualMapPanel.jsx'
 import AdminWhatsappIntegrationsPanel from '../components/admin/AdminWhatsappIntegrationsPanel.jsx'
 import AdminWorkflowTriggersMatrixPanel from '../components/admin/AdminWorkflowTriggersMatrixPanel.jsx'
 import AiGovernancePanel from '../components/AiGovernancePanel.jsx'
@@ -30,6 +31,7 @@ export default function AdminDashboard() {
   const { profile, user } = useAuth()
   const { activeTab, setActiveTab, activeSubmodule } = useModuleTab('admin')
   const [rolesCount, setRolesCount] = useState(0)
+  const [alertsView, setAlertsView] = useState('bandeja')
 
   // Radar Operativo y Contadores de Alertas en Vivo
   const [alertSummary, setAlertSummary] = useState({
@@ -150,10 +152,40 @@ export default function AdminDashboard() {
         </div>
       )}
       {activeTab === 'alertas' && (
-        <div className="space-y-6">
-          <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
-          <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />
-          <AdminWorkflowTriggersMatrixPanel />
+        <div className="space-y-4">
+          <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/80 p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setAlertsView('bandeja')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                alertsView === 'bandeja'
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Bandeja de Alertas & Pendientes
+            </button>
+            <button
+              type="button"
+              onClick={() => setAlertsView('mapa')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                alertsView === 'mapa'
+                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Mapa Visual del Astillero
+            </button>
+          </div>
+          {alertsView === 'mapa' ? (
+            <ShipyardVisualMapPanel />
+          ) : (
+            <div className="space-y-6">
+              <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
+              <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />
+              <AdminWorkflowTriggersMatrixPanel />
+            </div>
+          )}
         </div>
       )}
       {activeTab === 'integraciones' && <AdminWhatsappIntegrationsPanel />}
