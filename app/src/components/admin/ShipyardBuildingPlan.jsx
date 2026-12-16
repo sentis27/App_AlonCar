@@ -5,7 +5,7 @@
  * zonas futuras previstas, pines, flechas curvas de postas y HUD flotante.
  */
 import { Bell, Compass, Layers, Ship } from 'lucide-react'
-import { SHIPYARD_SHIP_ZONES } from '../../lib/shipyardProcessCatalog.js'
+import { SHIPYARD_LAYER_ALERTS, SHIPYARD_LAYER_SHIPS, SHIPYARD_SHIP_ZONES } from '../../lib/shipyardProcessCatalog.js'
 import ShipyardIsoBuildings from './ShipyardIsoBuildings.jsx'
 import ShipyardIsoShips from './ShipyardIsoShips.jsx'
 import ShipyardIsoTerrain from './ShipyardIsoTerrain.jsx'
@@ -28,6 +28,7 @@ export default function ShipyardBuildingPlan({
   viewMode = 'before',
   onSelectBuilding,
   onSelectShipZone,
+  onToggleLayer,
 }) {
   if (buildings.length === 0) {
     return (
@@ -105,29 +106,54 @@ export default function ShipyardBuildingPlan({
         </svg>
       </div>
 
-      {/* HUD flotante inferior (leyenda compacta) */}
-      <div className="sm:absolute sm:bottom-3 sm:right-3 z-10 flex flex-wrap items-center gap-3 px-3 py-1.5 bg-slate-950/85 sm:bg-slate-900/85 backdrop-blur-md border-t sm:border border-slate-800 sm:rounded-xl text-[10px] text-slate-300">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-slate-800 border border-cyan-400 inline-block" />
-          Operativo
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-slate-900 border border-dashed border-slate-500 inline-block" />
-          Previsto
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block" />
-          Posta activa
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
-          Alertas / Eliminado
-        </span>
-        {showShips && (
+      {/* HUD flotante inferior (leyenda + accesos rápidos de capa) */}
+      <div className="sm:absolute sm:bottom-3 sm:left-3 sm:right-3 z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-950/90 sm:bg-slate-900/85 backdrop-blur-md border-t sm:border border-slate-800 sm:rounded-xl text-[10px] text-slate-300">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-sky-900 border border-dashed border-sky-400 inline-block" />
-            Buques / Aldana
+            <span className="w-2.5 h-2.5 rounded-sm bg-slate-800 border border-cyan-400 inline-block" />
+            Operativo
           </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-slate-900 border border-dashed border-slate-500 inline-block" />
+            Previsto
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block" />
+            Posta activa
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
+            Alertas / Eliminado
+          </span>
+        </div>
+
+        {onToggleLayer && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onToggleLayer(SHIPYARD_LAYER_SHIPS)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10px] font-extrabold transition ${
+                showShips
+                  ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
+                  : 'border-slate-700 bg-slate-950/80 text-slate-300 hover:border-sky-500/50 hover:text-white'
+              }`}
+            >
+              <Ship className="w-3 h-3 text-sky-400" />
+              Vista de Barcos: {showShips ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleLayer(SHIPYARD_LAYER_ALERTS)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10px] font-extrabold transition ${
+                showAlerts
+                  ? 'border-rose-400/70 bg-rose-500/20 text-rose-200'
+                  : 'border-slate-700 bg-slate-950/80 text-slate-300 hover:border-rose-500/50 hover:text-white'
+              }`}
+            >
+              <Bell className="w-3 h-3 text-rose-400" />
+              Alertas: {showAlerts ? 'ON' : 'OFF'}
+            </button>
+          </div>
         )}
       </div>
     </div>

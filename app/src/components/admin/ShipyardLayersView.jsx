@@ -250,6 +250,7 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
             viewMode={viewMode}
             onSelectBuilding={handleSelectBuilding}
             onSelectShipZone={handleSelectShipZone}
+            onToggleLayer={handleToggleLayer}
           />
         </>
       )}

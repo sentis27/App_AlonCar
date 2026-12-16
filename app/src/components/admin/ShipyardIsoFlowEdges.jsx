@@ -1,12 +1,13 @@
 /**
  * ShipyardIsoFlowEdges.jsx
- * Flechas curvas SVG con etiquetas de posta entre edificios del plano isométrico (PLAN-007 · 1.3).
+ * Flechas curvas SVG elevadas por encima de los edificios con etiquetas de posta (PLAN-007).
  */
 
-function getBuildingCenter(b) {
+function getPinAnchor(b) {
   const c = b?.coords
   if (!c) return null
-  return { x: c.x + c.w / 2, y: c.y + c.h / 2 }
+  const wallH = b.planned ? 14 : 20
+  return { x: c.x + c.w / 2, y: c.y + c.h / 2 - wallH - 12 }
 }
 
 function buildCurvedEdge(fromPt, toPt, index) {
@@ -15,9 +16,9 @@ function buildCurvedEdge(fromPt, toPt, index) {
   const len = Math.hypot(dx, dy) || 1
   const nx = -dy / len
   const ny = dx / len
-  const bend = (index % 2 === 0 ? 1 : -1) * Math.min(34, Math.max(18, len * 0.16))
+  const bend = (index % 2 === 0 ? -1 : 1) * Math.min(38, Math.max(22, len * 0.18))
   const qx = (fromPt.x + toPt.x) / 2 + nx * bend
-  const qy = (fromPt.y + toPt.y) / 2 + ny * bend
+  const qy = (fromPt.y + toPt.y) / 2 + ny * bend - 12
   const midX = 0.25 * fromPt.x + 0.5 * qx + 0.25 * toPt.x
   const midY = 0.25 * fromPt.y + 0.5 * qy + 0.25 * toPt.y
   return {
@@ -39,8 +40,8 @@ export default function ShipyardIsoFlowEdges({
     .slice(1)
     .map((toStep, idx) => {
       const fromStep = flowSteps[idx]
-      const fromPt = getBuildingCenter(buildingMap.get(fromStep.buildingId))
-      const toPt = getBuildingCenter(buildingMap.get(toStep.buildingId))
+      const fromPt = getPinAnchor(buildingMap.get(fromStep.buildingId))
+      const toPt = getPinAnchor(buildingMap.get(toStep.buildingId))
       if (!fromPt || !toPt) return null
       const geom = buildCurvedEdge(fromPt, toPt, idx)
       const eliminated =
@@ -75,12 +76,12 @@ export default function ShipyardIsoFlowEdges({
           ? 'url(#iso-arrow-active)'
           : 'url(#iso-arrow-muted)'
         return (
-          <g key={edge.id} opacity={edge.eliminated ? 0.22 : edge.isCurrentEdge ? 1 : 0.72}>
+          <g key={edge.id} opacity={edge.eliminated ? 0.22 : edge.isCurrentEdge ? 1 : 0.78}>
             <path
               d={edge.d}
               fill="none"
               stroke={stroke}
-              strokeWidth={edge.isCurrentEdge ? 3 : 1.75}
+              strokeWidth={edge.isCurrentEdge ? 2.8 : 1.65}
               strokeDasharray={edge.eliminated || !edge.isCurrentEdge ? '5 4' : undefined}
               markerEnd={marker}
               filter={edge.isCurrentEdge ? 'url(#iso-glow)' : undefined}
@@ -91,9 +92,9 @@ export default function ShipyardIsoFlowEdges({
               width="32"
               height="18"
               rx="9"
-              fill={edge.isCurrentEdge ? '#083344' : '#0f172a'}
+              fill={edge.isCurrentEdge ? '#083344' : '#0b1320'}
               stroke={stroke}
-              strokeWidth="1.1"
+              strokeWidth="1.15"
             />
             <text
               x={edge.midX}

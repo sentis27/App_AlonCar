@@ -82,14 +82,13 @@ export default function ShipyardIsoShips({ shipsLayer = null, onSelectShipZone }
             {zone.external && (
               <>
                 <line
-                  x1="-48"
-                  y1={h / 2}
-                  x2="-4"
-                  y2={h / 2}
+                  x1={w - 16}
+                  y1="0"
+                  x2={w + 20}
+                  y2="-24"
                   stroke="#22d3ee"
-                  strokeWidth="1.6"
+                  strokeWidth="1.5"
                   strokeDasharray="4 3"
-                  markerEnd="url(#iso-arrow-active)"
                 />
                 <text x="12" y="18" fill="#67e8f9" fontSize="9.5" fontWeight="900" letterSpacing="0.7">
                   PUERTO ALDANA

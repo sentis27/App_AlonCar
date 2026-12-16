@@ -18,9 +18,9 @@ export const SHIPYARD_SHIP_ZONES = {
 
 /** Zonas acuáticas/operativas del plano isométrico (viewBox 1000x600). */
 export const SHIPYARD_MAP_ZONES = [
-  { id: SHIPYARD_SHIP_ZONES.MUELLE, label: 'Muelle', external: false, coords: { x: 140, y: 410, w: 220, h: 90 } },
-  { id: SHIPYARD_SHIP_ZONES.VARADERO, label: 'Varadero', external: false, coords: { x: 430, y: 360, w: 230, h: 110 } },
-  { id: SHIPYARD_SHIP_ZONES.ALDANA, label: 'Puerto Aldana (Río abajo)', external: true, coords: { x: 780, y: 470, w: 180, h: 80 } },
+  { id: SHIPYARD_SHIP_ZONES.MUELLE, label: 'Muelle', external: false, coords: { x: 75, y: 372, w: 185, h: 86 } },
+  { id: SHIPYARD_SHIP_ZONES.VARADERO, label: 'Varadero', external: false, coords: { x: 280, y: 428, w: 195, h: 92 } },
+  { id: SHIPYARD_SHIP_ZONES.ALDANA, label: 'Puerto Aldana (Río abajo)', external: true, coords: { x: 18, y: 496, w: 210, h: 86 } },
 ]
 
 /** Capas tipo plano. Para sumar una capa nueva (costos, horas, stock) basta agregar una entrada. */
@@ -35,18 +35,18 @@ export const SHIPYARD_MAP_LAYERS = [
  * coordenadas (viewBox 1000x600), tipo de dependencia, módulos y puestos (`organization_roles.role_key`).
  */
 export const SHIPYARD_BUILDINGS = [
-  { id: 'ingreso_barcos', label: 'Ingreso / Aviso de Buques', dependencyType: 'operativo', planned: false, coords: { x: 110, y: 260, w: 130, h: 74 }, route: '/barcos', moduleIds: ['barcos'], roleKeys: ['DIRECCION_OPERACIONES', 'JEFE_OBRA_MARTIN_OBREGOZO'] },
-  { id: 'panol', label: 'Pañol', dependencyType: 'abastecimiento', planned: false, coords: { x: 265, y: 205, w: 120, h: 70 }, route: '/panol', moduleIds: ['panol'], roleKeys: ['PA_OLERO', 'SUPERVISION_OBRA'] },
-  { id: 'compras', label: 'Compras', dependencyType: 'abastecimiento', planned: false, coords: { x: 415, y: 155, w: 120, h: 70 }, route: '/compras', moduleIds: ['compras'], roleKeys: ['SUPERVISOR_COMPRAS', 'OPERARIO_COMPRAS'] },
-  { id: 'ots_taller', label: 'OTs y Oficina Técnica', dependencyType: 'tecnica', planned: false, coords: { x: 430, y: 255, w: 145, h: 74 }, route: '/ots', moduleIds: ['ots'], roleKeys: ['OFICINA_TECNICA', 'JEFE_OBRA_OMAR'] },
-  { id: 'control_gastos', label: 'Control de Gastos', dependencyType: 'administracion', planned: false, coords: { x: 585, y: 150, w: 130, h: 70 }, route: '/control-gastos', moduleIds: ['control-gastos', 'control_gastos'], roleKeys: ['ADMIN_GENERAL'] },
-  { id: 'terceros', label: 'Terceros', dependencyType: 'administracion', planned: false, coords: { x: 610, y: 245, w: 120, h: 70 }, route: '/terceros', moduleIds: ['terceros', 'personal'], roleKeys: ['LIQUIDACION_SUELDOS'] },
-  { id: 'horas', label: 'Horas y Reloj', dependencyType: 'operativo', planned: false, coords: { x: 260, y: 305, w: 120, h: 70 }, route: '/horas', moduleIds: ['horas'], roleKeys: ['ENCARGADA_HORAS_RELOJ'] },
-  { id: 'tesoreria', label: 'Tesorería', dependencyType: 'administracion', planned: false, coords: { x: 755, y: 205, w: 120, h: 70 }, route: '/tesoreria', moduleIds: ['tesoreria'], roleKeys: ['TESORERIA'] },
-  { id: 'gerencia', label: 'Resumen Gerencial', dependencyType: 'gerencia', planned: false, coords: { x: 745, y: 105, w: 135, h: 72 }, route: '/resumen-gerencial', moduleIds: ['resumen-gerencial', 'admin'], roleKeys: [] },
-  { id: 'taller', label: 'Taller', dependencyType: 'operativo_futuro', planned: true, coords: { x: 565, y: 335, w: 120, h: 66 }, route: null, moduleIds: [], roleKeys: [] },
-  { id: 'maquinas', label: 'Máquinas', dependencyType: 'operativo_futuro', planned: true, coords: { x: 705, y: 315, w: 120, h: 66 }, route: null, moduleIds: [], roleKeys: [] },
-  { id: 'taller_soldadura', label: 'Taller de Soldadura', dependencyType: 'operativo_futuro', planned: true, coords: { x: 830, y: 300, w: 130, h: 66 }, route: null, moduleIds: [], roleKeys: [] },
+  { id: 'ingreso_barcos', label: 'Ingreso / Buques', dependencyType: 'operativo', planned: false, coords: { x: 255, y: 215, w: 110, h: 58 }, route: '/barcos', moduleIds: ['barcos'], roleKeys: ['DIRECCION_OPERACIONES', 'JEFE_OBRA_MARTIN_OBREGOZO'] },
+  { id: 'panol', label: 'Pañol', dependencyType: 'abastecimiento', planned: false, coords: { x: 460, y: 105, w: 112, h: 60 }, route: '/panol', moduleIds: ['panol'], roleKeys: ['PA_OLERO', 'SUPERVISION_OBRA'] },
+  { id: 'compras', label: 'Compras', dependencyType: 'abastecimiento', planned: false, coords: { x: 615, y: 215, w: 104, h: 56 }, route: '/compras', moduleIds: ['compras'], roleKeys: ['SUPERVISOR_COMPRAS', 'OPERARIO_COMPRAS'] },
+  { id: 'ots_taller', label: 'OTs y Of. Técnica', dependencyType: 'tecnica', planned: false, coords: { x: 430, y: 235, w: 114, h: 60 }, route: '/ots', moduleIds: ['ots'], roleKeys: ['OFICINA_TECNICA', 'JEFE_OBRA_OMAR'] },
+  { id: 'control_gastos', label: 'Control de Gastos', dependencyType: 'administracion', planned: false, coords: { x: 565, y: 315, w: 112, h: 58 }, route: '/control-gastos', moduleIds: ['control-gastos', 'control_gastos'], roleKeys: ['ADMIN_GENERAL'] },
+  { id: 'terceros', label: 'Terceros', dependencyType: 'administracion', planned: false, coords: { x: 735, y: 335, w: 106, h: 58 }, route: '/terceros', moduleIds: ['terceros', 'personal'], roleKeys: ['LIQUIDACION_SUELDOS'] },
+  { id: 'horas', label: 'Horas y Reloj', dependencyType: 'operativo', planned: false, coords: { x: 295, y: 325, w: 104, h: 56 }, route: '/horas', moduleIds: ['horas'], roleKeys: ['ENCARGADA_HORAS_RELOJ'] },
+  { id: 'tesoreria', label: 'Tesorería', dependencyType: 'administracion', planned: false, coords: { x: 780, y: 230, w: 106, h: 56 }, route: '/tesoreria', moduleIds: ['tesoreria'], roleKeys: ['TESORERIA'] },
+  { id: 'gerencia', label: 'Resumen Gerencial', dependencyType: 'gerencia', planned: false, coords: { x: 645, y: 120, w: 108, h: 58 }, route: '/resumen-gerencial', moduleIds: ['resumen-gerencial', 'admin'], roleKeys: [] },
+  { id: 'taller', label: 'Taller', dependencyType: 'operativo_futuro', planned: true, coords: { x: 515, y: 425, w: 96, h: 50 }, route: null, moduleIds: [], roleKeys: [] },
+  { id: 'maquinas', label: 'Máquinas', dependencyType: 'operativo_futuro', planned: true, coords: { x: 635, y: 445, w: 96, h: 50 }, route: null, moduleIds: [], roleKeys: [] },
+  { id: 'taller_soldadura', label: 'Taller de Soldadura', dependencyType: 'operativo_futuro', planned: true, coords: { x: 755, y: 410, w: 104, h: 50 }, route: null, moduleIds: [], roleKeys: [] },
 ]
 
 /** Alias legacy de `compliance_alerts.responsible_role` -> `organization_roles.role_key`. */
