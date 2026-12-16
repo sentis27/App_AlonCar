@@ -14,8 +14,6 @@ export default function RoleModuleStatusTooltip({ moduleDef, selection, onToggle
   const isPartial = selection.mode === 'partial'
   const children = Array.isArray(moduleDef?.children) ? moduleDef.children : []
   const enabledSet = new Set(selection.enabledChildIds || [])
-  const enabledItems = children.filter((c) => enabledSet.has(c.id))
-  const disabledItems = children.filter((c) => !enabledSet.has(c.id))
 
   function showTooltip() {
     const el = btnRef.current
@@ -88,28 +86,24 @@ export default function RoleModuleStatusTooltip({ moduleDef, selection, onToggle
               <span>{isFull ? 'Habilitado' : 'Bloqueado'}</span>
             </div>
           ) : (
-            <div className="space-y-2 text-[10px]">
-              {enabledItems.length > 0 && (
-                <div>
-                  <div className="font-bold text-emerald-400 mb-0.5">✓ Habilitados:</div>
-                  <ul className="space-y-0.5 pl-2.5 text-slate-200">
-                    {enabledItems.map((c) => (
-                      <li key={c.id} className="truncate">• {c.shortLabel || c.label}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {disabledItems.length > 0 && (
-                <div>
-                  <div className="font-bold text-rose-400 mb-0.5">✕ No habilitados:</div>
-                  <ul className="space-y-0.5 pl-2.5 text-slate-400">
-                    {disabledItems.map((c) => (
-                      <li key={c.id} className="truncate">• {c.shortLabel || c.label}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
+            <ul className="space-y-1 text-[10px]">
+              {children.map((c) => {
+                const isEnabled = enabledSet.has(c.id)
+                return (
+                  <li
+                    key={c.id}
+                    className={`flex items-center gap-1.5 truncate ${
+                      isEnabled ? 'text-slate-100 font-medium' : 'text-rose-300/70 line-through'
+                    }`}
+                  >
+                    <span className={`shrink-0 font-bold ${isEnabled ? 'text-emerald-400' : 'text-rose-400/80'}`}>
+                      {isEnabled ? '✓' : '✕'}
+                    </span>
+                    <span className="truncate">{c.shortLabel || c.label}</span>
+                  </li>
+                )
+              })}
+            </ul>
           )}
 
           <div className="mt-2 pt-1.5 border-t border-slate-800/80 text-[9px] text-slate-500">
