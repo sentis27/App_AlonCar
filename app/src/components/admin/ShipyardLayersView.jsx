@@ -8,9 +8,10 @@ import { EyeOff, Map as MapIcon, Network, RefreshCw } from 'lucide-react'
 import {
   SHIPYARD_LAYER_ALERTS, SHIPYARD_LAYER_BASE, SHIPYARD_LAYER_SHIPS, SHIPYARD_NO_FLOW_ID,
 } from '../../lib/shipyardProcessCatalog.js'
-import { fetchShipyardLayeredSnapshotService } from '../../services/shipyardMapService.js'
+import { fetchShipyardLayeredSnapshotService, saveShipyardCustomFlowsService } from '../../services/shipyardMapService.js'
 import ShipyardBuildingDetail from './ShipyardBuildingDetail.jsx'
 import ShipyardBuildingPlan from './ShipyardBuildingPlan.jsx'
+import ShipyardFlowEditorModal from './ShipyardFlowEditorModal.jsx'
 import ShipyardFlowPlayer from './ShipyardFlowPlayer.jsx'
 import ShipyardLayerToggle from './ShipyardLayerToggle.jsx'
 import ShipyardShipZoneDetail from './ShipyardShipZoneDetail.jsx'
@@ -38,6 +39,8 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
   const [tracedFromAi, setTracedFromAi] = useState(Boolean(tracedFlowRequest?.flowId))
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
+  const [editorMode, setEditorMode] = useState(null)
+  const [savingFlow, setSavingFlow] = useState(false)
 
   const isCleanView = flowId === SHIPYARD_NO_FLOW_ID
   const showAlerts = activeLayers.includes(SHIPYARD_LAYER_ALERTS)
@@ -45,6 +48,18 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
   const flow = isCleanView ? null : snapshot?.flow || null
   const flowSteps = useMemo(() => flow?.steps || [], [flow])
   const activeStep = flowStepIndex !== null ? flowSteps[flowStepIndex] || null : null
+
+  const handleSaveCustomFlow = async (flowPayload) => {
+    setSavingFlow(true)
+    try {
+      const existing = Array.isArray(snapshot?.customFlows) ? snapshot.customFlows : []
+      const idx = existing.findIndex((f) => f.flowId === flowPayload.flowId)
+      const nextCustom = idx >= 0 ? existing.map((f, i) => (i === idx ? flowPayload : f)) : [...existing, flowPayload]
+      await saveShipyardCustomFlowsService(nextCustom)
+      setFlowId(flowPayload.flowId); setLastActiveFlowId(flowPayload.flowId); setFlowStepIndex(0)
+      await loadSnapshot(activeLayers, flowPayload.flowId)
+    } finally { setSavingFlow(false) }
+  }
 
   const loadSnapshot = useCallback(async (layersToLoad, targetFlowId = flowId) => {
     setLoading(true)
@@ -262,37 +277,21 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
       ) : (
         <>
           <ShipyardFlowPlayer
-            flow={flow}
-            flowId={flowId}
-            availableFlows={snapshot?.availableFlows || []}
-            buildings={snapshot?.buildings || []}
-            activeStepIndex={flowStepIndex}
-            isPlaying={isPlaying}
-            viewMode={viewMode}
-            onSelectFlow={handleSelectFlow}
-            onTogglePlay={handleTogglePlay}
-            onPrev={handlePrevStep}
-            onNext={handleNextStep}
-            onSelectStep={handleSelectStep}
-            onReset={handleResetFlow}
-            onChangeMode={setViewMode}
+            flow={flow} flowId={flowId} availableFlows={snapshot?.availableFlows || []} buildings={snapshot?.buildings || []}
+            activeStepIndex={flowStepIndex} isPlaying={isPlaying} viewMode={viewMode}
+            onSelectFlow={handleSelectFlow} onTogglePlay={handleTogglePlay} onPrev={handlePrevStep}
+            onNext={handleNextStep} onSelectStep={handleSelectStep} onReset={handleResetFlow}
+            onChangeMode={setViewMode} onOpenEditor={(mode) => setEditorMode(mode)}
           />
           <ShipyardBuildingPlan
-            buildings={snapshot?.buildings || []}
-            showAlerts={showAlerts}
-            showShips={showShips}
-            shipsLayer={snapshot?.ships || null}
-            activeStep={activeStep}
-            flowSteps={flowSteps}
-            viewMode={viewMode}
-            isCleanView={isCleanView}
-            onToggleCleanView={handleToggleCleanView}
-            onSelectBuilding={handleSelectBuilding}
-            onSelectShipZone={handleSelectShipZone}
-            onToggleLayer={handleToggleLayer}
+            buildings={snapshot?.buildings || []} showAlerts={showAlerts} showShips={showShips}
+            shipsLayer={snapshot?.ships || null} activeStep={activeStep} flowSteps={flowSteps}
+            viewMode={viewMode} isCleanView={isCleanView} onToggleCleanView={handleToggleCleanView}
+            onSelectBuilding={handleSelectBuilding} onSelectShipZone={handleSelectShipZone} onToggleLayer={handleToggleLayer}
           />
         </>
       )}
+      <ShipyardFlowEditorModal isOpen={Boolean(editorMode)} initialFlow={editorMode === 'edit' ? flow : null} buildings={snapshot?.buildings || []} saving={savingFlow} onClose={() => setEditorMode(null)} onSave={handleSaveCustomFlow} />
     </div>
   )
 }

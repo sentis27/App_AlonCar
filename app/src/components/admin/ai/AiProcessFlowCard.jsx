@@ -1,27 +1,43 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Map as MapIcon, Route, Search } from 'lucide-react'
 import { listProcessFlows } from '../../../lib/shipyardProcessCatalog.js'
 import { resolveProcessFlowById, resolveProcessFlowQuery } from '../../../lib/shipyardAiFlowAssistant.js'
+import { fetchShipyardCustomFlowsService } from '../../../services/shipyardMapService.js'
 
 const DEFAULT_QUERY = 'Mostrame el recorrido de un nuevo trabajo'
 
 /**
- * Consulta de recorridos estandarizados por IA + selector desplegable dinámico (PLAN-006 · 1.5).
+ * Consulta de recorridos estandarizados por IA + selector desplegable dinámico (PLAN-006/008).
  */
 export default function AiProcessFlowCard({ onTraceFlowInMap }) {
-  const flows = useMemo(() => listProcessFlows(), [])
+  const [customFlows, setCustomFlows] = useState([])
+  const flows = useMemo(() => listProcessFlows(customFlows), [customFlows])
   const [selectedFlowId, setSelectedFlowId] = useState(flows[0]?.flowId || '')
   const [query, setQuery] = useState(DEFAULT_QUERY)
   const [result, setResult] = useState(() => (flows[0]?.flowId ? resolveProcessFlowById(flows[0].flowId) : null))
 
+  useEffect(() => {
+    let active = true
+    fetchShipyardCustomFlowsService()
+      .then(({ customFlows: loaded }) => {
+        if (!active || !Array.isArray(loaded)) return
+        setCustomFlows(loaded)
+        if (selectedFlowId) {
+          setResult(resolveProcessFlowById(selectedFlowId, loaded))
+        }
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
   const handleSelectFlow = (nextFlowId) => {
     setSelectedFlowId(nextFlowId)
-    setResult(nextFlowId ? resolveProcessFlowById(nextFlowId) : null)
+    setResult(nextFlowId ? resolveProcessFlowById(nextFlowId, customFlows) : null)
   }
 
   const handleQuerySubmit = (e) => {
     e.preventDefault()
-    const res = resolveProcessFlowQuery(query)
+    const res = resolveProcessFlowQuery(query, customFlows)
     setResult(res)
     if (res.found && res.flowId) {
       setSelectedFlowId(res.flowId)

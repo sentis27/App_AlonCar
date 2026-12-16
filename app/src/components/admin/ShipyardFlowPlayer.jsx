@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import {
-  AlertTriangle, ArrowRight, Building2, FileText, Pause, Play,
+  AlertTriangle, ArrowRight, Building2, FileText, Pause, Pencil, Play, Plus,
   RotateCcw, SkipBack, SkipForward, Sparkles, XCircle,
 } from 'lucide-react'
 import { SHIPYARD_NO_FLOW_ID } from '../../lib/shipyardProcessCatalog.js'
@@ -30,6 +30,7 @@ export default function ShipyardFlowPlayer({
   onSelectStep,
   onReset,
   onChangeMode,
+  onOpenEditor,
 }) {
   const [isDocOpen, setIsDocOpen] = useState(false)
   const steps = flow?.steps || []
@@ -55,28 +56,28 @@ export default function ShipyardFlowPlayer({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Seleccionar proceso"
-              value={flowId || SHIPYARD_NO_FLOW_ID}
-              onChange={(e) => onSelectFlow?.(e.target.value)}
-              className="max-w-full sm:max-w-xs rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-extrabold text-white focus:border-cyan-400 focus:outline-none"
-            >
+            <select aria-label="Seleccionar proceso" value={flowId || SHIPYARD_NO_FLOW_ID} onChange={(e) => onSelectFlow?.(e.target.value)} className="max-w-full sm:max-w-xs rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-extrabold text-white focus:border-cyan-400 focus:outline-none">
               <option value={SHIPYARD_NO_FLOW_ID}>Sin proceso (Vista limpia)</option>
               {availableFlows.map((item) => (
-                <option key={item.flowId} value={item.flowId}>
-                  {item.title} ({item.stepsCount} postas)
-                </option>
+                <option key={item.flowId} value={item.flowId}>{item.title} ({item.stepsCount} postas)</option>
               ))}
             </select>
             {hasFlow && (
-              <button
-                type="button"
-                onClick={() => setIsDocOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-950/40 hover:bg-cyan-900/50 px-3 py-1.5 text-xs font-extrabold text-cyan-200 transition"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                Ver Documento
+              <button type="button" onClick={() => setIsDocOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-950/40 hover:bg-cyan-900/50 px-3 py-1.5 text-xs font-extrabold text-cyan-200 transition cursor-pointer">
+                <FileText className="w-3.5 h-3.5" /> Ver Documento
               </button>
+            )}
+            {onOpenEditor && (
+              <>
+                <button type="button" onClick={() => onOpenEditor('new')} className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-950/40 hover:bg-emerald-900/50 px-2.5 py-1.5 text-xs font-extrabold text-emerald-200 transition cursor-pointer">
+                  <Plus className="w-3.5 h-3.5" /> Nuevo proceso
+                </button>
+                {hasFlow && (
+                  <button type="button" onClick={() => onOpenEditor('edit')} className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-slate-200 transition cursor-pointer">
+                    <Pencil className="w-3.5 h-3.5" /> Editar
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -283,14 +284,7 @@ export default function ShipyardFlowPlayer({
         </>
       )}
 
-      <ShipyardFlowDocumentModal
-        isOpen={isDocOpen}
-        flow={flow}
-        buildings={buildings}
-        viewMode={viewMode}
-        onClose={() => setIsDocOpen(false)}
-        onSelectStep={onSelectStep}
-      />
+      <ShipyardFlowDocumentModal isOpen={isDocOpen} flow={flow} buildings={buildings} viewMode={viewMode} onClose={() => setIsDocOpen(false)} onSelectStep={onSelectStep} />
     </div>
   )
 }

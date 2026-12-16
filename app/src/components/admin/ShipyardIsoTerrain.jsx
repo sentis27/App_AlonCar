@@ -144,8 +144,8 @@ export default function ShipyardIsoTerrain() {
       <g transform="translate(82, 374)">
         <polygon points="108,0 165,28 56,82 0,54" fill="#334155" stroke="#64748b" strokeWidth="1.2" />
         <polygon points="0,54 56,82 56,90 0,62" fill="#1e293b" />
-        {/* Barco amarrado al Muelle (pesquero 3D minimalista) */}
-        <g transform="translate(14, 18) rotate(-25, 45, 22)">
+        {/* Barco amarrado al Muelle en el agua */}
+        <g transform="translate(62, 54) rotate(-25, 45, 22)">
           <IsometricTrawler x={0} y={0} hullColor="#0284c7" hullDark="#0369a1" stripeColor="#38bdf8" scale={0.95} />
         </g>
         <g transform="translate(24, 68)">

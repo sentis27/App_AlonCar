@@ -37,18 +37,21 @@ export const SHIPYARD_MAP_LAYERS = [
  * coordenadas (viewBox 1000x600), tipo de dependencia, módulos y puestos (`organization_roles.role_key`).
  */
 export const SHIPYARD_BUILDINGS = [
-  { id: 'ingreso_barcos', label: 'Ingreso / Buques', ownerLabel: 'Hugo / Martín', dependencyType: 'operativo', planned: false, coords: { x: 255, y: 215, w: 110, h: 58 }, route: '/barcos', moduleIds: ['barcos'], roleKeys: ['DIRECCION_OPERACIONES', 'JEFE_OBRA_MARTIN_OBREGOZO'] },
-  { id: 'panol', label: 'Pañol', ownerLabel: 'Pañolero', dependencyType: 'abastecimiento', planned: false, coords: { x: 460, y: 105, w: 112, h: 60 }, route: '/panol', moduleIds: ['panol'], roleKeys: ['PA_OLERO', 'SUPERVISION_OBRA'] },
-  { id: 'compras', label: 'Compras', ownerLabel: 'Jorge Sentís', dependencyType: 'abastecimiento', planned: false, coords: { x: 615, y: 215, w: 104, h: 56 }, route: '/compras', moduleIds: ['compras'], roleKeys: ['SUPERVISOR_COMPRAS', 'OPERARIO_COMPRAS'] },
-  { id: 'ots_taller', label: 'OTs y Of. Técnica', ownerLabel: 'Omar', dependencyType: 'tecnica', planned: false, coords: { x: 430, y: 235, w: 114, h: 60 }, route: '/ots', moduleIds: ['ots'], roleKeys: ['OFICINA_TECNICA', 'JEFE_OBRA_OMAR'] },
-  { id: 'control_gastos', label: 'Control de Gastos', ownerLabel: 'Jorge Sentís', dependencyType: 'administracion', planned: false, coords: { x: 565, y: 315, w: 112, h: 58 }, route: '/control-gastos', moduleIds: ['control-gastos', 'control_gastos'], roleKeys: ['ADMIN_GENERAL'] },
-  { id: 'terceros', label: 'Terceros', ownerLabel: 'María José', dependencyType: 'administracion', planned: false, coords: { x: 735, y: 335, w: 106, h: 58 }, route: '/terceros', moduleIds: ['terceros', 'personal'], roleKeys: ['LIQUIDACION_SUELDOS'] },
-  { id: 'horas', label: 'Horas y Reloj', ownerLabel: 'Sabrina', dependencyType: 'operativo', planned: false, coords: { x: 295, y: 325, w: 104, h: 56 }, route: '/horas', moduleIds: ['horas'], roleKeys: ['ENCARGADA_HORAS_RELOJ'] },
-  { id: 'tesoreria', label: 'Tesorería', ownerLabel: 'Graciela', dependencyType: 'administracion', planned: false, coords: { x: 780, y: 230, w: 106, h: 56 }, route: '/tesoreria', moduleIds: ['tesoreria'], roleKeys: ['TESORERIA'] },
-  { id: 'gerencia', label: 'Resumen Gerencial', ownerLabel: 'Gerencia', dependencyType: 'gerencia', planned: false, coords: { x: 645, y: 120, w: 108, h: 58 }, route: '/resumen-gerencial', moduleIds: ['resumen-gerencial', 'admin'], roleKeys: [] },
-  { id: 'taller', label: 'Taller', ownerLabel: '', dependencyType: 'operativo_futuro', planned: true, coords: { x: 515, y: 425, w: 96, h: 50 }, route: null, moduleIds: [], roleKeys: [] },
-  { id: 'maquinas', label: 'Máquinas', ownerLabel: '', dependencyType: 'operativo_futuro', planned: true, coords: { x: 635, y: 445, w: 96, h: 50 }, route: null, moduleIds: [], roleKeys: [] },
-  { id: 'taller_soldadura', label: 'Taller de Soldadura', ownerLabel: '', dependencyType: 'operativo_futuro', planned: true, coords: { x: 755, y: 410, w: 104, h: 50 }, route: null, moduleIds: [], roleKeys: [] },
+  { id: 'panol', label: 'Pañol', ownerLabel: 'Pañolero', dependencyType: 'abastecimiento', planned: false, coords: { x: 484, y: 93, w: 84, h: 42 }, route: '/panol', moduleIds: ['panol'], roleKeys: ['PA_OLERO', 'SUPERVISION_OBRA'] },
+  { id: 'oficina_tecnica', label: 'Oficina Técnica', ownerLabel: 'Omar', dependencyType: 'tecnica', planned: false, coords: { x: 402, y: 155, w: 84, h: 42 }, route: '/ots', moduleIds: [], roleKeys: ['OFICINA_TECNICA'] },
+  { id: 'ingreso_barcos', label: 'Ingreso / Buques', ownerLabel: 'Hugo / Martín', dependencyType: 'operativo', planned: false, coords: { x: 319, y: 217, w: 84, h: 42 }, route: '/barcos', moduleIds: ['barcos'], roleKeys: ['DIRECCION_OPERACIONES', 'JEFE_OBRA_MARTIN_OBREGOZO'] },
+  { id: 'liquidacion_sueldos', label: 'Liquidación de Sueldos', ownerLabel: 'María José', dependencyType: 'administracion', planned: false, coords: { x: 237, y: 278, w: 84, h: 42 }, route: '/terceros', moduleIds: ['personal'], roleKeys: ['LIQUIDACION_SUELDOS'] },
+  { id: 'gerencia', label: 'Resumen Gerencial', ownerLabel: 'Gerencia', dependencyType: 'gerencia', planned: false, coords: { x: 577, y: 139, w: 84, h: 42 }, route: '/resumen-gerencial', moduleIds: ['resumen-gerencial', 'admin'], roleKeys: [] },
+  { id: 'ots', label: 'Órdenes de Trabajo', ownerLabel: 'Jorge Sentís', dependencyType: 'administracion', planned: false, coords: { x: 494, y: 201, w: 84, h: 42 }, route: '/ots', moduleIds: ['ots'], roleKeys: ['ADMIN_GENERAL'] },
+  { id: 'jefes_obra', label: 'Jefes de Obra', ownerLabel: 'Martín / Alejandro / Omar', dependencyType: 'operativo', planned: false, coords: { x: 412, y: 263, w: 84, h: 42 }, route: '/ots', moduleIds: [], roleKeys: ['JEFE_OBRA_MARTIN_OBREGOZO', 'JEFE_OBRA_OMAR'] },
+  { id: 'horas', label: 'Horas y Reloj', ownerLabel: 'Sabrina', dependencyType: 'operativo', planned: false, coords: { x: 329, y: 324, w: 84, h: 42 }, route: '/horas', moduleIds: ['horas'], roleKeys: ['ENCARGADA_HORAS_RELOJ'] },
+  { id: 'compras', label: 'Compras', ownerLabel: 'Jorge Sentís', dependencyType: 'abastecimiento', planned: false, coords: { x: 587, y: 247, w: 84, h: 42 }, route: '/compras', moduleIds: ['compras'], roleKeys: ['SUPERVISOR_COMPRAS', 'OPERARIO_COMPRAS'] },
+  { id: 'control_gastos', label: 'Control de Gastos', ownerLabel: 'Jorge Sentís', dependencyType: 'administracion', planned: false, coords: { x: 504, y: 309, w: 84, h: 42 }, route: '/control-gastos', moduleIds: ['control-gastos', 'control_gastos'], roleKeys: ['ADMIN_GENERAL'] },
+  { id: 'tesoreria', label: 'Tesorería', ownerLabel: 'Graciela', dependencyType: 'administracion', planned: false, coords: { x: 762, y: 231, w: 84, h: 42 }, route: '/tesoreria', moduleIds: ['tesoreria'], roleKeys: ['TESORERIA'] },
+  { id: 'terceros', label: 'Terceros', ownerLabel: 'María José', dependencyType: 'administracion', planned: false, coords: { x: 679, y: 293, w: 84, h: 42 }, route: '/terceros', moduleIds: ['terceros', 'personal'], roleKeys: ['LIQUIDACION_SUELDOS'] },
+  { id: 'taller', label: 'Taller', ownerLabel: '', dependencyType: 'operativo_futuro', planned: true, coords: { x: 422, y: 370, w: 80, h: 40 }, route: null, moduleIds: [], roleKeys: [] },
+  { id: 'maquinas', label: 'Máquinas', ownerLabel: '', dependencyType: 'operativo_futuro', planned: true, coords: { x: 514, y: 416, w: 80, h: 40 }, route: null, moduleIds: [], roleKeys: [] },
+  { id: 'taller_soldadura', label: 'Taller de Soldadura', ownerLabel: '', dependencyType: 'operativo_futuro', planned: true, coords: { x: 597, y: 355, w: 80, h: 40 }, route: null, moduleIds: [], roleKeys: [] },
 ]
 
 /** Alias legacy de `compliance_alerts.responsible_role` -> `organization_roles.role_key`. */
@@ -93,7 +96,7 @@ export const SHIPYARD_PROCESS_FLOWS = [
         validationMethod: 'Aviso directo de Dirección o Jefe de Obra a Oficina Técnica.',
         faqItems: [{ q: '¿Cambia el circuito si avisa Hugo o Martín?', a: 'No, ambos disparan el mismo recorrido hacia Omar.' }],
       }),
-      step(2, 'ots_taller', {
+      step(2, 'oficina_tecnica', {
         title: 'Recepción en Oficina Técnica',
         actorName: 'Omar Christensen',
         handoffLabel: 'Consulta stock',
@@ -129,7 +132,7 @@ export const SHIPYARD_PROCESS_FLOWS = [
         validationMethod: 'Remito o factura de compra directa imputada a la OT.',
         eliminatedInFuture: true,
       }),
-      step(5, 'ots_taller', {
+      step(5, 'oficina_tecnica', {
         title: 'Negociación y remito con valor',
         actorName: 'Omar Christensen',
         handoffLabel: 'Remito c/ valor',

@@ -33,13 +33,13 @@ function hydrateFlowResult(flow, engineUsed = 'local-graph') {
   }
 }
 
-export function resolveProcessFlowById(flowId) {
-  const flow = getProcessFlowById(flowId)
+export function resolveProcessFlowById(flowId, customFlows = []) {
+  const flow = getProcessFlowById(flowId, customFlows)
   return hydrateFlowResult(flow, 'catalog-select')
 }
 
-export function resolveProcessFlowQuery(query = '') {
-  const matches = findProcessFlowsByQuery(query)
+export function resolveProcessFlowQuery(query = '', customFlows = []) {
+  const matches = findProcessFlowsByQuery(query, customFlows)
   if (!matches.length) {
     return {
       found: false,
@@ -50,7 +50,7 @@ export function resolveProcessFlowQuery(query = '') {
       stepsCount: 0,
       steps: [],
       edges: [],
-      catalogCount: listProcessFlows().length,
+      catalogCount: listProcessFlows(customFlows).length,
       summary: 'No se encontró un proceso estandarizado para esa consulta.',
     }
   }
