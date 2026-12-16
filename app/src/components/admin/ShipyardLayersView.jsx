@@ -1,6 +1,7 @@
 /**
  * ShipyardLayersView.jsx
- * Vista Simple por capas dentro de /admin (PLAN-006 · 1.3): plano limpio + botón general Alertas ON/OFF + detalle por operario.
+ * Vista Simple por capas dentro de /admin (PLAN-006 · 1.3–1.4):
+ * plano limpio + reproductor paso a paso + botón general Alertas ON/OFF + detalle por operario.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Map as MapIcon, Network, RefreshCw } from 'lucide-react'
@@ -8,16 +9,33 @@ import { SHIPYARD_LAYER_ALERTS, SHIPYARD_LAYER_BASE } from '../../lib/shipyardPr
 import { fetchShipyardLayeredSnapshotService } from '../../services/shipyardMapService.js'
 import ShipyardBuildingDetail from './ShipyardBuildingDetail.jsx'
 import ShipyardBuildingPlan from './ShipyardBuildingPlan.jsx'
+import ShipyardFlowPlayer from './ShipyardFlowPlayer.jsx'
 import ShipyardLayerToggle from './ShipyardLayerToggle.jsx'
+
+function findAdjacentStepIndex(steps, currentIndex, direction, viewMode) {
+  const skipEliminated = viewMode === 'after'
+  let idx = currentIndex + direction
+  while (idx >= 0 && idx < steps.length) {
+    if (!skipEliminated || !steps[idx].eliminatedInFuture) return idx
+    idx += direction
+  }
+  return null
+}
 
 export default function ShipyardLayersView({ onOpenClassic }) {
   const [activeLayers, setActiveLayers] = useState([SHIPYARD_LAYER_BASE])
   const [snapshot, setSnapshot] = useState(null)
   const [selectedBuildingId, setSelectedBuildingId] = useState('')
+  const [flowStepIndex, setFlowStepIndex] = useState(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [viewMode, setViewMode] = useState('before')
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
 
   const showAlerts = activeLayers.includes(SHIPYARD_LAYER_ALERTS)
+  const flow = snapshot?.flow || null
+  const flowSteps = useMemo(() => flow?.steps || [], [flow])
+  const activeStep = flowStepIndex !== null ? flowSteps[flowStepIndex] || null : null
 
   const loadSnapshot = useCallback(async (layersToLoad) => {
     setLoading(true)
@@ -36,11 +54,65 @@ export default function ShipyardLayersView({ onOpenClassic }) {
     loadSnapshot(activeLayers)
   }, [activeLayers, loadSnapshot])
 
+  useEffect(() => {
+    if (!isPlaying || flowSteps.length === 0) return undefined
+    const timer = setInterval(() => {
+      setFlowStepIndex((prev) => {
+        const current = prev === null ? -1 : prev
+        const nextIdx = findAdjacentStepIndex(flowSteps, current, 1, viewMode)
+        if (nextIdx === null) {
+          setIsPlaying(false)
+          return prev
+        }
+        return nextIdx
+      })
+    }, 3500)
+    return () => clearInterval(timer)
+  }, [isPlaying, flowSteps, viewMode])
+
   function handleToggleLayer(layerId) {
     if (layerId === SHIPYARD_LAYER_BASE) return
     setActiveLayers((prev) =>
       prev.includes(layerId) ? prev.filter((id) => id !== layerId) : [...prev, layerId]
     )
+  }
+
+  function handleTogglePlay() {
+    if (flowSteps.length === 0) return
+    if (isPlaying) {
+      setIsPlaying(false)
+      return
+    }
+    const atEnd = flowStepIndex !== null && findAdjacentStepIndex(flowSteps, flowStepIndex, 1, viewMode) === null
+    if (flowStepIndex === null || atEnd) {
+      const firstIdx = findAdjacentStepIndex(flowSteps, -1, 1, viewMode)
+      setFlowStepIndex(firstIdx ?? 0)
+    }
+    setIsPlaying(true)
+  }
+
+  function handlePrevStep() {
+    if (flowStepIndex === null) return
+    setIsPlaying(false)
+    const prevIdx = findAdjacentStepIndex(flowSteps, flowStepIndex, -1, viewMode)
+    if (prevIdx !== null) setFlowStepIndex(prevIdx)
+  }
+
+  function handleNextStep() {
+    setIsPlaying(false)
+    const current = flowStepIndex === null ? -1 : flowStepIndex
+    const nextIdx = findAdjacentStepIndex(flowSteps, current, 1, viewMode)
+    if (nextIdx !== null) setFlowStepIndex(nextIdx)
+  }
+
+  function handleSelectStep(index) {
+    setIsPlaying(false)
+    setFlowStepIndex(index)
+  }
+
+  function handleResetFlow() {
+    setIsPlaying(false)
+    setFlowStepIndex(null)
   }
 
   const selectedBuilding = useMemo(
@@ -110,11 +182,29 @@ export default function ShipyardLayersView({ onOpenClassic }) {
           onBack={() => setSelectedBuildingId('')}
         />
       ) : (
-        <ShipyardBuildingPlan
-          buildings={snapshot?.buildings || []}
-          showAlerts={showAlerts}
-          onSelectBuilding={setSelectedBuildingId}
-        />
+        <>
+          <ShipyardFlowPlayer
+            flow={flow}
+            buildings={snapshot?.buildings || []}
+            activeStepIndex={flowStepIndex}
+            isPlaying={isPlaying}
+            viewMode={viewMode}
+            onTogglePlay={handleTogglePlay}
+            onPrev={handlePrevStep}
+            onNext={handleNextStep}
+            onSelectStep={handleSelectStep}
+            onReset={handleResetFlow}
+            onChangeMode={setViewMode}
+          />
+          <ShipyardBuildingPlan
+            buildings={snapshot?.buildings || []}
+            showAlerts={showAlerts}
+            activeStep={activeStep}
+            flowSteps={flowSteps}
+            viewMode={viewMode}
+            onSelectBuilding={setSelectedBuildingId}
+          />
+        </>
       )}
     </div>
   )
