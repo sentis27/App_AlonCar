@@ -4,17 +4,30 @@
  * río/agua, Muelle, Varadero con grúa, edificios posicionados declarativamente (coords),
  * zonas futuras previstas, pines, flechas curvas de postas y HUD flotante.
  */
-import { Bell, Compass, Layers } from 'lucide-react'
+import { Bell, Compass, Layers, Ship } from 'lucide-react'
+import { SHIPYARD_SHIP_ZONES } from '../../lib/shipyardProcessCatalog.js'
 import ShipyardIsoBuildings from './ShipyardIsoBuildings.jsx'
+import ShipyardIsoShips from './ShipyardIsoShips.jsx'
 import ShipyardIsoTerrain from './ShipyardIsoTerrain.jsx'
+
+function getHudHint({ activeStep, showAlerts, showShips }) {
+  if (activeStep) return `Posta ${activeStep.step}: ${activeStep.title}`
+  if (showAlerts && showShips) return 'Alertas y Barcos ON: tocá un edificio o una zona naval (Muelle, Varadero, Aldana).'
+  if (showShips) return 'Vista de Barcos ON: tocá Muelle, Varadero, Puerto Aldana o un barco para ver el detalle.'
+  if (showAlerts) return 'Capa Alertas ON: tocá un edificio para ver el detalle por operario.'
+  return 'Plano Isométrico: tocá cualquier edificio para ver sus puestos o iniciá el recorrido.'
+}
 
 export default function ShipyardBuildingPlan({
   buildings = [],
   showAlerts = false,
+  showShips = false,
+  shipsLayer = null,
   activeStep = null,
   flowSteps = [],
   viewMode = 'before',
   onSelectBuilding,
+  onSelectShipZone,
 }) {
   if (buildings.length === 0) {
     return (
@@ -26,6 +39,8 @@ export default function ShipyardBuildingPlan({
 
   const plannedCount = buildings.filter((b) => b.planned).length
   const activeCount = buildings.length - plannedCount
+  const totalShips = Number(shipsLayer?.counts?.total || 0)
+  const otherShipsCount = Number(shipsLayer?.counts?.[SHIPYARD_SHIP_ZONES.OTRA] || 0)
 
   return (
     <div className="relative rounded-2xl border border-slate-800 bg-slate-950 overflow-hidden shadow-xl">
@@ -34,15 +49,26 @@ export default function ShipyardBuildingPlan({
         <div className="flex items-center gap-2 min-w-0">
           <Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
           <span className="text-slate-200 font-semibold truncate">
-            {activeStep
-              ? `Posta ${activeStep.step}: ${activeStep.title}`
-              : showAlerts
-              ? 'Capa Alertas ON: tocá un edificio para ver el detalle por operario.'
-              : 'Plano Isométrico: tocá cualquier edificio para ver sus puestos o iniciá el recorrido.'}
+            {getHudHint({ activeStep, showAlerts, showShips })}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {showShips && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/50 bg-sky-950/60 px-2.5 py-0.5 text-[10px] font-bold text-sky-200">
+              <Ship className="w-3 h-3" />
+              {totalShips} buque(s)
+            </span>
+          )}
+          {showShips && otherShipsCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectShipZone?.(SHIPYARD_SHIP_ZONES.OTRA, '')}
+              className="inline-flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-200"
+            >
+              +{otherShipsCount} otra zona
+            </button>
+          )}
           {showAlerts && (
             <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/50 bg-rose-950/60 px-2 py-0.5 text-[10px] font-bold text-rose-200">
               <Bell className="w-3 h-3" />
@@ -73,6 +99,9 @@ export default function ShipyardBuildingPlan({
             viewMode={viewMode}
             onSelectBuilding={onSelectBuilding}
           />
+          {showShips && shipsLayer && (
+            <ShipyardIsoShips shipsLayer={shipsLayer} onSelectShipZone={onSelectShipZone} />
+          )}
         </svg>
       </div>
 
@@ -94,6 +123,12 @@ export default function ShipyardBuildingPlan({
           <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
           Alertas / Eliminado
         </span>
+        {showShips && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-sky-900 border border-dashed border-sky-400 inline-block" />
+            Buques / Aldana
+          </span>
+        )}
       </div>
     </div>
   )

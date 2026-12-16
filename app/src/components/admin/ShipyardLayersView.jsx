@@ -5,12 +5,13 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Map as MapIcon, Network, RefreshCw } from 'lucide-react'
-import { SHIPYARD_LAYER_ALERTS, SHIPYARD_LAYER_BASE } from '../../lib/shipyardProcessCatalog.js'
+import { SHIPYARD_LAYER_ALERTS, SHIPYARD_LAYER_BASE, SHIPYARD_LAYER_SHIPS } from '../../lib/shipyardProcessCatalog.js'
 import { fetchShipyardLayeredSnapshotService } from '../../services/shipyardMapService.js'
 import ShipyardBuildingDetail from './ShipyardBuildingDetail.jsx'
 import ShipyardBuildingPlan from './ShipyardBuildingPlan.jsx'
 import ShipyardFlowPlayer from './ShipyardFlowPlayer.jsx'
 import ShipyardLayerToggle from './ShipyardLayerToggle.jsx'
+import ShipyardShipZoneDetail from './ShipyardShipZoneDetail.jsx'
 
 function findAdjacentStepIndex(steps, currentIndex, direction, viewMode) {
   const skipEliminated = viewMode === 'after'
@@ -27,6 +28,7 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
   const [flowId, setFlowId] = useState(tracedFlowRequest?.flowId || 'TOBERA_FABRICAR')
   const [snapshot, setSnapshot] = useState(null)
   const [selectedBuildingId, setSelectedBuildingId] = useState('')
+  const [selectedShipZone, setSelectedShipZone] = useState({ zoneId: '', shipId: '' })
   const [flowStepIndex, setFlowStepIndex] = useState(() => (tracedFlowRequest?.flowId ? 0 : null))
   const [isPlaying, setIsPlaying] = useState(false)
   const [viewMode, setViewMode] = useState('before')
@@ -35,6 +37,7 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
   const [errorMsg, setErrorMsg] = useState('')
 
   const showAlerts = activeLayers.includes(SHIPYARD_LAYER_ALERTS)
+  const showShips = activeLayers.includes(SHIPYARD_LAYER_SHIPS)
   const flow = snapshot?.flow || null
   const flowSteps = useMemo(() => flow?.steps || [], [flow])
   const activeStep = flowStepIndex !== null ? flowSteps[flowStepIndex] || null : null
@@ -60,6 +63,7 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
     if (!tracedFlowRequest?.nonce) return
     if (tracedFlowRequest.flowId) setFlowId(tracedFlowRequest.flowId)
     setSelectedBuildingId('')
+    setSelectedShipZone({ zoneId: '', shipId: '' })
     setIsPlaying(false)
     setFlowStepIndex(0)
     setTracedFromAi(true)
@@ -83,9 +87,23 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
 
   function handleToggleLayer(layerId) {
     if (layerId === SHIPYARD_LAYER_BASE) return
-    setActiveLayers((prev) =>
-      prev.includes(layerId) ? prev.filter((id) => id !== layerId) : [...prev, layerId]
-    )
+    setActiveLayers((prev) => {
+      const next = prev.includes(layerId) ? prev.filter((id) => id !== layerId) : [...prev, layerId]
+      if (layerId === SHIPYARD_LAYER_SHIPS && !next.includes(SHIPYARD_LAYER_SHIPS)) {
+        setSelectedShipZone({ zoneId: '', shipId: '' })
+      }
+      return next
+    })
+  }
+
+  function handleSelectBuilding(buildingId) {
+    setSelectedShipZone({ zoneId: '', shipId: '' })
+    setSelectedBuildingId(buildingId)
+  }
+
+  function handleSelectShipZone(zoneId, shipId = '') {
+    setSelectedBuildingId('')
+    setSelectedShipZone({ zoneId, shipId })
   }
 
   function handleTogglePlay() {
@@ -180,6 +198,7 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
           <ShipyardLayerToggle
             layers={snapshot?.layers || []}
             totalAlerts={snapshot?.summary?.totalAlerts ?? null}
+            totalShips={snapshot?.summary?.totalShips ?? null}
             onToggleLayer={handleToggleLayer}
             loading={loading}
           />
@@ -197,6 +216,14 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
           building={selectedBuilding}
           showAlerts={showAlerts}
           onBack={() => setSelectedBuildingId('')}
+        />
+      ) : showShips && selectedShipZone.zoneId ? (
+        <ShipyardShipZoneDetail
+          zoneId={selectedShipZone.zoneId}
+          zones={snapshot?.ships?.zones || []}
+          ships={snapshot?.ships?.byZone?.[selectedShipZone.zoneId] || []}
+          selectedShipId={selectedShipZone.shipId}
+          onBack={() => setSelectedShipZone({ zoneId: '', shipId: '' })}
         />
       ) : (
         <>
@@ -216,10 +243,13 @@ export default function ShipyardLayersView({ onOpenClassic, tracedFlowRequest = 
           <ShipyardBuildingPlan
             buildings={snapshot?.buildings || []}
             showAlerts={showAlerts}
+            showShips={showShips}
+            shipsLayer={snapshot?.ships || null}
             activeStep={activeStep}
             flowSteps={flowSteps}
             viewMode={viewMode}
-            onSelectBuilding={setSelectedBuildingId}
+            onSelectBuilding={handleSelectBuilding}
+            onSelectShipZone={handleSelectShipZone}
           />
         </>
       )}
