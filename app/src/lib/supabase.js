@@ -1,6 +1,22 @@
 import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) || 'https://rlisvmlqlgvpofoqzvjf.supabase.co'
-const supabaseAnonKey = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_ANON_KEY) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsaXN2bWxxbGd2cG9mb3F6dmpmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAyNzEyNDAsImV4cCI6MjEwNTg0NzI0MH0.oNsrTXRSc4UofpCPeh7dq1I9T-A8GiToCUxGsPmsagw'
+const env =
+  (typeof import.meta !== 'undefined' && import.meta.env) ||
+  (typeof process !== 'undefined' ? process.env : undefined) ||
+  {}
+
+const supabaseUrl = env.VITE_SUPABASE_URL
+const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY
+
+const missingVars = [
+  !supabaseUrl && 'VITE_SUPABASE_URL',
+  !supabaseAnonKey && 'VITE_SUPABASE_ANON_KEY',
+].filter(Boolean)
+
+if (missingVars.length > 0) {
+  throw new Error(
+    `[supabase] Faltan variables de entorno requeridas: ${missingVars.join(', ')}. Configúralas en .env antes de iniciar la aplicación.`
+  )
+}
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
