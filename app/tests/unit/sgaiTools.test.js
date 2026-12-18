@@ -122,7 +122,8 @@ describe('sgai-core Etapa 2: metaSyncEngine, whereEngine, portabilidad y dieta d
   it('cumple Token Diet Gate: GEMINI.md < 5,500 B y versión sincronizada con CLAUDE.md', () => {
     const geminiPath = path.join(ROOT_DIR, 'GEMINI.md')
     const claudePath = path.join(ROOT_DIR, 'CLAUDE.md')
-    const geminiBytes = fs.statSync(geminiPath).size
+    const geminiContent = fs.readFileSync(geminiPath, 'utf8').replace(/\r\n/g, '\n')
+    const geminiBytes = Buffer.byteLength(geminiContent, 'utf8')
     expect(geminiBytes).toBeLessThan(5500)
     expect(readVersion(geminiPath)).toBeTruthy()
     expect(readVersion(geminiPath)).toBe(readVersion(claudePath))
