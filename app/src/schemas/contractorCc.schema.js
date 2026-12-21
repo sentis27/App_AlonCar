@@ -93,6 +93,8 @@ export const ContractorSettlementClosureSchema = z
     snapshot_json: z.any().nullable().optional(),
     closed_by: z.string().nullable().optional(),
     closed_at: z.string().nullable().optional(),
+    post_close_adjusted_by: z.string().nullable().optional(),
+    post_close_adjusted_at: z.string().nullable().optional(),
     created_at: z.string().optional(),
     updated_at: z.string().optional(),
   })

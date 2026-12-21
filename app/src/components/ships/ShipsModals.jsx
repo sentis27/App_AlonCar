@@ -1,24 +1,8 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Ship,
-  Calendar,
-  Building2,
-  Trash2,
-  UserPlus,
-  BellRing,
-  X,
-  Save,
-  Check,
-  FileText,
-  Anchor,
-  Sparkles,
-  Eye,
-  Upload,
-  Pencil,
-  ExternalLink,
-  AlertTriangle,
-  MessageSquare
+  Ship, Calendar, Building2, Trash2, UserPlus, BellRing, X, Save, Check,
+  FileText, Anchor, Sparkles, Eye, Upload, Pencil, ExternalLink, AlertTriangle, MessageSquare
 } from 'lucide-react'
 import {
   saveShipService,
@@ -39,6 +23,10 @@ import {
   calculateStayDays
 } from '../../lib/shipsConstants'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
+import CanonicalShipTanksEditor from '../canonical/CanonicalShipTanksEditor.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import { formatTankDisplayLabel, getShipTanksInventory, syncShipTechnicalSpecsWithTanks } from '../../lib/shipTanksEngine.js'
 import {
   SHIPS_FORM_STEP_HELP,
   SHIPS_STAY_STEP_HELP,
@@ -430,20 +418,26 @@ export function ShipDetailModal({
                         <div className="flex items-center justify-between">
                           <strong className="text-white text-xs">{comp.label}</strong>
                           <span className={`px-2 py-0.5 rounded font-mono font-bold text-[11px] ${
-                            compData.quantity > 0
-                              ? 'bg-cyan-950 text-cyan-300 border border-cyan-800'
-                              : 'bg-slate-900 text-slate-500'
+                            compData.quantity > 0 ? 'bg-cyan-950 text-cyan-300 border border-cyan-800' : 'bg-slate-900 text-slate-500'
                           }`}>
                             Cantidad: {compData.quantity}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400">
-                          {compData.notes ? compData.notes : 'Sin observaciones cargadas a bordo.'}
-                        </p>
+                        <CanonicalMultilineText value={compData.notes} emptyLabel="Sin observaciones cargadas a bordo." className="text-[11px] text-slate-400" />
                       </div>
                     )
                   })}
                 </div>
+                {getShipTanksInventory(selectedShip360).length > 0 && (
+                  <div className="p-3 rounded-xl bg-slate-950 border border-cyan-500/35 space-y-1.5 text-xs">
+                    <strong className="text-cyan-300 uppercase text-[11px]">Detalle Estandarizado de Tanques ({getShipTanksInventory(selectedShip360).length})</strong>
+                    <div className="flex flex-wrap gap-1.5">
+                      {getShipTanksInventory(selectedShip360).map((t) => (
+                        <span key={t.id} className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200">{formatTankDisplayLabel(t)}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -599,7 +593,8 @@ export function ShipFormModal({
   setModalShip,
   owners = [],
   submitting,
-  handleSaveShip
+  handleSaveShip,
+  onOpenMovementModal
 }) {
   if (!modalShip.isOpen || !modalShip.ship) return null
 
@@ -658,9 +653,23 @@ export function ShipFormModal({
           </div>
           <div>
             <label className="text-[11px] font-semibold text-slate-400 block mb-1">Locación Actual</label>
-            <select value={cleanLocation(modalShip.ship.current_location)} onChange={(e) => setModalShip({ ...modalShip, ship: { ...modalShip.ship, current_location: cleanLocation(e.target.value) } })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-bold">
-              {STANDARD_LOCATIONS.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
-            </select>
+            {modalShip.ship.id ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-cyan-300">{cleanLocation(modalShip.ship.current_location) || 'SIN LOCACIÓN'}</span>
+                {onOpenMovementModal && (
+                  <button
+                    type="button"
+                    onClick={() => { const shipId = modalShip.ship.id; setModalShip({ isOpen: false, ship: null, isCustomVesselType: false, customVesselTypeVal: '' }); onOpenMovementModal(shipId) }}
+                    title="Cambiar locación registrando un Movimiento de Estadía (preserva los días históricos)"
+                    className="px-2 py-1.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-600/60 text-[10px] font-black text-cyan-200 cursor-pointer"
+                  >⚓ Mover (Estadía)</button>
+                )}
+              </div>
+            ) : (
+              <select value={cleanLocation(modalShip.ship.current_location)} onChange={(e) => setModalShip({ ...modalShip, ship: { ...modalShip.ship, current_location: cleanLocation(e.target.value) } })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-bold">
+                {STANDARD_LOCATIONS.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
+              </select>
+            )}
           </div>
         </div>
       </CanonicalStepperStep>
@@ -687,46 +696,51 @@ export function ShipFormModal({
       </CanonicalStepperStep>
 
       <CanonicalStepperStep step={3} helpEntry={SHIPS_FORM_STEP_HELP[3]} title="INVENTARIO TÉCNICO A BORDO (VÁLVULAS, TANQUES, POCETES)" isLast={true}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[30vh] overflow-y-auto pr-1">
-          {DEFAULT_TECH_COMPONENTS.map((comp) => {
-            const currentComp = (modalShip.ship.technical_specs || {})[comp.key] || { quantity: 0, notes: '' }
-            return (
-              <div key={comp.key} className="p-2 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <strong className="text-xs text-white block truncate">{comp.label}</strong>
-                    <span className="text-[10px] text-slate-500 block truncate">{comp.hint}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[10px] text-slate-400 font-bold">Cant:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      value={currentComp.quantity || 0}
-                      onChange={(e) => {
+        <div className="space-y-2.5 max-h-[34vh] overflow-y-auto pr-1">
+          <CanonicalShipTanksEditor
+            mode="controlled"
+            ship={modalShip.ship}
+            tanks={getShipTanksInventory(modalShip.ship)}
+            onChange={(nextTanks) => setModalShip((prev) => ({
+              ...prev,
+              ship: { ...prev.ship, technical_specs: syncShipTechnicalSpecsWithTanks(prev.ship.technical_specs, nextTanks) },
+            }))}
+          />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {DEFAULT_TECH_COMPONENTS.filter((comp) => !comp.key.startsWith('tanques_')).map((comp) => {
+              const currentComp = (modalShip.ship.technical_specs || {})[comp.key] || { quantity: 0, notes: '' }
+              return (
+                <div key={comp.key} className="p-2 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <strong className="text-xs text-white block truncate">{comp.label}</strong>
+                      <span className="text-[10px] text-slate-500 block truncate">{comp.hint}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] text-slate-400 font-bold">Cant:</span>
+                      <input type="number" min="0" value={currentComp.quantity || 0} onChange={(e) => {
                         const q = parseInt(e.target.value, 10) || 0
-                        const updatedSpecs = { ...(modalShip.ship.technical_specs || {}), [comp.key]: { ...currentComp, quantity: q } }
-                        setModalShip({ ...modalShip, ship: { ...modalShip.ship, technical_specs: updatedSpecs } })
-                      }}
-                      className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-center font-mono font-bold focus:outline-none focus:border-cyan-400"
-                    />
+                        setModalShip({ ...modalShip, ship: { ...modalShip.ship, technical_specs: { ...(modalShip.ship.technical_specs || {}), [comp.key]: { ...currentComp, quantity: q } } } })
+                      }} className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-center font-mono font-bold focus:outline-none focus:border-cyan-400" />
+                    </div>
                   </div>
+                  {currentComp.quantity > 0 && (
+                    <CanonicalMultilineInput
+                      variant="field"
+                      minRows={1}
+                      maxHeight={96}
+                      placeholder={`Observaciones de ${comp.label}...`}
+                      value={currentComp.notes || ''}
+                      onChange={(val) => {
+                        setModalShip({ ...modalShip, ship: { ...modalShip.ship, technical_specs: { ...(modalShip.ship.technical_specs || {}), [comp.key]: { ...currentComp, notes: val } } } })
+                      }}
+                      className="w-full px-2 py-1 text-[11px] text-slate-200"
+                    />
+                  )}
                 </div>
-                {currentComp.quantity > 0 && (
-                  <input
-                    type="text"
-                    placeholder={`Observaciones de ${comp.label}...`}
-                    value={currentComp.notes || ''}
-                    onChange={(e) => {
-                      const updatedSpecs = { ...(modalShip.ship.technical_specs || {}), [comp.key]: { ...currentComp, notes: e.target.value } }
-                      setModalShip({ ...modalShip, ship: { ...modalShip.ship, technical_specs: updatedSpecs } })
-                    }}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
-                  />
-                )}
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
       </CanonicalStepperStep>
     </CanonicalStepperModal>
@@ -791,7 +805,7 @@ export function StayFormModal({
       </CanonicalStepperStep>
 
       <CanonicalStepperStep step={2} helpEntry={SHIPS_STAY_STEP_HELP[2]} title="OBSERVACIONES DEL MOVIMIENTO" isLast={true}>
-        <input type="text" placeholder="Detalles del movimiento, subida a grada o cambio de amarre..." value={modalStay.stay.notes || ''} onChange={(e) => setModalStay({ ...modalStay, stay: { ...modalStay.stay, notes: e.target.value } })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400" />
+        <CanonicalMultilineInput variant="field" minRows={1} maxHeight={112} placeholder="Detalles del movimiento, subida a grada o cambio de amarre..." value={modalStay.stay.notes || ''} onChange={(val) => setModalStay({ ...modalStay, stay: { ...modalStay.stay, notes: val } })} className="w-full bg-slate-950" />
       </CanonicalStepperStep>
     </CanonicalStepperModal>
   )
@@ -1121,12 +1135,14 @@ export function RequestInfoModal({
               </span>
               <span className="text-[10px] text-slate-400 font-normal">Para que la tarea sea clara</span>
             </label>
-            <textarea
-              rows={3}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={160}
               placeholder="Ej: Por favor verificar espesores de chapa del fondo, relevar las 4 válvulas de casco de 3 a 6 pulgadas y subir el plano de anguilera actualizado..."
               value={modalRequestInfo.notes}
-              onChange={(e) => setModalRequestInfo({ ...modalRequestInfo, notes: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-primary leading-relaxed"
+              onChange={(val) => setModalRequestInfo({ ...modalRequestInfo, notes: val })}
+              className="w-full bg-slate-950 rounded-xl p-3 focus:border-primary leading-relaxed"
             />
           </div>
 
@@ -1184,7 +1200,8 @@ export function ShipsModalsContainer({
   loadInitialData,
   handleOpenEditShip,
   handleOpenNewStay,
-  handleDismissOrphanAlert
+  handleDismissOrphanAlert,
+  onOpenMovementModal
 }) {
   const [submitting, setSubmitting] = useState(false)
   const [uploadingDoc, setUploadingDoc] = useState(false)
@@ -1376,6 +1393,7 @@ export function ShipsModalsContainer({
         owners={owners}
         submitting={submitting}
         handleSaveShip={handleSaveShip}
+        onOpenMovementModal={onOpenMovementModal}
       />
 
       <StayFormModal

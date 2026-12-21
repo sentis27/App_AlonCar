@@ -2,6 +2,8 @@
 
 Este documento consolida las reglas operativas y de negocio que aplican de forma global a todos los módulos del sistema (Activos, Recursos, Operaciones, Logística, Comercial y Analítica).
 
+> **Documentación Oficial Complementaria:** Ver mapa de circuitos punta a punta en [FLUJOS_OPERATIVOS_CARGA_DATOS.md](../FLUJOS_OPERATIVOS_CARGA_DATOS.md) y padrón de responsables (`14` puestos, `57` requisitos y Evolution API) en [MATRIZ_RESPONSABILIDAD_DATOS.md](../MATRIZ_RESPONSABILIDAD_DATOS.md).
+
 ## 1. Gestión de Trabajos Internos y de Infraestructura
 
 Las labores propias de mantenimiento del astillero (ej. mantenimiento de predio, reparación de equipos, operación de varadero) tienen un impacto directo en el consumo de recursos (pañol, horas de personal) pero no se facturan a un cliente externo. Para mantener la contabilidad aislada y permitir la analítica de costos, aplican las siguientes reglas:
@@ -121,11 +123,11 @@ Cuando el pañolero recibe una cantidad inferior a la solicitada (ej. llegan 18 
 
 ### 4.6. Alerta y Notificación Gerencial "SE COMPRA?"
 Al marcar un ítem en duda técnica/financiera con el estado `SE COMPRA?`:
-- El sistema alerta a los destinatarios configurados en Administración: **Hugo Sentis** (Gerente General), **Martín Sentis** (Gerente de Operaciones) y al **Jefe de Obra** asignado a la OT.
+- El sistema alerta a los destinatarios configurados en Administración: **Hugo Obregozo** (Dirección Operativa), **Martín Obregozo** (Jefe de Jefes de Obra) y al **Jefe de Obra** asignado a la OT.
 - Permite disparar la consulta por WhatsApp con los datos del material, buque y costo estimado para autorizar o desestimar la compra.
 
 ### 4.7. Configuración de Compradores y Despacho WhatsApp Web
-- **Dos Compradores Oficiales (Configurables desde `/admin`):** Teléfonos móviles de Jorge Sentis y Andrés gestionados centralizadamente en `system_settings`.
+- **Dos Compradores Oficiales (Configurables desde `/admin?tab=compras`):** Teléfonos móviles de **Jorge Sentis** (Supervisor / Jefe de Compras) y **Norma Caballero** (Operaria de Compras) gestionados centralizadamente en `system_settings`.
 - **Normalización Argentina:** Celulares convertidos automáticamente a formato internacional `549...`.
 - **Fallback para Líneas Fijas / 0810 (Air Liquide):** Detección automática y renderizado de botón de llamada telefónica directa (`tel:08102225272`) exhibiendo el Nº de Cliente (`2234867`).
 
@@ -363,10 +365,10 @@ El **Dashboard del Administrador** (`/admin`) centraliza la gobernanza operativa
      - `reports_to`: Línea jerárquica directa.
    - **Circuito Operativo en 5 Etapas Determinísticas:**
      - Etapa 1: Negociación y Fijación de Tarifas (Dirección Operativa - Hugo Obregozo).
-     - Etapa 2: Carga en ERP & Apertura de OTs (Administración - María José + Jefes de Obra).
-     - Etapa 3: Ejecución, Registro Diario & Pañol (Supervisión - Jorge + Pañol Rodrigo/Mariano + Sabrina). **Regla Dura:** Prohibido retirar materiales sin horas asignadas en la OT.
-     - Etapa 4: Auditoría Técnica y Cotejo de Facturación (Oficina Técnica - Omar + María José).
-     - Etapa 5: Auditoría Financiera, Retenciones & Pago (Tesorería - Graciela).
+     - Etapa 2: Carga en ERP & Apertura de OTs (Administración - María José López + Jefes de Obra: Martín Obregozo, Ale Camadelli, Pablo Novara y Omar Christensen).
+     - Etapa 3: Ejecución, Registro Diario & Pañol (Supervisión - Jorge Sentis + Pañol Mariano Rodríguez / Rodrigo Maciel + Sabrina). **Regla Dura:** Prohibido retirar materiales sin horas asignadas en la OT.
+     - Etapa 4: Auditoría Técnica y Cotejo de Facturación (Oficina Técnica - Omar Christensen + María José López).
+     - Etapa 5: Auditoría Financiera, Retenciones & Pago (Tesorería - Graciela Calabreta).
 
 5. **⚠️ Tarea Pendiente - Revisión Visual y Rediseño de Experiencia (UX):**
    - **Observación del Usuario:** La presentación visual actual del Circuito Operativo y la Ficha de Puestos genera sobrecarga visual o no convence en su disposición estética actual.

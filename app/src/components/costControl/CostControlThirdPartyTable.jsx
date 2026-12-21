@@ -40,6 +40,7 @@ export default function CostControlThirdPartyTable({
   searchQuery = '',
   hasActiveFilters = false,
   onClearAllFilters,
+  onRequestClarification,
 }) {
   const scrollContainerRef = useRef(null)
   const shipsById = useMemo(() => buildLookupMap(ships), [ships])
@@ -142,13 +143,26 @@ export default function CostControlThirdPartyTable({
                             <span>✓ En Terceros</span>
                           </span>
                         ) : (
-                          <span
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-950/90 text-amber-300 border border-amber-500/50"
-                            title="Sin servicio cargado en Terceros para este Barco, OT y Taller"
-                          >
-                            <AlertTriangle className="w-3.5 h-3.5" />
-                            <span>⚠ Sin servicio en Terceros</span>
-                          </span>
+                          <div className="inline-flex items-center gap-1.5">
+                            <span
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-950/90 text-amber-300 border border-amber-500/50"
+                              title="Sin servicio cargado en Terceros para este Barco, OT y Taller"
+                            >
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                              <span>⚠ Sin servicio en Terceros</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onRequestClarification?.({ mode: 'third_party', row, woObj })
+                              }}
+                              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/70 hover:bg-amber-900 text-amber-200 border border-amber-500/40 font-semibold cursor-pointer"
+                              title="Pedir aclaración con detalle de Horas y Materiales"
+                            >
+                              💬 Aclarar
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>

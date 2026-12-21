@@ -3,6 +3,7 @@ import { Wallet, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useModuleTab } from '../hooks/useModuleTab'
 import CanonicalActiveSubmoduleBadge from '../components/canonical/CanonicalActiveSubmoduleBadge'
+import TesoreriaGovernanceBanner from '../components/tesoreria/TesoreriaGovernanceBanner'
 import TesoreriaDeduccionesPanel from '../components/tesoreria/TesoreriaDeduccionesPanel'
 import TesoreriaCcPanel from '../components/tesoreria/TesoreriaCcPanel'
 import TesoreriaContratadosPanel from '../components/tesoreria/contratados/TesoreriaContratadosPanel'
@@ -146,6 +147,12 @@ export default function Tesoreria() {
             <span>Actualizar Quincena</span>
           </button>
         </div>
+
+        <TesoreriaGovernanceBanner
+          selectedPeriod={selectedPeriod}
+          deductionsData={data}
+          embedded
+        />
       </div>
 
       {errorMsg && (

@@ -14,6 +14,8 @@ import ShipWorkOrderPickerModal from '../ShipWorkOrderPickerModal'
 import PanolContractorSelect from './PanolContractorSelect'
 import CanonicalMaterialPicker from '../canonical/CanonicalMaterialPicker'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import FormulaNumericInput, { FormulaCellCornerMark } from '../canonical/FormulaNumericInput'
 import PanolMovimientoCostCell from './PanolMovimientoCostCell'
 import { describeFormula, getStoredCellFormula, getEditableCellInitialValue, formatFormulaNumericDisplay } from '../../lib/formulaEngine'
@@ -174,6 +176,12 @@ export default function PanolMovimientosPanel({
     }, 0)
   }
 
+  const cancelInlineField = () => {
+    suppressBlurCommitRef.current = true
+    setInlineEdit({ id: null, field: null, value: '' })
+    setTimeout(() => { suppressBlurCommitRef.current = false; grid.gridContainerRef.current?.focus() }, 0)
+  }
+
   const inlineFieldHandlers = (txId, field, val) => ({
     value: val,
     onChange: (e) => setInlineEdit({ id: txId, field, value: e.target.value }),
@@ -181,12 +189,7 @@ export default function PanolMovimientosPanel({
     onKeyDown: (e) => {
       e.stopPropagation()
       if (e.key === 'Enter') { e.preventDefault(); commitInlineField(txId, field, val, true) }
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        suppressBlurCommitRef.current = true
-        setInlineEdit({ id: null, field: null, value: '' })
-        setTimeout(() => { suppressBlurCommitRef.current = false; grid.gridContainerRef.current?.focus() }, 0)
-      }
+      if (e.key === 'Escape') { e.preventDefault(); cancelInlineField() }
     }
   })
 
@@ -1033,19 +1036,15 @@ export default function PanolMovimientosPanel({
                           {...cp.domProps}
                           onDoubleClick={() => setInlineEdit({ id: tx.id, field: 'notes', value: tx.notes || '' })}
                           className={`py-1 px-1 cursor-pointer text-slate-400 ${cp.className} ${isDeletionReq ? 'line-through text-rose-300' : ''}`}
-                          title={tx.notes || 'Doble clic para editar observaciones'}
+                          title={isEditingNotes || tx.notes ? undefined : 'Doble clic para editar observaciones'}
                         >
-                          {isEditingNotes ? (
-                            <input
-                              type="text" autoFocus
-                              {...inlineFieldHandlers(tx.id, 'notes', inlineEdit.value)}
-                              className="bg-slate-950 border border-cyan-400 rounded px-1 py-0.5 text-[10.5px] text-white focus:outline-none w-full"
-                            />
-                          ) : (
-                            <div className="max-w-[75px] xl:max-w-[100px] 2xl:max-w-[140px] truncate">
-                              <HighlightText text={tx.notes || '—'} query={searchQuery} />
-                            </div>
-                          )}
+                          <div className="max-w-[75px] xl:max-w-[100px] 2xl:max-w-[140px]">
+                            {isEditingNotes ? (
+                              <CanonicalMultilineInput variant="grid-cell" autoFocus value={inlineEdit.value} onChange={(val) => setInlineEdit({ id: tx.id, field: 'notes', value: val })} onSubmitEnter={() => commitInlineField(tx.id, 'notes', inlineEdit.value, true)} onCancel={cancelInlineField} onBlur={() => commitInlineField(tx.id, 'notes', inlineEdit.value, false)} ariaLabel="Observaciones" />
+                            ) : (
+                              <CanonicalMultilineCellPreview text={tx.notes} searchQuery={searchQuery} emptyLabel="—" label="Observaciones" placeholderTitle="Doble clic para editar observaciones" className={isDeletionReq ? 'line-through text-rose-300' : ''} />
+                            )}
+                          </div>
                           {renderFillHandle(cp)}
                         </td>
                       )

@@ -115,12 +115,19 @@ export default function ResumenGerencial() {
                 switchTab('resumen')
               }}
               onBackToSummary={() => switchTab('resumen')}
-              onRequestExpansion={async (otRow) => {
+              onRequestExpansion={async (otRow, note) => {
                 const wo = (state.data?.workOrders || []).find((w) => w.id === otRow.id)
-                if (!wo) return
-                await requestBillingExpansionService({ wo, ship: state.shipSummary?.ship, user: actorName })
-                await state.loadAll({ silent: true })
-                state.showFeedback('success', `Ampliación solicitada a ${otRow.foremanName || 'Jefe de Obra'} + Administrador.`)
+                if (!wo) throw new Error('No se encontró la Orden de Trabajo seleccionada.')
+                try {
+                  await requestBillingExpansionService({
+                    wo, ship: state.shipSummary?.ship, note, origin: 'RESUMEN_2', user: actorName, workers: state.data?.workers || []
+                  })
+                  await state.loadAll({ silent: true })
+                  state.showFeedback('success', `Ampliación solicitada a ${otRow.foremanName || 'Jefe de Obra'} + Administrador.`)
+                } catch (err) {
+                  state.showFeedback('error', err.message)
+                  throw err
+                }
               }}
               onSendOtToBilling={async (otRow) => {
                 const wo = (state.data?.workOrders || []).find((w) => w.id === otRow.id)

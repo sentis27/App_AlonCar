@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
   ClipboardList,
   Calendar,
@@ -8,30 +8,36 @@ import {
   GitBranch,
   ShieldCheck,
   Eye,
-  MessageSquare,
-  Send,
   Sparkles,
   Lock,
   User,
-  CheckCircle2,
-  AlertTriangle,
-  Combine
+  AlertTriangle
 } from 'lucide-react'
 import { WORK_ORDER_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import { getTodayArIso, toArIsoDate } from '../../lib/dateTimeCanonical.js'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge.jsx'
 import CanonicalPrcConfirmModal from '../canonical/CanonicalPrcConfirmModal.jsx'
 import { PRC_BUSINESS_RULE_NOTICE } from '../../schemas/prcRegistry.schema.js'
 import { buildPrcLookupMaps, formatPrcNumberLabel, resolvePrcForWorkItem } from '../../lib/prcRegistryRules.js'
 import { issueAndLinkPrcFromWorkOrderRowService, issueAndSaveTpCascadePrcService } from '../../services/prcIntegrationService.js'
 import WorkOrderSeparateModal from './WorkOrderSeparateModal.jsx'
+import WorkOrder360DetailModal from './WorkOrder360DetailModal.jsx'
 import OtCatalogModal from './OtCatalogModal.jsx'
+import WorkOrderVisitLockBanner from './WorkOrderVisitLockBanner.jsx'
+import {
+  DEFAULT_VISIT_FOREMAN_NAME,
+  canUserOpenPostZarpeOt,
+  evaluateOtOpeningEligibility,
+  getNextOtNumberForVisit,
+  resolveShipVisitContext
+} from '../../lib/shipVisitsEngine.js'
 import {
   buildStandardShipWorkOrdersCatalog,
   findDuplicateOtNameConflict,
-  findBatchOtNameConflicts,
-  isMergedWorkOrder
+  findBatchOtNameConflicts
 } from '../../lib/workOrderUnificationEngine.js'
 import {
   ESTADOS_TRABAJO,
@@ -40,9 +46,6 @@ import {
   extractBudgetDigits,
   formatSpecificBudgetLabel,
   formatShortDate,
-  computeOtState,
-  isWorkItemEliminada,
-  getNextOtNumberForShip,
   cleanWorkItemComment
 } from '../../lib/workOrdersConstants.js'
 import {
@@ -60,9 +63,7 @@ import {
   createForemanInlineService,
   saveThirdPartyCascadeService,
   saveThirdPartyEditService,
-  closeOtWithValidationService,
-  closeEntireWorkOrderTreeService,
-  submitAmpliarService
+  closeOtWithValidationService
 } from '../../lib/workOrdersService.js'
 
 export function WorkOrdersModalsContainer({
@@ -90,6 +91,8 @@ export function WorkOrdersModalsContainer({
   setTemplatePickerFromForm,
   // Data
   ships = [],
+  shipVisits = [],
+  shipStays = [],
   workOrders = [],
   workItems = [],
   templates = [],
@@ -103,6 +106,9 @@ export function WorkOrdersModalsContainer({
   prcMaps = null,
   prcRegistry = [],
   macroVariables = [],
+  profile = null,
+  orgRole = null,
+  capabilities = null,
   user,
   loadData,
   showWoGridFeedback,
@@ -152,6 +158,25 @@ export function WorkOrdersModalsContainer({
     () => (editingWorkItem ? resolvePrcForWorkItem(editingWorkItem, resolvedPrcMaps) : { prc: null, additionals: [], hasOfficialPrc: false }),
     [editingWorkItem, resolvedPrcMaps]
   )
+  const canOverrideDeparted = useMemo(
+    () => canUserOpenPostZarpeOt({ profile, orgRole, capabilities }),
+    [profile, orgRole, capabilities]
+  )
+  const resolveEligibilityForShip = useCallback((targetShipId) => {
+    const shipObj = ships.find((s) => String(s.id) === String(targetShipId)) || null
+    const { activeVisit, activeStay, departedVisit } = resolveShipVisitContext({ ship: shipObj, shipVisits, shipStays })
+    return evaluateOtOpeningEligibility({ ship: shipObj, activeVisit, activeStay, departedVisit, canOverrideDeparted })
+  }, [ships, shipVisits, shipStays, canOverrideDeparted])
+
+  const selectedShipEligibility = useMemo(
+    () => (workForm.ship_id ? resolveEligibilityForShip(workForm.ship_id) : { allowed: false, exempt: false, reason: '' }),
+    [workForm.ship_id, resolveEligibilityForShip]
+  )
+  const isNewOtBlockedByVisitLock =
+    !editingWorkItem && workForm.ot_mode === 'new' && Boolean(workForm.ship_id) && !selectedShipEligibility.allowed
+  const activeVisitIdForForm = editingWorkItem
+    ? (editingWorkItem.wo?.ship_visit_id ?? undefined)
+    : (workForm.ot_mode === 'new' ? (selectedShipEligibility.shipVisitId ?? null) : (selectedShipEligibility.shipVisitId || undefined))
 
   // Sincronizar apertura de WorkModal
   useEffect(() => {
@@ -173,7 +198,7 @@ export function WorkOrdersModalsContainer({
         created_date: row.wo?.created_at ? toArIsoDate(row.wo.created_at) : getTodayArIso(),
         description: row.description || '',
         status: row.status || 'En ejecución',
-        foreman_name: row.foreman_name || foremenList[0] || 'ALE CAMADELLI',
+        foreman_name: row.foreman_name || foremenList[0] || DEFAULT_VISIT_FOREMAN_NAME,
         work_type: row.work_type || 'HORA',
         assignment_type: row.assignment_type || 'Presupuesto General',
         specific_budget_id: existingDigits || '',
@@ -185,9 +210,13 @@ export function WorkOrdersModalsContainer({
       setSelectedBatchTemplates([])
       setShowInlineMultiPicker(false)
     } else {
-      const defaultShipId = preselectedWo ? preselectedWo.ship_id : (ships[0]?.id || '')
+      const defaultShipId = preselectedWo
+        ? preselectedWo.ship_id
+        : (ships.find((s) => resolveEligibilityForShip(s.id).allowed)?.id || ships[0]?.id || '')
+      const defaultElig = resolveEligibilityForShip(defaultShipId)
       const shipWos = buildStandardShipWorkOrdersCatalog(workOrders, workItems, {
         shipId: defaultShipId,
+        shipVisitId: defaultElig.shipVisitId || undefined,
         includeEliminated: false,
         includeClosed: false
       })
@@ -203,12 +232,12 @@ export function WorkOrdersModalsContainer({
         existing_wo_id: preselectedWo ? preselectedWo.id : (shipWos[0]?.id || ''),
         ot_creation_type: hasPending ? 'tabulada' : 'libre',
         selected_template_id: firstTpl?.template_id || '',
-        ot_number: getNextOtNumberForShip(workOrders, defaultShipId),
+        ot_number: getNextOtNumberForVisit(workOrders, { shipVisitId: defaultElig.shipVisitId || null, shipId: defaultShipId }),
         ot_title: firstTpl ? String(firstTpl.ot_title || '').toUpperCase() : '',
         created_date: getTodayArIso(),
         description: firstTpl?.description || '',
         status: 'En ejecución',
-        foreman_name: preselectedWo?.foreman_name || foremenList[0] || 'ALE CAMADELLI',
+        foreman_name: preselectedWo?.foreman_name || (defaultElig.allowed && defaultElig.defaultForemanName) || foremenList[0] || DEFAULT_VISIT_FOREMAN_NAME,
         work_type: 'HORA',
         assignment_type: 'Presupuesto General',
         specific_budget_id: '',
@@ -225,7 +254,7 @@ export function WorkOrdersModalsContainer({
     setContractorSelectInput('')
     setIsContractorListOpen(false)
     setIsCreatingForemanInline(false)
-  }, [isWorkModalOpen, editingWorkItem, preselectedWo, ships, workOrders, foremenList])
+  }, [isWorkModalOpen, editingWorkItem, preselectedWo, ships, workOrders, workItems, foremenList, resolveEligibilityForShip])
 
   const hasThirdPartyPermission = (contractorName) => {
     if (!contractorName) return false
@@ -250,28 +279,36 @@ export function WorkOrdersModalsContainer({
 
   const standardShipWos = useMemo(() => {
     if (!workForm.ship_id) return []
+    const visitFilter = editingWorkItem
+      ? (editingWorkItem.wo?.ship_visit_id || undefined)
+      : (selectedShipEligibility.shipVisitId || undefined)
     return buildStandardShipWorkOrdersCatalog(workOrders, workItems, {
       shipId: workForm.ship_id,
+      shipVisitId: visitFilter,
       includeEliminated: false,
       includeClosed: Boolean(editingWorkItem)
     })
-  }, [workOrders, workItems, workForm.ship_id, editingWorkItem])
+  }, [workOrders, workItems, workForm.ship_id, editingWorkItem, selectedShipEligibility.shipVisitId])
 
   const workDuplicateConflict = useMemo(() => {
     if (editingWorkItem || workForm.ot_mode !== 'new' || !workForm.ship_id) return null
     const singleTitle = workForm.ot_title || (selectedBatchTemplates.length === 1 ? selectedBatchTemplates[0].ot_title : '')
-    return findDuplicateOtNameConflict(workOrders, workItems, workForm.ship_id, singleTitle)
-  }, [editingWorkItem, workForm.ot_mode, workForm.ship_id, workForm.ot_title, selectedBatchTemplates, workOrders, workItems])
+    return findDuplicateOtNameConflict(workOrders, workItems, workForm.ship_id, singleTitle, null, { shipVisitId: activeVisitIdForForm })
+  }, [editingWorkItem, workForm.ot_mode, workForm.ship_id, workForm.ot_title, selectedBatchTemplates, workOrders, workItems, activeVisitIdForForm])
 
   const batchDuplicateConflicts = useMemo(() => {
     if (editingWorkItem || workForm.ot_mode !== 'new' || !workForm.ship_id || selectedBatchTemplates.length <= 1) return []
-    return findBatchOtNameConflicts(workOrders, workItems, workForm.ship_id, selectedBatchTemplates)
-  }, [editingWorkItem, workForm.ot_mode, workForm.ship_id, selectedBatchTemplates, workOrders, workItems])
+    return findBatchOtNameConflicts(workOrders, workItems, workForm.ship_id, selectedBatchTemplates, { shipVisitId: activeVisitIdForForm })
+  }, [editingWorkItem, workForm.ot_mode, workForm.ship_id, selectedBatchTemplates, workOrders, workItems, activeVisitIdForForm])
 
   const handleSaveWorkSubmit = async (e) => {
     e.preventDefault()
     if (!workForm.ship_id) {
       alert('Seleccioná un Barco.')
+      return
+    }
+    if (isNewOtBlockedByVisitLock) {
+      showWoGridFeedback('error', selectedShipEligibility.reason)
       return
     }
     if (!editingWorkItem && workForm.ot_mode === 'new') {
@@ -302,7 +339,15 @@ export function WorkOrdersModalsContainer({
         selectedBatchTemplates,
         workers,
         user,
-        getNextOtNumberForShip: (shipId, off) => getNextOtNumberForShip(workOrders, shipId, off)
+        profile,
+        orgRole,
+        capabilities,
+        getNextOtNumberForShip: (shipId, off) =>
+          getNextOtNumberForVisit(workOrders, {
+            shipVisitId: selectedShipEligibility.shipVisitId || null,
+            shipId,
+            offset: off
+          })
       })
       let prcNumMsg = ''
       if (issueOfficialPrc && saveRes?.savedWorkItem) {
@@ -435,31 +480,7 @@ export function WorkOrdersModalsContainer({
   }
 
   // -------------------------------------------------------------
-  // 5. ESTADOS LOCALES DE FICHA 360 / AMPLIAR
-  // -------------------------------------------------------------
-  const [isAmpliarModalOpen, setIsAmpliarModalOpen] = useState(false)
-  const [ampliarText, setAmpliarText] = useState('')
-  const [submittingAmpliar, setSubmittingAmpliar] = useState(false)
-
-  const handleSubmitAmpliar = async (e) => {
-    e.preventDefault()
-    setSubmittingAmpliar(true)
-    try {
-      const notes = await submitAmpliarService(selectedWoDetail, ampliarText, user)
-      setSelectedWoDetail((p) => ({ ...p, notes }))
-      setAmpliarText('')
-      setIsAmpliarModalOpen(false)
-      await loadData()
-      showWoGridFeedback('success', 'Consulta asentada en la bitácora.')
-    } catch (err) {
-      showWoGridFeedback('error', 'Error al asentar consulta: ' + err.message)
-    } finally {
-      setSubmittingAmpliar(false)
-    }
-  }
-
-  // -------------------------------------------------------------
-  // 6. IMPORTACIÓN OPERATIVA DESDE CATÁLOGO OT.ABC (SOLO DESCRIPCIÓN)
+  // 5. IMPORTACIÓN OPERATIVA DESDE CATÁLOGO OT.ABC (SOLO DESCRIPCIÓN)
   // -------------------------------------------------------------
   const handleConfirmCatalogMultiSelection = (selectionList) => {
     if (!Array.isArray(selectionList) || selectionList.length === 0) return
@@ -522,7 +543,7 @@ export function WorkOrdersModalsContainer({
         footerRight={
           <button
             type="submit"
-            disabled={savingWork || (!editingWorkItem && workForm.ot_mode === 'new' && (Boolean(workDuplicateConflict) || batchDuplicateConflicts.length > 0))}
+            disabled={savingWork || isNewOtBlockedByVisitLock || (!editingWorkItem && workForm.ot_mode === 'new' && (Boolean(workDuplicateConflict) || batchDuplicateConflicts.length > 0))}
             className="px-5 py-1.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black rounded-xl cursor-pointer flex items-center gap-1.5 shadow-lg shadow-emerald-500/20"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -580,13 +601,24 @@ export function WorkOrdersModalsContainer({
                 value={workForm.ship_id}
                 onChange={(e) => {
                   const newShipId = e.target.value
-                  const shipWos = buildStandardShipWorkOrdersCatalog(workOrders, workItems, { shipId: newShipId, includeEliminated: false, includeClosed: false })
-                  setWorkForm((p) => ({ ...p, ship_id: newShipId, existing_wo_id: shipWos[0]?.id || '', ot_number: getNextOtNumberForShip(workOrders, newShipId) }))
+                  const elig = resolveEligibilityForShip(newShipId)
+                  const shipWos = buildStandardShipWorkOrdersCatalog(workOrders, workItems, { shipId: newShipId, shipVisitId: elig.shipVisitId || undefined, includeEliminated: false, includeClosed: false })
+                  setWorkForm((p) => ({
+                    ...p,
+                    ship_id: newShipId,
+                    existing_wo_id: shipWos[0]?.id || '',
+                    ot_number: getNextOtNumberForVisit(workOrders, { shipVisitId: elig.shipVisitId || null, shipId: newShipId }),
+                    foreman_name: elig.allowed && elig.defaultForemanName ? elig.defaultForemanName : p.foreman_name
+                  }))
                 }}
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold disabled:opacity-60 focus:outline-none focus:border-cyan-400"
               >
                 <option value="">-- Seleccionar Barco --</option>
-                {ships.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {ships.map((s) => {
+                  const el = resolveEligibilityForShip(s.id)
+                  const tag = el.exempt ? ' (Astillero · Libre)' : el.overrideDeparted ? ` (${el.visitCode} · ZARPADO Exc.)` : el.allowed ? ` (${el.visitCode} · ${el.activeLocation})` : el.isDeparted ? ` (${el.visitCode} · ZARPADO)` : ' (Sin estadía)'
+                  return <option key={s.id} value={s.id}>{s.name}{tag}</option>
+                })}
               </select>
             </div>
             {workForm.ot_mode === 'new' ? (
@@ -634,6 +666,12 @@ export function WorkOrdersModalsContainer({
               </div>
             )}
           </div>
+
+          <WorkOrderVisitLockBanner
+            eligibility={selectedShipEligibility}
+            shipSelected={Boolean(workForm.ship_id)}
+            isNewOt={!editingWorkItem && workForm.ot_mode === 'new'}
+          />
 
           {workForm.ot_mode === 'new' && (workDuplicateConflict || batchDuplicateConflicts.length > 0) && (
             <div className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-2 ${(workDuplicateConflict?.kind || batchDuplicateConflicts[0]?.kind) === 'ELIMINATED' ? 'bg-amber-950/60 border-amber-500/60 text-amber-200' : 'bg-rose-950/60 border-rose-500/60 text-rose-200'}`}>
@@ -717,7 +755,7 @@ export function WorkOrdersModalsContainer({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start">
             <div className="md:col-span-6">
               <label className="block text-[11px] font-semibold text-slate-400 mb-1">Descripción Técnica <span className="text-rose-400">*</span></label>
-              <input type="text" required value={workForm.description} onChange={(e) => setWorkForm((prev) => ({ ...prev, description: e.target.value }))} placeholder="Detallá los trabajos a realizar..." className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              <CanonicalMultilineInput variant="field" minRows={1} maxHeight={128} required value={workForm.description} onChange={(val) => setWorkForm((prev) => ({ ...prev, description: val }))} placeholder="Detallá los trabajos a realizar..." className="w-full bg-slate-950" />
             </div>
             <div className="md:col-span-3">
               <label className="block text-[11px] font-semibold text-slate-400 mb-1">Estado del Trabajo <span className="text-rose-400">*</span></label>
@@ -727,7 +765,7 @@ export function WorkOrdersModalsContainer({
             </div>
             <div className="md:col-span-3">
               <label className="block text-[11px] font-semibold text-slate-400 mb-1">Comentarios</label>
-              <input type="text" value={workForm.comments} onChange={(e) => setWorkForm((prev) => ({ ...prev, comments: e.target.value }))} placeholder="Comentario interno opcional..." className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              <CanonicalMultilineInput variant="field" minRows={1} maxHeight={128} value={workForm.comments} onChange={(val) => setWorkForm((prev) => ({ ...prev, comments: val }))} placeholder="Comentario interno opcional..." className="w-full bg-slate-950" />
             </div>
           </div>
         </CanonicalStepperStep>
@@ -748,6 +786,9 @@ export function WorkOrdersModalsContainer({
                 </div>
               ) : (
                 <select value={workForm.foreman_name} onChange={(e) => setWorkForm((prev) => ({ ...prev, foreman_name: e.target.value }))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-cyan-400">
+                  {workForm.foreman_name && !foremenList.includes(workForm.foreman_name) && (
+                    <option value={workForm.foreman_name}>{workForm.foreman_name}</option>
+                  )}
                   {foremenList.map((f) => <option key={f} value={f}>{f}</option>)}
                 </select>
               )}
@@ -928,11 +969,11 @@ export function WorkOrdersModalsContainer({
             <form onSubmit={handleSaveThirdPartyEdit} className="space-y-3.5 text-xs">
               <div>
                 <label className="block text-[11px] font-bold text-cyan-400 uppercase mb-1">Directas (desde OT)</label>
-                <div className="p-3 rounded-xl bg-slate-950 border border-cyan-900/60 text-slate-200">{editingThirdParty.direct_observations || 'Sin descripción'}</div>
+                <CanonicalMultilineText as="div" value={editingThirdParty.direct_observations} emptyLabel="Sin descripción" className="p-3 rounded-xl bg-slate-950 border border-cyan-900/60 text-slate-200" />
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-purple-300 uppercase mb-1">Específicas (Terceros)</label>
-                <textarea rows={3} value={editingThirdParty.specific_observations || ''} onChange={(e) => setEditingThirdParty((p) => ({ ...p, specific_observations: e.target.value }))} className="w-full bg-slate-950 border border-purple-600/60 rounded-xl p-3 text-xs text-white" />
+                <CanonicalMultilineInput variant="field" minRows={3} maxHeight={160} value={editingThirdParty.specific_observations || ''} onChange={(val) => setEditingThirdParty((p) => ({ ...p, specific_observations: val }))} className="w-full bg-slate-950 border-purple-600/60 rounded-xl p-3" />
               </div>
 
               <div className="pt-3 border-t border-slate-800 flex justify-end gap-2">
@@ -944,121 +985,20 @@ export function WorkOrdersModalsContainer({
         </div>
       )}
 
-      {/* 5. FICHA 360 / CIERRE */}
-      {selectedWoDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto font-sans">
-          <div className="w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl p-6 relative my-8">
-            {(() => {
-              const items = itemsByWoMap[selectedWoDetail.id] || []
-              const computed = computeOtState(selectedWoDetail, items)
-              const dates = otMetricsAndDatesMap[selectedWoDetail.id] || { totalHours: 0 }
-              return (
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between border-b border-slate-800 pb-3">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-mono text-xs font-black text-primary px-2.5 py-0.5 rounded bg-primary/10 border border-primary/30">{selectedWoDetail.ot_number}</span>
-                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${computed.color}`}>{computed.label}</span>
-                      </div>
-                      <h2 className="text-xl font-black text-white">{selectedWoDetail.title}</h2>
-                    </div>
-                    <button type="button" onClick={() => setSelectedWoDetail(null)} className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 cursor-pointer"><X className="w-5 h-5" /></button>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs">
-                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><span className="text-[10px] text-slate-500 uppercase block">Horas Imp.</span><strong className="text-primary font-black">{dates.totalHours} hs</strong></div>
-                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><span className="text-[10px] text-slate-500 uppercase block">F. Creación</span><strong className="text-white font-bold">{formatShortDate(dates.createdDate, true)}</strong></div>
-                    <div className="p-3 rounded-xl bg-slate-950 border border-emerald-900/50"><span className="text-[10px] text-emerald-400 uppercase block">F. Inicio</span><strong className="text-emerald-300 font-bold">{formatShortDate(dates.startDate, true)}</strong></div>
-                    <div className="p-3 rounded-xl bg-slate-950 border border-cyan-900/50"><span className="text-[10px] text-cyan-400 uppercase block">F. Final</span><strong className="text-cyan-300 font-bold">{formatShortDate(dates.endDate, true)}</strong></div>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => setIsAmpliarModalOpen(true)} className="px-3 py-1.5 bg-amber-500/15 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                        <Send className="w-3.5 h-3.5" /><span>Botón Ampliar</span>
-                      </button>
-                      {typeof onOpenUnifyModal === 'function' && !isMergedWorkOrder(selectedWoDetail) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const target = selectedWoDetail
-                            setSelectedWoDetail(null)
-                            onOpenUnifyModal(target)
-                          }}
-                          className="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Combine className="w-3.5 h-3.5" /><span>Unificar OT</span>
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap justify-end">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await closeEntireWorkOrderTreeService({ wo: selectedWoDetail, targetStatus: 'Finalizado', user })
-                          await loadData()
-                          setSelectedWoDetail(null)
-                          showWoGridFeedback('success', 'Todas las subtareas dadas por Finalizadas.')
-                        }}
-                        className="px-3 py-1.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs cursor-pointer flex items-center gap-1 shadow-sm"
-                        title="Pasa todas las subtareas a Finalizado sin sellar la OT aún"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Finalizar Subtareas</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await closeEntireWorkOrderTreeService({ wo: selectedWoDetail, targetStatus: 'Facturado', allowPostBillingCosts: false, user })
-                          await loadData()
-                          setSelectedWoDetail(null)
-                          showWoGridFeedback('success', 'OT Facturada y Cerrada en 1 clic.')
-                        }}
-                        className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold cursor-pointer"
-                        title="Pasa todas las subtareas a Facturado y sella la OT"
-                      >
-                        Facturar y Cerrar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await closeEntireWorkOrderTreeService({ wo: selectedWoDetail, targetStatus: 'Facturado', allowPostBillingCosts: true, user })
-                          await loadData()
-                          setSelectedWoDetail(null)
-                          showWoGridFeedback('success', 'OT Facturada con permiso post-cierre.')
-                        }}
-                        className="px-3.5 py-1.5 bg-slate-800 text-purple-300 border border-purple-500/40 rounded-xl text-xs font-bold cursor-pointer"
-                        title="Factura y cierra con permiso DEC-011 de imputaciones tardías"
-                      >
-                        Facturar y Abierta (DEC-011)
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })()}
-          </div>
-        </div>
-      )}
-
-      {/* 6. AMPLIAR MODAL */}
-      {isAmpliarModalOpen && selectedWoDetail && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150 font-sans">
-          <div className="w-full max-w-md bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-5">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
-              <div className="flex items-center gap-2"><MessageSquare className="w-4 h-4 text-amber-400" /><h3 className="text-sm font-black text-white">Ampliar / Consulta a Jefe de Obra</h3></div>
-              <button type="button" onClick={() => setIsAmpliarModalOpen(false)} className="text-slate-400 hover:text-white p-1"><X className="w-4 h-4" /></button>
-            </div>
-            <form onSubmit={handleSubmitAmpliar} className="space-y-3 text-xs">
-              <textarea rows={4} required value={ampliarText} onChange={(e) => setAmpliarText(e.target.value)} placeholder={`Escribir consulta para ${selectedWoDetail.foreman_name || 'Jefe de Obra'}...`} className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-amber-400" autoFocus />
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setIsAmpliarModalOpen(false)} className="px-3.5 py-1.5 bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Cancelar</button>
-                <button type="submit" disabled={submittingAmpliar} className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl cursor-pointer">{submittingAmpliar ? 'Enviando...' : 'Asentar Consulta'}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* 5. FICHA 360° UNIFICADA (MODULAR) */}
+      <WorkOrder360DetailModal
+        selectedWoDetail={selectedWoDetail}
+        setSelectedWoDetail={setSelectedWoDetail}
+        items={selectedWoDetail ? (itemsByWoMap[selectedWoDetail.id] || []) : []}
+        dates={selectedWoDetail ? (otMetricsAndDatesMap[selectedWoDetail.id] || { totalHours: 0 }) : { totalHours: 0 }}
+        ships={ships}
+        workers={workers}
+        profile={profile}
+        user={user}
+        loadData={loadData}
+        showWoGridFeedback={showWoGridFeedback}
+        onOpenUnifyModal={onOpenUnifyModal}
+      />
 
       {/* 7. CATÁLOGO OT.ABC MODULAR */}
       <OtCatalogModal

@@ -1,5 +1,7 @@
 import { Users, Save } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { ASTILLERO_BASE_CATEGORIES } from '../../lib/personalNominaHelpers'
+import { formatWorkerName, formatWorkerNameWhileTyping, sanitizeDni } from '../../lib/personalWorkerFormatRules.js'
 import { PERSONAL_WORKER_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import PersonalWorkerCenterFields from './PersonalWorkerCenterFields'
@@ -24,6 +26,8 @@ export default function PersonalWorkerFormModal({
   dollarRate,
   onOpenAddTradeModal
 }) {
+  const { capabilities } = useAuth()
+  const canManageContracts = capabilities ? Boolean(capabilities.canManageWorkerContracts) : true
   const permissions = [
     { key: 'can_withdraw_materials', label: <>Retirar de Pañol (<strong>P</strong>)</>, boxCls: 'text-emerald-300 hover:border-emerald-500/40', inputCls: 'text-emerald-500 accent-emerald-500' },
     { key: 'can_impute_hours', label: <>Imputar Horas (<strong>H</strong>)</>, boxCls: 'text-cyan-300 hover:border-cyan-500/40', inputCls: 'text-primary accent-primary' },
@@ -62,21 +66,26 @@ export default function PersonalWorkerFormModal({
           setCustomGroupName={setCustomGroupName}
           availableContractorGroups={availableContractorGroups}
           availableTallerGroups={availableTallerGroups}
+          canManageContracts={canManageContracts}
         />
       </CanonicalStepperStep>
 
       <CanonicalStepperStep step={2} helpEntry={PERSONAL_WORKER_STEP_HELP[2]} title="IDENTIFICACIÓN DEL OPERARIO">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-          <div className="md:col-span-6">
+          <div className="md:col-span-5">
             <label className="block text-[11px] font-semibold text-slate-400 mb-1">Nombre Completo <span className="text-rose-400">*</span></label>
-            <input type="text" autoFocus required placeholder="Ej: JUAN PÉREZ" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white uppercase font-bold focus:outline-none focus:border-cyan-400" />
+            <input type="text" autoFocus required placeholder={formData.admin_center === 'ASTILLERO' ? 'Ej: Ruiz, Jorge' : 'Ej: AVALOS'} value={formData.name} onChange={(e) => setFormData({ ...formData, name: formatWorkerNameWhileTyping(e.target.value, formData.admin_center) })} onBlur={() => setFormData((prev) => ({ ...prev, name: formatWorkerName(prev.name, prev.admin_center) }))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-cyan-400" />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-semibold text-slate-400 mb-1">DNI <span className="text-[10px] text-amber-400/80" title="No bloquea el alta; queda una alarma activa hasta completarlo">(pendiente genera alarma)</span></label>
+            <input type="text" inputMode="numeric" placeholder="Ej: 32123456 (sin puntos)" value={formData.dni || ''} onChange={(e) => setFormData({ ...formData, dni: sanitizeDni(e.target.value) })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-cyan-400" />
           </div>
           <div className="md:col-span-3">
             <label className="block text-[11px] font-semibold text-slate-400 mb-1">Teléfono / WhatsApp</label>
             <input type="tel" placeholder="+54 9 223 123-4567" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-cyan-400" />
           </div>
-          <div className="md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">Estado Operativo</label>
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-semibold text-slate-400 mb-1">Estado</label>
             <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-cyan-400">
               <option value="ACTIVO">🟢 ACTIVO</option>
               <option value="INACTIVO">🔴 INACTIVO</option>

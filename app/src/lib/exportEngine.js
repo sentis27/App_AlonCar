@@ -6,6 +6,50 @@
  * compatible nativamente con Microsoft Excel y Google Sheets.
  */
 
+// Escapar valores para CSV preservando saltos intra-celda (\n) y duplicando comillas
+export function escapeCsvValue(val) {
+  if (val === null || val === undefined) return '""'
+  const str = String(val).replace(/\r\n?/g, '\n').replace(/"/g, '""')
+  return `"${str}"`
+}
+
+/**
+ * Construye el contenido CSV (UTF-8 con BOM y separador ;) para descarga o prueba unitaria.
+ */
+export function buildSpreadsheetCsvContent({ rows = [], columns = null } = {}) {
+  if (!rows || rows.length === 0) return ''
+
+  let headers = []
+  let colKeys = []
+  const formatters = {}
+
+  if (columns && columns.length > 0) {
+    headers = columns.map((c) => c.label || c.key)
+    colKeys = columns.map((c) => c.key)
+    columns.forEach((c) => {
+      if (typeof c.formatter === 'function') {
+        formatters[c.key] = c.formatter
+      }
+    })
+  } else {
+    const firstRow = rows[0]
+    colKeys = Object.keys(firstRow).filter((k) => typeof firstRow[k] !== 'object' || firstRow[k] === null)
+    headers = colKeys.map((k) => k.replace(/_/g, ' ').toUpperCase())
+  }
+
+  const csvRows = [headers.map(escapeCsvValue).join(';')]
+  for (const row of rows) {
+    const values = colKeys.map((key) => {
+      const val = formatters[key] ? formatters[key](row[key], row) : row[key]
+      return escapeCsvValue(val)
+    })
+    csvRows.push(values.join(';'))
+  }
+
+  // Usar BOM \uFEFF para que Excel reconozca tildes, ñ y caracteres latinos
+  return '\uFEFF' + csvRows.join('\r\n')
+}
+
 /**
  * Convierte un arreglo de objetos o filas a un archivo CSV con formato estándar Excel (UTF-8 con BOM)
  * @param {Object} options
@@ -19,52 +63,7 @@ export function exportToSpreadsheet({ filename = 'exportacion_aloncar', rows = [
     return
   }
 
-  let headers = []
-  let colKeys = []
-  let formatters = {}
-
-  if (columns && columns.length > 0) {
-    headers = columns.map(c => c.label || c.key)
-    colKeys = columns.map(c => c.key)
-    columns.forEach(c => {
-      if (typeof c.formatter === 'function') {
-        formatters[c.key] = c.formatter
-      }
-    })
-  } else {
-    // Si no se pasan columnas, extraer todas las propiedades del primer registro excluyendo objetos complejos
-    const firstRow = rows[0]
-    colKeys = Object.keys(firstRow).filter(k => typeof firstRow[k] !== 'object' || firstRow[k] === null)
-    headers = colKeys.map(k => k.replace(/_/g, ' ').toUpperCase())
-  }
-
-  // Escapar valores para CSV (comillas dobles, comas, saltos de línea)
-  const escapeCsvValue = (val) => {
-    if (val === null || val === undefined) return '""'
-    const str = String(val).replace(/"/g, '""')
-    return `"${str}"`
-  }
-
-  const csvRows = []
-  // 1. Cabecera
-  csvRows.push(headers.map(escapeCsvValue).join(';'))
-
-  // 2. Filas de datos
-  for (const row of rows) {
-    const values = colKeys.map(key => {
-      let val
-      if (formatters[key]) {
-        val = formatters[key](row[key], row)
-      } else {
-        val = row[key]
-      }
-      return escapeCsvValue(val)
-    })
-    csvRows.push(values.join(';'))
-  }
-
-  // Usar BOM \uFEFF para que Excel reconozca tildes, ñ y caracteres latinos
-  const csvContent = '\uFEFF' + csvRows.join('\r\n')
+  const csvContent = buildSpreadsheetCsvContent({ rows, columns })
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
 

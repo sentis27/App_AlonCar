@@ -21,7 +21,7 @@ function fmtMoney(val) {
 }
 
 function escapeHtml(str = '') {
-  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return String(str || '').replace(/\r\n?/g, '\n').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 /**
@@ -29,7 +29,7 @@ function escapeHtml(str = '') {
  * para evitar huecos muertos debajo de los subtrabajos al imprimir.
  */
 export function trimTrailingEmptyHtml(raw = '') {
-  let out = String(raw || '').trim()
+  let out = String(raw || '').replace(/\r\n?/g, '\n').trim()
   const trailingEmptyPattern = /(?:\s|<br\s*\/?>|&nbsp;|<(?:div|p)>(?:\s|<br\s*\/?>|&nbsp;)*<\/(?:div|p)>)+$/i
   const leadingEmptyPattern = /^(?:\s|<br\s*\/?>|&nbsp;|<(?:div|p)>(?:\s|<br\s*\/?>|&nbsp;)*<\/(?:div|p)>)+/i
   out = out.replace(leadingEmptyPattern, '').replace(trailingEmptyPattern, '')

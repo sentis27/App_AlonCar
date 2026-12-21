@@ -11,8 +11,8 @@ import { CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import LaborFacialClockWorkspace from './LaborFacialClockWorkspace.jsx'
 import LaborClockAssignSheet from './LaborClockAssignSheet.jsx'
 import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
+import { importFacialClockCsvService, loadFacialClockDayStateService } from '../../services/facialClockService.js'
 
-const STORAGE_PREFIX = 'aloncar_facial_clock_v1_'
 const FOLDER_PATH_KEY = 'aloncar_facial_clock_folder_label'
 
 export default function LaborFacialClockModal({
@@ -44,17 +44,36 @@ export default function LaborFacialClockModal({
 
   useEffect(() => {
     if (!isOpen) return
-    try {
-      const saved = localStorage.getItem(`${STORAGE_PREFIX}${dateLogged}`)
-      const parsed = saved ? JSON.parse(saved) : {}
-      setAttendees(parsed.attendees || [])
-      setClosingRecords(parsed.closingRecords || [])
-    } catch {
-      setAttendees([])
-      setClosingRecords([])
-    }
+    let active = true
+    loadFacialClockDayStateService({ workDate: dateLogged, existingLogs: recentLogs })
+      .then((res) => {
+        if (!active) return
+        const recs = res.records || []
+        const mappedA = recs.map((r) => ({
+          id: r.id,
+          worker_name: r.worker_name,
+          worker_type: Math.round(r.projected_hours || 9) === 8 ? 'Contratista' : 'Astillero',
+          group_name: r.worker_name,
+          estimated_hours: r.projected_hours ?? 9,
+          clock_in: r.entry_time,
+          clock_out: r.exit_time,
+          early_arrival_flagged: r.early_arrival_flagged,
+          early_arrival_discarded: r.early_arrival_discarded,
+          work_date: r.work_date,
+          entry_time: r.entry_time,
+          exit_time: r.exit_time,
+          projected_hours: r.projected_hours,
+          actual_hours: r.actual_normal_hours != null
+            ? Number(r.actual_normal_hours) + Number(r.actual_extra_50_hours || 0) + Number(r.actual_extra_100_hours || 0)
+            : null,
+        }))
+        setAttendees(mappedA)
+        setClosingRecords(mappedA.filter((r) => r.actual_hours !== null))
+      })
+      .catch(() => { setAttendees([]); setClosingRecords([]) })
     setModalAlert(null)
-  }, [isOpen, dateLogged])
+    return () => { active = false }
+  }, [isOpen, dateLogged, recentLogs])
 
   useEffect(() => {
     if (!isOpen) return
@@ -70,25 +89,40 @@ export default function LaborFacialClockModal({
 
   if (!isOpen) return null
 
-  const persistSession = (nextA, nextC) => {
-    try { localStorage.setItem(`${STORAGE_PREFIX}${dateLogged}`, JSON.stringify({ attendees: nextA, closingRecords: nextC })) } catch { /* ignore */ }
-  }
-
-  const applyCsvText = (rawText, mode) => {
+  const applyCsvText = async (rawText, mode, fileName = 'reloj.csv') => {
     const { rows } = parseFacialClockCsv(rawText, dbWorkers)
     if (rows.length === 0) { setModalAlert({ type: 'error', text: 'No se reconocieron filas válidas en el archivo CSV.' }); return }
-    if (mode === 'ingreso') {
-      setAttendees(rows)
-      persistSession(rows, closingRecords)
-      setExpandedGroups(new Set(rows.slice(0, 3).map(r => r.group_name)))
-      setModalAlert({ type: 'success', text: `✔ Ingreso importado: ${rows.length} personas agrupadas.` })
-    } else {
-      const nextA = attendees.length > 0 ? attendees : rows
-      setAttendees(nextA)
-      setClosingRecords(rows)
-      persistSession(nextA, rows)
-      setShowReconciliation(true)
-      setModalAlert({ type: 'success', text: `✔ Fichaje final cargado (${rows.length} registros). Comparativa lista.` })
+    const uploadType = mode === 'ingreso' ? 'ENTRADA_DIA' : 'CIERRE_AYER'
+    try {
+      const res = await importFacialClockCsvService({
+        uploadDate: dateLogged,
+        uploadType,
+        fileName,
+        rawCsv: rawText,
+        parsedRows: rows,
+        workers: dbWorkers,
+        existingLogs: recentLogs,
+        actor: user?.email || 'Sabrina',
+      })
+      if (mode === 'ingreso') {
+        setAttendees(rows)
+        setExpandedGroups(new Set(rows.slice(0, 3).map(r => r.group_name)))
+        setModalAlert({
+          type: 'success',
+          text: `✔ Entrada guardada en Supabase: ${rows.length} pers. (${res.absentWorkers?.length || 0} ausencias, ${res.lateWorkers?.length || 0} tardanzas).`,
+        })
+      } else {
+        setAttendees((prev) => (prev.length > 0 ? prev : rows))
+        setClosingRecords(rows)
+        setShowReconciliation(true)
+        setModalAlert({
+          type: 'success',
+          text: `✔ Cierre guardado en Supabase: ${rows.length} reg., ${res.discrepancies?.length || 0} diferencia(s).`,
+        })
+      }
+      fetchData?.({ silent: true })
+    } catch (err) {
+      setModalAlert({ type: 'error', text: err.message })
     }
   }
 
@@ -96,7 +130,7 @@ export default function LaborFacialClockModal({
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = () => applyCsvText(String(reader.result || ''), mode)
+    reader.onload = () => applyCsvText(String(reader.result || ''), mode, file.name)
     reader.readAsText(file)
     e.target.value = ''
   }
@@ -165,10 +199,10 @@ export default function LaborFacialClockModal({
               <FolderOpen className="w-3.5 h-3.5 text-cyan-400" /><span className="hidden md:inline">Carpeta: {folderLabel}</span><span className="md:hidden">Carpeta</span>
             </button>
             <button type="button" tabIndex={-1} onClick={() => entryInputRef.current?.click()} className="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 text-cyan-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-              <Upload className="w-3.5 h-3.5" /> CSV Entrada
+              <Upload className="w-3.5 h-3.5" /> CSV Entrada Hoy (9h)
             </button>
             <button type="button" tabIndex={-1} onClick={() => closingInputRef.current?.click()} className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-              <Upload className="w-3.5 h-3.5" /> CSV Cierre
+              <Upload className="w-3.5 h-3.5" /> CSV Cierre Ayer (Arqueo)
             </button>
             <button type="button" tabIndex={-1} onClick={() => handleSimulate(attendees.length === 0 ? 'ingreso' : 'cierre')} className="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer" title="Simular desde Padrón mientras queda pendiente el formato exacto del reloj">
               <Sparkles className="w-3.5 h-3.5" /> {attendees.length === 0 ? 'Simular Ingreso' : 'Simular Cierre'}

@@ -51,7 +51,7 @@ flowchart TD
         I --> K["Lote de Pedidos (Estado: PEDIR / SOLICITUD)"]
         J --> K
         FT --> K
-        K --> M["Selector de Comprador: Jorge Sentis / Andrés"]
+        K --> M["Selector de Comprador: Jorge Sentis / Norma Caballero"]
         M --> N["Apertura WhatsApp Web con Texto Formal"]
         N --> O["Transición a Estado: PEDIDO"]
     end
@@ -102,7 +102,7 @@ La cabecera de la tabla permanece congelada en la parte superior (`sticky top-0 
 1. **1. Por Emitir:** Total (`PEDIR` + `SOLICITUD`) con sub-botones individuales.
 2. **2. Cotizaciones:** Total con sub-botones: `COTIZAR`, `SOLIC.`, `EVAL.` y `APROB.`.
 3. **3. En Proveedor:** Total en tránsito (`PEDIDO` + `PEDIDO INCOMPLETO`) con sub-botones individuales para filtrar `PEDIDO` o `Incomp.` tanto en vista simple como completa.
-4. **4. SE COMPRA?:** Compras en duda técnica con alerta gerencial a Hugo Sentis, Martín Sentis y Jefe de Obra.
+4. **4. SE COMPRA?:** Compras en duda técnica con alerta gerencial a Hugo Obregozo, Martín Obregozo y Jefe de Obra.
 5. **5. Alta Catálogo:** Materiales nuevos pendientes de alta en B.D. Maestra (`is_new_material = true` y `no_catalog_required = false`).
 6. **6. Recibidos:** Total ingresado (Pañol / Obra) y sub-botón de facturados/conciliados.
 7. **7. Gases P-02:** Filtro rápido para proveedores de gases industriales (Air Liquide / Praxair Linde).

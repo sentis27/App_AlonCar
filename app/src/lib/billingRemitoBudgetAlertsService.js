@@ -4,7 +4,9 @@
  * Remito Comercial sin Nº de Presupuesto asignado.
  */
 import { shipsRepository } from '../repositories/shipsRepository.js'
+import { shipVisitsRepository } from '../repositories/shipVisitsRepository.js'
 import { dataRequirementsRepository, complianceAlertsRepository } from '../repositories/complianceAlertsRepository.js'
+import { resolvePrimaryVisitForShip } from './billingVisitCloseRules.js'
 import { logCellChange } from './auditService.js'
 
 const REMITO_BUDGET_REQ_DEF = {
@@ -126,6 +128,12 @@ export async function resolveShipRemitoBudgetAlertService({ shipId, shipName, bu
     { select: '*' }
   )
   if (error) throw new Error(error)
+
+  const { data: visits } = await shipVisitsRepository.listByShip(shipId)
+  const primaryVisit = resolvePrimaryVisitForShip(visits || [])
+  if (primaryVisit?.id) {
+    await shipVisitsRepository.updateById(primaryVisit.id, { billing_budget_number: clean }, { select: null })
+  }
 
   await syncShipRemitoBudgetAlertForMariaService({
     ship: updatedShip || { id: shipId, name: shipName, billing_workspace_status: 'EN_PREPARACION', billing_budget_number: clean },

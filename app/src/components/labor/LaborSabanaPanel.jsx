@@ -16,12 +16,13 @@ import { buildLaborSabanaMatrixColumns, LABOR_SABANA_DETAIL_SHEET_COLUMNS } from
 
 export default function LaborSabanaPanel({
   ships = [], workOrders = [], workItems = [],
-  selectedYear, selectedMonth, setSelectedMonth, selectedQuincena, setSelectedQuincena,
+  selectedYear, setSelectedYear, selectedMonth, setSelectedMonth, selectedQuincena, setSelectedQuincena,
   sabanaSearch, setSabanaSearch, selectedQuincenaWorker, setSelectedQuincenaWorker,
   daysInQuincena = [], filteredSabanaWorkers = [], allQuincenaWorkers = [], recentLogs = [],
   selectedLogIds = new Set(), toggleSelectLog, toggleSelectAllLogs,
   handleEditDayCell, handleQuickAddFromSabana, handleEditFromDaily,
   handleDeleteLog, handleUpdateApprovalStatus, setReviewReasonModal,
+  onCloseAstilleroQuincena, astilleroClosure = null,
   historyRange = '90d', setHistoryRange, loading = false
 }) {
   const matrixScrollRef = useRef(null)
@@ -75,28 +76,20 @@ export default function LaborSabanaPanel({
             <option value="2">2º Quincena (Día 16 al fin de mes)</option>
           </select>
 
-          <select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
-          >
-            <option value="1">Enero</option>
-            <option value="2">Febrero</option>
-            <option value="3">Marzo</option>
-            <option value="4">Abril</option>
-            <option value="5">Mayo</option>
-            <option value="6">Junio</option>
-            <option value="7">Julio</option>
-            <option value="8">Agosto</option>
-            <option value="9">Septiembre</option>
-            <option value="10">Octubre</option>
-            <option value="11">Noviembre</option>
-            <option value="12">Diciembre</option>
+          <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary">
+            {['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'].map((mName, idx) => (
+              <option key={mName} value={String(idx + 1)}>{mName}</option>
+            ))}
           </select>
 
-          <span className="text-xs font-mono font-bold text-slate-400 px-2 py-1 bg-slate-950 rounded-lg border border-slate-800">
-            {selectedYear}
-          </span>
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear?.(e.target.value)}
+            className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-white focus:outline-none focus:border-primary"
+            title="Año de Sábana Quincenal"
+          >
+            {['2024', '2025', '2026', '2027', '2028'].map((yr) => <option key={yr} value={yr}>{yr}</option>)}
+          </select>
 
           {setHistoryRange && (
             <CanonicalHistoryRangeSelect value={historyRange} onChange={setHistoryRange} loading={loading} />
@@ -251,41 +244,32 @@ export default function LaborSabanaPanel({
       {/* Pie de la Sábana con leyenda */}
       <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
-            Jornada normal (9h / 8h Feriado)
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>
-            Horas Extras (50% / 100%)
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
-            Jornada Incompleta
-          </span>
-          <span className="flex items-center gap-1.5 font-semibold text-rose-300">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block animate-pulse"></span>
-            🔴 Requiere Revisión (R - Operario)
-          </span>
-          <span className="flex items-center gap-1.5 font-semibold text-amber-300">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
-            🟡 Horas Corregidas (RR - Supervisor)
-          </span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" />Jornada normal (9h / 8h Feriado)</span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block" />Extras (50% / 100%)</span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />Incompleta</span>
+          <span className="flex items-center gap-1.5 font-semibold text-rose-300"><span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block animate-pulse" />R (Consulta)</span>
+          <span className="flex items-center gap-1.5 font-semibold text-amber-300"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />RR (Respondida)</span>
           <span className="text-slate-500 italic ml-2">
             &bull; Hacé clic en cualquier celda o nombre de operario para corregir horas in-situ.
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            alert('¡Cierre quincenal verificado! Las horas están consolidadas para liquidación.')
-          }}
-          className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-sm self-start sm:self-auto"
-        >
-          <CheckCircle className="w-4 h-4 text-emerald-400" />
-          <span>Aprobar Cierre Quincenal (R)</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {astilleroClosure?.status === 'CERRADO' && (
+            <span className="px-2.5 py-1.5 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
+              Instancia 1 Cerrada ({formatDateAr(astilleroClosure.closed_at)})
+              {astilleroClosure.post_close_adjusted_at ? ` · Ajuste post-cierre ${formatDateAr(astilleroClosure.post_close_adjusted_at)}` : ''}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => onCloseAstilleroQuincena?.()}
+            className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-sm"
+          >
+            <CheckCircle className="w-4 h-4 text-emerald-400" />
+            <span>{astilleroClosure?.status === 'CERRADO' ? 'Re-cerrar Astillero (1ª Instancia)' : 'Cerrar Quincena Astillero (1ª Instancia)'}</span>
+          </button>
+        </div>
       </div>
 
       {/* SECCIÓN INTERACTIVA: DETALLE Y CORRECCIÓN POR OPERARIO */}

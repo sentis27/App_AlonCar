@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { RefreshCw, ArrowLeft, Save } from 'lucide-react'
 import { OT_CATALOG_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import { CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import OtCatalogLineItemsTable from './OtCatalogLineItemsTable'
 import {
   OT_ABC_CATEGORIES,
@@ -129,19 +130,19 @@ export default function OtCatalogEditor({
               <label className="block text-[10px] font-bold uppercase tracking-wide text-amber-300">
                 Operativa (Taller / `/ots`)
               </label>
-              <textarea rows={3} value={draft.description} onChange={(e) => setDraft((p) => ({ ...p, description: e.target.value }))} placeholder="Detalle corto y claro para el equipo de obra..." className="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+              <CanonicalMultilineInput variant="field" minRows={3} maxHeight={160} value={draft.description} onChange={(val) => setDraft((p) => ({ ...p, description: val }))} placeholder="Detalle corto y claro para el equipo de obra..." className="w-full bg-slate-950 border-amber-500/40 focus:border-amber-400" />
             </div>
             <div className="md:col-span-5 space-y-1">
               <label className="block text-[10px] font-bold uppercase tracking-wide text-emerald-300">
                 Facturación (`description_billing`)
               </label>
-              <textarea rows={3} value={draft.description_billing} onChange={(e) => setDraft((p) => ({ ...p, description_billing: e.target.value }))} placeholder="Prosa comercial completa que se importa automáticamente a la Sábana Blanca..." className="w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-emerald-400 focus:outline-none" />
+              <CanonicalMultilineInput variant="field" minRows={3} maxHeight={160} value={draft.description_billing} onChange={(val) => setDraft((p) => ({ ...p, description_billing: val }))} placeholder="Prosa comercial completa que se importa automáticamente a la Sábana Blanca..." className="w-full bg-slate-950 border-emerald-500/40 focus:border-emerald-400" />
             </div>
             <div className="md:col-span-3 space-y-1">
               <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">
                 Notas Fijas / Exclusiones
               </label>
-              <textarea rows={3} value={draft.fixed_notes} onChange={(e) => setDraft((p) => ({ ...p, fixed_notes: e.target.value }))} placeholder="Ej: Provisión del armador..." className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none" />
+              <CanonicalMultilineInput variant="field" minRows={3} maxHeight={160} value={draft.fixed_notes} onChange={(val) => setDraft((p) => ({ ...p, fixed_notes: val }))} placeholder="Ej: Provisión del armador..." className="w-full bg-slate-950 text-slate-200" />
             </div>
           </div>
         </CanonicalStepperStep>

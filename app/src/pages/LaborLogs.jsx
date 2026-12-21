@@ -4,6 +4,8 @@ import { useModuleTab } from '../hooks/useModuleTab'
 import { resolveInitialModuleFilters } from '../hooks/useModuleFilterMemory'
 import { useSupabaseRealtimeRefresh } from '../hooks/useSupabaseRealtimeRefresh'
 import { fetchLaborData, deleteLaborLogService, updateLaborApprovalStatusService } from '../services/laborService'
+import { syncLaborOperationalAlertsService } from '../services/laborReviewService'
+import { closeAstilleroQuincenaService } from '../services/resumenHorasService'
 import LaborLogsHeader from '../components/labor/LaborLogsHeader'
 import LaborKpiRadar from '../components/labor/LaborKpiRadar'
 import LaborCargaPanel from '../components/labor/LaborCargaPanel'
@@ -33,6 +35,7 @@ export default function LaborLogs() {
   const [workOrders, setWorkOrders] = useState([])
   const [workItems, setWorkItems] = useState([])
   const [dbWorkers, setDbWorkers] = useState([])
+  const [prcs, setPrcs] = useState([])
   const [historyRange, setHistoryRange] = useState(DEFAULT_HISTORY_RANGE)
 
   const [activeKpiFilter, setActiveKpiFilter] = useState(() => {
@@ -73,7 +76,7 @@ export default function LaborLogs() {
   const [shipPickerModal, setShipPickerModal] = useState({ isOpen: false, logId: null, currentShipId: '', currentWorkOrderId: '', workerName: '' })
 
   const [todayY, todayM, todayD] = getTodayArIso().split('-').map(Number)
-  const [selectedYear] = useState(String(todayY))
+  const [selectedYear, setSelectedYear] = useState(String(todayY))
   const [selectedMonth, setSelectedMonth] = useState(() => initialSabanaFilters.selectedMonth || String(todayM))
   const [selectedQuincena, setSelectedQuincena] = useState(() => initialSabanaFilters.selectedQuincena || (todayD <= 15 ? '1' : '2'))
   const [sabanaSearch, setSabanaSearch] = useState(() => initialSabanaFilters.sabanaSearch || '')
@@ -94,6 +97,8 @@ export default function LaborLogs() {
       setWorkOrders(d.workOrders?.length ? d.workOrders : FALLBACK_WOS)
       setWorkItems(d.workItems || [])
       setDbWorkers(d.workers || [])
+      setPrcs(d.prcs || [])
+      if (!silent) syncLaborOperationalAlertsService({ logs: d.laborLogs || [], prcs: d.prcs || [], workers: d.workers || [] }).catch(() => {})
     } catch (err) {
       showFeedbackMsg('error', 'Error al sincronizar datos: ' + (err.message || err))
     } finally {
@@ -137,8 +142,8 @@ export default function LaborLogs() {
   }
 
   const { countSinOt, countR, countRR, countSinPrc, incompleteCount, dailyCount, filteredReviewLogs } = useMemo(
-    () => computeLaborPageKpis(recentLogs, auditDate),
-    [recentLogs, auditDate]
+    () => computeLaborPageKpis(recentLogs, auditDate, { prcs, workers: dbWorkers }),
+    [recentLogs, auditDate, prcs, dbWorkers]
   )
 
   const daysInQuincena = useMemo(() => buildQuincenaDays(selectedYear, selectedMonth, selectedQuincena), [selectedYear, selectedMonth, selectedQuincena])
@@ -161,22 +166,27 @@ export default function LaborLogs() {
 
   const handleOpenLoadModal = useCallback((mode) => { setActiveTab('carga'); setActiveLoadModal(mode) }, [setActiveTab])
 
+  const actor = orgRole?.holder_name || profile?.full_name || user?.email || 'LIQUIDACION_SUELDOS'
+  const sabanaPeriodKey = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedQuincena) === '1' ? '1Q' : '2Q'}`
+
   const sabanaSharedProps = {
-    ships, workOrders, workItems, selectedYear, selectedMonth, setSelectedMonth, selectedQuincena, setSelectedQuincena,
+    ships, workOrders, workItems, selectedYear, setSelectedYear, selectedMonth, setSelectedMonth, selectedQuincena, setSelectedQuincena,
     sabanaSearch, setSabanaSearch, selectedQuincenaWorker, setSelectedQuincenaWorker, daysInQuincena,
     filteredSabanaWorkers, allQuincenaWorkers, recentLogs, selectedLogIds, toggleSelectLog, toggleSelectAllLogs,
-    handleEditDayCell: (log) => setEditingLog(log),
-    handleQuickAddFromSabana: (name, date) => setQuickLogWorker({ worker_name: name, worker_type: 'Astillero', default_rubro: 'General', allowed_trades: ['General'], rubro: 'General', ship_id: '', work_order_id: '', work_type: 'HORA', hours_normal: 9, hours_extra_50: 0, hours_extra_100: 0, notes: `Imputación desde sábana ${date}` }),
+    handleEditDayCell: (wName, dateStr, dayLogs) => dayLogs?.[0] ? setEditingLog(dayLogs[0]) : setQuickLogWorker({ worker_name: wName, worker_type: 'Astillero', dateStr, default_rubro: 'General', rubro: 'General', hours_normal: 9, hours_extra_50: 0, hours_extra_100: 0 }),
+    handleQuickAddFromSabana: (wName, wType, dateStr) => setQuickLogWorker({ worker_name: wName, worker_type: wType || 'Astillero', dateStr, default_rubro: 'General', allowed_trades: ['General'], rubro: 'General', ship_id: '', work_order_id: '', work_type: 'HORA', hours_normal: (wType || 'Astillero') === 'Astillero' ? 9 : 8, hours_extra_50: 0, hours_extra_100: 0, notes: '' }),
     handleEditFromDaily: (log) => setEditingLog(log),
+    onCloseAstilleroQuincena: async () => {
+      try { await closeAstilleroQuincenaService({ periodKey: sabanaPeriodKey, logs: recentLogs, actor }); showFeedbackMsg('success', `Instancia 1 · Astillero ${sabanaPeriodKey} cerrada.`) } catch (err) { showFeedbackMsg('error', err.message) }
+    },
     handleDeleteLog, handleUpdateApprovalStatus, setReviewReasonModal, historyRange, setHistoryRange, loading,
   }
-
-  const actor = orgRole?.holder_name || profile?.full_name || user?.email || 'LIQUIDACION_SUELDOS'
 
   return (
     <div className="space-y-4 pb-10">
       <LaborLogsHeader
         activeTab={activeTab} activeSubmodule={activeSubmodule} dailyCount={dailyCount} totalLogsCount={recentLogs.length}
+        reviewOpenCount={countR + countRR} onOpenReviewModal={() => setShowReviewModal(true)}
         onOpenTextModal={() => handleOpenLoadModal('texto')} onOpenClockModal={() => handleOpenLoadModal('reloj')} onOpenCrewModal={() => handleOpenLoadModal('cuadrilla')}
       />
 
@@ -197,7 +207,7 @@ export default function LaborLogs() {
 
       {activeTab === 'carga' && (
         <LaborCargaPanel
-          ships={ships} shipStays={shipStays} workOrders={workOrders} workItems={workItems} dbWorkers={dbWorkers} recentLogs={recentLogs} setRecentLogs={setRecentLogs}
+          ships={ships} shipStays={shipStays} workOrders={workOrders} workItems={workItems} dbWorkers={dbWorkers} prcs={prcs} recentLogs={recentLogs} setRecentLogs={setRecentLogs}
           fetchData={fetchData} selectedLogIds={selectedLogIds} setSelectedLogIds={setSelectedLogIds} toggleSelectLog={toggleSelectLog} toggleSelectAllLogs={toggleSelectAllLogs}
           activeKpiFilter={activeKpiFilter} setActiveKpiFilter={handleSetActiveKpiFilter} handleEditFromDaily={(log) => setEditingLog(log)} handleDeleteLog={handleDeleteLog}
           handleUpdateApprovalStatus={handleUpdateApprovalStatus} setReviewReasonModal={setReviewReasonModal} setShipPickerModal={setShipPickerModal}

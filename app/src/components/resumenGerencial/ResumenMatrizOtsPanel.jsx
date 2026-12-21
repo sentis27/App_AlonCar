@@ -6,6 +6,7 @@ import { useSheetSelection } from '../../hooks/grid/useSheetSelection'
 import { RESUMEN_MATRIZ_OTS_SHEET_COLUMNS } from '../../lib/sheetColumnsAdmin'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge'
+import CanonicalRequestExpansionModal from '../canonical/CanonicalRequestExpansionModal'
 
 const OT_STATUS_PILLS = {
   'EN EJECUCION': 'bg-emerald-950/80 text-emerald-300 border-emerald-500/60',
@@ -38,6 +39,7 @@ export default function ResumenMatrizOtsPanel({
 }) {
   const { ship, totals, otRows = [] } = summary || {}
   const [busyOtId, setBusyOtId] = useState(null)
+  const [expansionTargetRow, setExpansionTargetRow] = useState(null)
   const sheet = useSheetSelection({ rows: otRows, columns: RESUMEN_MATRIZ_OTS_SHEET_COLUMNS, getRowId: (r) => r.id })
   const matrixAggregates = useMemo(() => (totals ? [
     { label: 'Σ TERCEROS', value: formatUsd(totals.tercerosUsd || 0) },
@@ -208,9 +210,12 @@ export default function ResumenMatrizOtsPanel({
                         <button
                           type="button"
                           disabled={busyOtId === row.id}
-                          onClick={(e) => handleRowAction(e, row, onRequestExpansion)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            if (onRequestExpansion) setExpansionTargetRow(row)
+                          }}
                           className="px-2 py-1 rounded-md text-[10px] font-bold bg-orange-500/15 hover:bg-orange-500/30 text-orange-200 border border-orange-500/45 inline-flex items-center gap-1 cursor-pointer"
-                          title="Solicitar ampliación de detalle comercial (billing_description) al Jefe de Obra + Administrador"
+                          title="Solicitar ampliación de detalle (billing_description) al Jefe de Obra + Administrador"
                         >
                           <Megaphone className="w-3 h-3" />
                           <span>Ampliar</span>
@@ -241,6 +246,14 @@ export default function ResumenMatrizOtsPanel({
       <div className="p-2 border-t border-slate-800/80">
         <GridStatusBarBottom isFixed={false} filteredCount={otRows.length} totalCount={otRows.length} entityName="OTs" selectionStats={sheet.selectionStats} onClearSelection={sheet.clearSelection} globalAggregates={matrixAggregates} />
       </div>
+      <CanonicalRequestExpansionModal
+        isOpen={Boolean(expansionTargetRow)}
+        onClose={() => setExpansionTargetRow(null)}
+        wo={expansionTargetRow?.wo || expansionTargetRow}
+        shipName={ship?.name}
+        originLabel="Resumen Gerencial · RESUMEN 2"
+        onSubmit={(note) => onRequestExpansion?.(expansionTargetRow, note)}
+      />
     </div>
   )
 }

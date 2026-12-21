@@ -7,6 +7,7 @@ import { useProgressiveRows } from '../../hooks/useProgressiveRows'
 import KpiRadar from '../KpiRadar'
 import CanonicalZone3Toolbar from '../canonical/CanonicalZone3Toolbar'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import HighlightText from '../HighlightText'
 import { formatUsd } from '../../lib/drydockCatalogConstants'
@@ -382,8 +383,8 @@ export default function ResumenHojaHorasPanel({
                       >
                         {formatUsd(r.isPresupuesto ? 0 : r.costUsd)}
                       </td>
-                      <td {...cpNotes.domProps} className={`px-2.5 py-1.5 text-slate-400 truncate max-w-[180px] ${cpNotes.className}`} title={r.notes}>
-                        {r.notes ? <HighlightText text={r.notes} query={searchQuery} /> : '—'}
+                      <td {...cpNotes.domProps} className={`px-2.5 py-1.5 text-slate-400 max-w-[180px] ${cpNotes.className}`}>
+                        <CanonicalMultilineCellPreview text={r.notes} emptyLabel="—" searchQuery={searchQuery} label="Notas" />
                       </td>
                     </tr>
                   )

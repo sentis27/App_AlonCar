@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react'
 import { Ban, X, AlertTriangle } from 'lucide-react'
 import { formatDateAr } from '../../../lib/dateTimeCanonical'
 import { formatPrcNumberLabel } from '../../../lib/prcRegistryRules'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
 
 export default function TercerosPrcAnnulModal({
   isOpen = false,
@@ -87,13 +88,15 @@ export default function TercerosPrcAnnulModal({
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300">
               Motivo de anulación *
             </label>
-            <textarea
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Ej: Error de carga, trabajo cancelado por armador, reemplazado por PRC #..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-400"
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={144}
               autoFocus
+              value={reason}
+              onChange={setReason}
+              placeholder="Ej: Error de carga, trabajo cancelado por armador, reemplazado por PRC #..."
+              className="w-full bg-slate-950 rounded-xl px-3 py-2 focus:border-rose-400"
             />
           </div>
 

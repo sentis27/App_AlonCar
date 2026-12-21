@@ -12,6 +12,8 @@ import { getDollarRateForDate } from './tercerosConstants.js'
 import { getTodayArIso } from './dateTimeCanonical.js'
 import { resolveSingleWorkItemId } from './workOrderUnificationEngine.js'
 import { resolveWorkerIdFromCatalog } from './workerIdentity.js'
+import { didPriceJustGetAdded, validateVoucherCrossChange } from './tercerosGovernanceRules.js'
+import { assertCanDeleteThirdPartyService, syncPrcFromThirdPartyChangeService } from '../services/tercerosPrcSyncService.js'
 import { thirdPartyServicesRepository, thirdPartyVoucherHistoryRepository } from '../repositories/thirdPartyServicesRepository.js'
 import { shipsRepository } from '../repositories/shipsRepository.js'
 import { workersRepository } from '../repositories/workersRepository.js'
@@ -51,7 +53,7 @@ export async function fetchTercerosData({ historyRange = DEFAULT_HISTORY_RANGE }
   if (wkrRes.data) setAllocationWorkersCache(wkrRes.data)
 
   return {
-    services: assignMonotonicFolios(srvRes.data || [], { dateField: 'service_date' }),
+    services: assignMonotonicFolios((srvRes.data || []).filter((s) => s && s.is_active !== false), { dateField: 'service_date' }),
     ships: shpRes.data || [],
     workOrders: woRes.data || [],
     workItems: wiRes?.data || [],
@@ -107,6 +109,7 @@ export async function saveServiceService({ formData, editingService, canEditAmou
     work_item_id: formData.work_order_id ? (formData.work_item_id || resolveSingleWorkItemId(formData.work_order_id, workItems)) : null,
     contractor_id: resolveWorkerIdFromCatalog(formData.contractor_name, contractors, foundContractor?.id),
     contractor_name: formData.contractor_name.trim().toUpperCase(),
+    ...(editingService?.is_contractor_pending ? { is_contractor_pending: false } : {}),
     trade: resolvedTrade || 'VARIOS',
     voucher_type: formData.voucher_type,
     voucher_number: primaryVoucherNumber,
@@ -129,21 +132,30 @@ export async function saveServiceService({ formData, editingService, canEditAmou
   }
 
   if (editingService) {
+    const crossCheck = validateVoucherCrossChange({
+      prevType: editingService.voucher_type,
+      nextType: formData.voucher_type,
+      prevNumber: editingService.voucher_number,
+      nextNumber: primaryVoucherNumber,
+      targetVoucherTypeExplicit: true,
+    })
+    if (!crossCheck.ok) throw new Error(crossCheck.message)
     const { error: updErr } = await thirdPartyServicesRepository.updateById(editingService.id, payload, { select: null })
     if (updErr) throw new Error(updErr)
-
+    if (editingService.voucher_type !== formData.voucher_type || String(editingService.voucher_number || '') !== String(primaryVoucherNumber || '')) {
+      await thirdPartyVoucherHistoryRepository.insertOne({
+        third_party_service_id: editingService.id, from_voucher_type: editingService.voucher_type || null,
+        to_voucher_type: formData.voucher_type, from_amount_ars: editingService.amount_ars, to_amount_ars: parsedArs,
+        voucher_number: primaryVoucherNumber, notes: 'Edición de comprobante en Terceros', changed_by: actor,
+      })
+    }
+    await syncPrcFromThirdPartyChangeService({ service: editingService, patch: payload, actor })
     await logRowAction({
-      action: 'MODAL_SAVE',
-      entityType: 'third_party_services',
-      entityId: editingService.id,
-      entityName: formData.contractor_name,
+      action: 'MODAL_SAVE', entityType: 'third_party_services', entityId: editingService.id, entityName: formData.contractor_name,
       changes: { ...payload, previous_amount_ars: editingService.amount_ars, new_amount_ars: parsedArs },
-      sheetName: 'Terceros · Servicios y Facturación',
-      moduleRoute: '/terceros',
-      changeOrigin: 'MODAL_FORM',
-      user: actor,
+      sheetName: 'Terceros · Servicios y Facturación', moduleRoute: '/terceros', changeOrigin: 'MODAL_FORM', user: actor,
     })
-    return { isNew: false, id: editingService.id }
+    return { isNew: false, id: editingService.id, priceAdded: didPriceJustGetAdded(editingService.amount_ars, parsedArs) }
   }
 
   payload.created_by = actor
@@ -151,38 +163,20 @@ export async function saveServiceService({ formData, editingService, canEditAmou
   if (insErr) throw new Error(insErr)
 
   await logRowAction({
-    action: 'ROW_INSERT',
-    entityType: 'third_party_services',
-    entityId: insData?.id || 'new',
-    entityName: formData.contractor_name,
-    rowData: payload,
-    sheetName: 'Terceros · Servicios y Facturación',
-    moduleRoute: '/terceros',
-    changeOrigin: 'MODAL_FORM',
-    user: actor,
+    action: 'ROW_INSERT', entityType: 'third_party_services', entityId: insData?.id || 'new', entityName: formData.contractor_name,
+    rowData: payload, sheetName: 'Terceros · Servicios y Facturación', moduleRoute: '/terceros', changeOrigin: 'MODAL_FORM', user: actor,
   })
-  return { isNew: true, id: insData?.id }
+  return { isNew: true, id: insData?.id, priceAdded: didPriceJustGetAdded(0, parsedArs) }
 }
 
 export async function deleteServiceService({ service, actor = 'MARIA JOSE' }) {
+  await assertCanDeleteThirdPartyService({ service })
   const { error: delErr } = await thirdPartyServicesRepository.deleteById(service.id)
   if (delErr) throw new Error(delErr)
-
   await logRowAction({
-    action: 'ROW_DELETE',
-    entityType: 'third_party_services',
-    entityId: service.id,
-    entityName: service.contractor_name,
-    rowData: {
-      voucher_type: service.voucher_type,
-      voucher_number: service.voucher_number,
-      amount_ars: service.amount_ars,
-      amount_usd: service.amount_usd,
-    },
-    sheetName: 'Terceros · Servicios y Facturación',
-    moduleRoute: '/terceros',
-    changeOrigin: 'GRID_ACTION',
-    user: actor,
+    action: 'ROW_DELETE', entityType: 'third_party_services', entityId: service.id, entityName: service.contractor_name,
+    rowData: { voucher_type: service.voucher_type, voucher_number: service.voucher_number, amount_ars: service.amount_ars, amount_usd: service.amount_usd },
+    sheetName: 'Terceros · Servicios y Facturación', moduleRoute: '/terceros', changeOrigin: 'GRID_ACTION', user: actor,
   })
 }
 
@@ -243,12 +237,14 @@ export async function confirmEvolutionService({ evolvingService, evolutionForm, 
   const parsedUsd = Number((parsedArs / rate).toFixed(2))
   const evoFormulas = buildCellFormulasPatch(evolvingService.cell_formulas, 'amount_ars', evalEvo.value !== null ? evalEvo.formula : getStoredCellFormula(evolvingService, 'amount_ars'))
 
+  const cleanEvoNum = evolutionForm.new_voucher_number ? evolutionForm.new_voucher_number.trim() : ''
   const { error: updErr } = await thirdPartyServicesRepository.updateById(
     evolvingService.id,
     {
       voucher_type: evolutionForm.target_voucher_type,
       status: evolutionForm.target_voucher_type,
-      voucher_number: evolutionForm.new_voucher_number.trim(),
+      voucher_number: cleanEvoNum || null,
+      ...(evolutionForm.target_voucher_type === 'FCR' ? { invoice_number: cleanEvoNum } : {}),
       voucher_date: evolutionForm.voucher_date,
       amount_ars: parsedArs,
       amount_usd: parsedUsd,
@@ -258,35 +254,21 @@ export async function confirmEvolutionService({ evolvingService, evolutionForm, 
     { select: null }
   )
   if (updErr) throw new Error(updErr)
+  await syncPrcFromThirdPartyChangeService({ service: evolvingService, patch: { amount_ars: parsedArs, amount_usd: parsedUsd }, actor })
 
   const { error: histErr } = await thirdPartyVoucherHistoryRepository.insertOne({
-    third_party_service_id: evolvingService.id,
-    from_voucher_type: evolvingService.voucher_type,
-    to_voucher_type: evolutionForm.target_voucher_type,
-    from_amount_ars: evolvingService.amount_ars,
-    to_amount_ars: parsedArs,
-    voucher_number: evolutionForm.new_voucher_number.trim(),
-    notes: evolutionForm.evolution_notes,
-    changed_by: actor,
+    third_party_service_id: evolvingService.id, from_voucher_type: evolvingService.voucher_type,
+    to_voucher_type: evolutionForm.target_voucher_type, from_amount_ars: evolvingService.amount_ars,
+    to_amount_ars: parsedArs, voucher_number: cleanEvoNum, notes: evolutionForm.evolution_notes, changed_by: actor,
   })
   if (histErr) console.warn('[tercerosService] Aviso historial:', histErr)
 
   await logRowAction({
-    action: 'STATUS_CHANGE',
-    entityType: 'third_party_services',
-    entityId: evolvingService.id,
-    entityName: evolvingService.contractor_name,
-    changes: {
-      from_voucher_type: evolvingService.voucher_type,
-      to_voucher_type: evolutionForm.target_voucher_type,
-      invoice_number: evolutionForm.new_voucher_number,
-      notes: evolutionForm.evolution_notes,
-    },
-    sheetName: 'Terceros · Servicios y Facturación',
-    moduleRoute: '/terceros',
-    changeOrigin: 'MODAL_EVOLUTION',
-    user: actor,
+    action: 'STATUS_CHANGE', entityType: 'third_party_services', entityId: evolvingService.id, entityName: evolvingService.contractor_name,
+    changes: { from_voucher_type: evolvingService.voucher_type, to_voucher_type: evolutionForm.target_voucher_type, invoice_number: cleanEvoNum, notes: evolutionForm.evolution_notes },
+    sheetName: 'Terceros · Servicios y Facturación', moduleRoute: '/terceros', changeOrigin: 'MODAL_EVOLUTION', user: actor,
   })
+  return { priceAdded: didPriceJustGetAdded(evolvingService.amount_ars, parsedArs) }
 }
 
 export async function saveAuditService({ auditingService, auditForm, auditorName = 'JEFE DE OBRA' }) {
@@ -344,6 +326,7 @@ export async function saveInlineEditService({ serviceId, field, newValue, servic
     cleanedValue = String(newValue || '').trim().toUpperCase()
     const foundC = contractors.find((c) => c.name?.toUpperCase().trim() === cleanedValue)
     extraFields.contractor_id = resolveWorkerIdFromCatalog(cleanedValue, contractors, foundC?.id)
+    if (cleanedValue && targetService.is_contractor_pending) extraFields.is_contractor_pending = false
     if (foundC && foundC.trade && foundC.trade.toUpperCase() !== 'MANUAL') {
       extraFields.trade = foundC.trade.toUpperCase()
     }
@@ -352,50 +335,35 @@ export async function saveInlineEditService({ serviceId, field, newValue, servic
   const updateData = { [field]: cleanedValue, ...extraFields, updated_at: new Date().toISOString() }
   const { error } = await thirdPartyServicesRepository.updateById(serviceId, updateData, { select: null })
   if (error) throw new Error(error)
+  await syncPrcFromThirdPartyChangeService({ service: targetService, patch: { [field]: cleanedValue, ...extraFields }, actor })
 
   const prevFormula = field === 'amount_ars' ? getStoredCellFormula(targetService, 'amount_ars') : null
   const nextFormula = field === 'amount_ars' ? extraFields.cell_formulas?.amount_ars || null : null
   await logCellChange({
-    entityType: 'third_party_services',
-    entityId: serviceId,
-    entityName: targetService.contractor_name || String(serviceId),
-    field,
-    fieldLabel: field,
-    oldValue: prevFormula ? `${targetService[field]} (${prevFormula})` : targetService[field],
+    entityType: 'third_party_services', entityId: serviceId, entityName: targetService.contractor_name || String(serviceId),
+    field, fieldLabel: field, oldValue: prevFormula ? `${targetService[field]} (${prevFormula})` : targetService[field],
     newValue: nextFormula ? `${cleanedValue} (${nextFormula})` : cleanedValue,
-    sheetName: 'Terceros · Servicios y Facturación',
-    moduleRoute: '/terceros',
-    changeOrigin: 'INLINE_CELL',
-    user: actor,
+    sheetName: 'Terceros · Servicios y Facturación', moduleRoute: '/terceros', changeOrigin: 'INLINE_CELL', user: actor,
   })
 
-  return { cleanedValue, extraFields }
+  return { cleanedValue, extraFields, priceAdded: field === 'amount_ars' && didPriceJustGetAdded(targetService.amount_ars, cleanedValue) }
 }
 
 export async function saveShipWoPickerService({ serviceId, shipId, workOrderId, workItemId = null, workItems = [], services = [], actor = 'MARIA JOSE' }) {
   const target = services.find((s) => s.id === serviceId)
   if (!target) return
   const resolvedWiId = workOrderId ? (workItemId ?? resolveSingleWorkItemId(workOrderId, workItems)) : null
-
-  const { error } = await thirdPartyServicesRepository.updateById(
-    serviceId,
-    { ship_id: shipId, work_order_id: workOrderId, work_item_id: resolvedWiId, updated_at: new Date().toISOString() },
-    { select: null }
-  )
+  const patch = { ship_id: shipId, work_order_id: workOrderId, work_item_id: resolvedWiId, updated_at: new Date().toISOString() }
+  const { error } = await thirdPartyServicesRepository.updateById(serviceId, patch, { select: null })
   if (error) throw new Error(error)
+  await syncPrcFromThirdPartyChangeService({ service: target, patch, actor })
 
   await logCellChange({
-    entityType: 'third_party_services',
-    entityId: serviceId,
-    entityName: target.contractor_name || String(serviceId),
-    field: 'ship_wo',
-    fieldLabel: 'Buque y OT',
+    entityType: 'third_party_services', entityId: serviceId, entityName: target.contractor_name || String(serviceId),
+    field: 'ship_wo', fieldLabel: 'Buque y OT',
     oldValue: `${target.ship_id || 'Sin buque'} / ${target.work_order_id || 'Sin OT'}`,
     newValue: `${shipId || 'Sin buque'} / ${workOrderId || 'Sin OT'}`,
-    sheetName: 'Terceros · Servicios y Facturación',
-    moduleRoute: '/terceros',
-    changeOrigin: 'MODAL_PICKER',
-    user: actor,
+    sheetName: 'Terceros · Servicios y Facturación', moduleRoute: '/terceros', changeOrigin: 'MODAL_PICKER', user: actor,
   })
 }
 

@@ -19,10 +19,10 @@ export default function WorkOrdersKpiRadar({
             type="button"
             onClick={onOpenBillingExpansionModal}
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 hover:bg-orange-500/30 border border-orange-400 text-orange-200 text-[11px] font-black cursor-pointer animate-pulse"
-            title="Gerencia solicitó ampliar el detalle comercial (billing_description) de estas OTs"
+            title="Solicitudes pendientes de Ampliar Detalle (Jefe de Obra asignado / Administración)"
           >
             <Megaphone className="w-3.5 h-3.5 text-orange-300" />
-            <span>Ampliación Gerencia: {pendingBillingExpansionsCount} pendiente(s)</span>
+            <span>Ampliar Detalle: {pendingBillingExpansionsCount} pendiente(s)</span>
           </button>
         )}
       </div>

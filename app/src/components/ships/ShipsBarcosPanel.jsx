@@ -42,7 +42,8 @@ export default function ShipsBarcosPanel({
   onToggleShipActive,
   onMarkRequestComplete,
   setStatusMessage,
-  loadInitialData
+  loadInitialData,
+  onOpenMovementModal
 }) {
   const { profile } = useAuth()
   const initialShipsFilters = useMemo(
@@ -210,6 +211,14 @@ export default function ShipsBarcosPanel({
     })
   }, [applyShipSinglePatch, owners, setShips, user, activeRolePerspective, loadInitialData])
 
+  // Locación = Movimientos de Estadía (no se edita directo para no alterar días históricos de estadía)
+  const redirectLocationEdit = (ship, colKey) => {
+    if (colKey !== 'current_location') return false
+    showFeedback('info', 'La locación se cambia desde Movimientos de Estadía para preservar los días históricos.')
+    onOpenMovementModal?.(ship?.id || '')
+    return true
+  }
+
   // Hook canónico spreadsheet grid
   const shipsGrid = useSpreadsheetGrid({
     rows: filteredShips,
@@ -219,6 +228,7 @@ export default function ShipsBarcosPanel({
     onPasteRow: (args) => shipsPasteRef.current?.(args),
     onFocusSearch: () => searchInputRef.current?.focus(),
     onCellActivate: (row, colDef, rowIndex) => {
+      if (redirectLocationEdit(row, colDef.key)) return
       setInlineShipEdit({
         rowIndex,
         colKey: colDef.key,
@@ -266,6 +276,7 @@ export default function ShipsBarcosPanel({
       onStartEdit: (rIdx, key) => {
         const ship = filteredShips[rIdx]
         if (!ship) return
+        if (redirectLocationEdit(ship, key)) return
         const colDef = shipsGridColumns.find((c) => c.key === key)
         setInlineShipEdit({
           rowIndex: rIdx,

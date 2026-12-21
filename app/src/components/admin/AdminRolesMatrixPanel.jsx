@@ -31,13 +31,17 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import CanonicalZone3Toolbar from '../canonical/CanonicalZone3Toolbar.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import { NAVIGATION_MODULES } from '../../lib/navigationCatalog.js'
 import {
   ROLE_PERMISSION_PRESETS,
   getModuleSelectionState,
   normalizeAllowedSections,
-  toggleModulePermission
 } from '../../lib/permissionsEngine.js'
+import {
+  clearRoleModuleSnapshots,
+  toggleModuleWithSnapshot,
+} from '../../lib/roleModuleSnapshotStorage.js'
 import {
   loadAdminRolesMatrixService,
   patchOrganizationRoleService,
@@ -46,6 +50,10 @@ import {
 } from '../../services/adminGovernanceService.js'
 import HighlightText from '../HighlightText.jsx'
 import RolePermissionsEditorBlock from './RolePermissionsEditorBlock.jsx'
+import RoleModuleStatusTooltip from './RoleModuleStatusTooltip.jsx'
+import RoleChainedTasksEditor from './RoleChainedTasksEditor.jsx'
+import RoleChainedTasksDetailSection from './RoleChainedTasksDetailSection.jsx'
+import { isChainedTask } from '../../lib/chainedTasksModel.js'
 
 const MODULE_META_UI = {
   dashboard: { icon: LayoutDashboard, color: 'text-sky-400', short: 'Inicio' },
@@ -245,7 +253,7 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
 
   // Toggle interactivo de 1 clic para habilitar/deshabilitar un módulo completo en la tabla
   async function toggleSectionPermission(role, moduleDef) {
-    const newSections = toggleModulePermission(role.allowed_sections || [], moduleDef)
+    const newSections = toggleModuleWithSnapshot(role.allowed_sections || [], moduleDef, role.role_key)
 
     // Actualización optimista
     setRoles(prev => prev.map(r => r.role_key === role.role_key ? { ...r, allowed_sections: newSections } : r))
@@ -354,6 +362,10 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
         ? roleForm.key_responsibilities.split('\n').map(s => s.trim()).filter(Boolean)
         : (roleForm.key_responsibilities || [])
 
+      const normalizedLinks = (roleForm.departmental_links || []).map((item) =>
+        isChainedTask(item) ? { ...item, responsible_role_key: key } : item
+      )
+
       const payload = {
         role_key: key,
         role_title: roleForm.role_title.trim(),
@@ -367,11 +379,12 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
         reports_to: roleForm.reports_to?.trim() || null,
         job_mission: roleForm.job_mission?.trim() || null,
         key_responsibilities: responsibilitiesArray,
-        departmental_links: roleForm.departmental_links || [],
+        departmental_links: normalizedLinks,
         updated_at: new Date().toISOString()
       }
 
       await upsertOrganizationRoleService(payload)
+      clearRoleModuleSnapshots(payload.role_key)
       refreshPermissions?.()
 
       setRoleMessage({
@@ -628,30 +641,13 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
                       {/* 11 Módulos Reales del ERP - Píldoras Interactivas (Completo / Parcial / Bloqueado) */}
                       {SYSTEM_MODULES.map(mod => {
                         const sel = getModuleSelectionState(allowed, mod)
-                        const isFull = sel.mode === 'full'
-                        const isPartial = sel.mode === 'partial'
                         return (
                           <td key={mod.key} className="py-2 px-1 text-center">
-                            <button
-                              type="button"
-                              onClick={() => toggleSectionPermission(r, mod)}
-                              className={`min-w-[28px] px-1 h-6 rounded flex items-center justify-center text-[10px] font-black mx-auto transition-all cursor-pointer ${
-                                isFull
-                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-600 hover:bg-emerald-900 shadow-sm'
-                                  : isPartial
-                                  ? 'bg-amber-950/80 text-amber-300 border border-amber-500/70 hover:bg-amber-900/70 shadow-sm'
-                                  : 'bg-slate-950 text-slate-600 border border-slate-800 hover:border-slate-700 hover:text-slate-400'
-                              }`}
-                              title={
-                                isFull
-                                  ? `${mod.fullName}: Habilitado completo. Clic para bloquear.`
-                                  : isPartial
-                                  ? `${mod.fullName}: Parcial (${sel.enabledCount}/${sel.totalCount} submódulos). Clic para habilitar todo o editá el puesto para ajustar submódulos.`
-                                  : `${mod.fullName}: Bloqueado. Clic para habilitar completo.`
-                              }
-                            >
-                              {isFull ? '✓' : isPartial ? `◐${sel.enabledCount}/${sel.totalCount}` : '--'}
-                            </button>
+                            <RoleModuleStatusTooltip
+                              moduleDef={mod}
+                              selection={sel}
+                              onToggle={() => toggleSectionPermission(r, mod)}
+                            />
                           </td>
                         )
                       })}
@@ -783,55 +779,8 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
                 )}
               </div>
 
-              {/* Vinculaciones Inter-Departamentales */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs uppercase font-extrabold text-slate-300 tracking-wider">
-                    <Workflow className="w-4 h-4 text-purple-400" />
-                    <span>Vinculaciones e Interacciones Inter-Departamentales</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    {Array.isArray(roleDetailModal.role.departmental_links) ? roleDetailModal.role.departmental_links.length : 0} conexiones
-                  </span>
-                </div>
-
-                {Array.isArray(roleDetailModal.role.departmental_links) && roleDetailModal.role.departmental_links.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    {roleDetailModal.role.departmental_links.map((link, idx) => {
-                      const type = (link.interaction_type || '').toUpperCase()
-                      const badgeClass = type.includes('SALIDA') || type.includes('ENTREGABLE')
-                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700'
-                        : type.includes('ENTRADA') || type.includes('INSUMO')
-                        ? 'bg-cyan-950/80 text-cyan-300 border-cyan-700'
-                        : 'bg-purple-950/80 text-purple-300 border-purple-700'
-
-                      return (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 shadow-sm">
-                          <div className="flex items-center justify-between">
-                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${badgeClass}`}>
-                              {link.interaction_type || 'Interacción'}
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-bold">{link.target_department}</span>
-                          </div>
-                          <p className="text-xs text-white font-semibold leading-snug">
-                            {link.deliverable || link.description}
-                          </p>
-                          {link.rule && (
-                            <div className="text-[10px] text-amber-300/90 font-mono bg-amber-950/30 p-1.5 rounded border border-amber-900/50 flex items-start gap-1">
-                              <ShieldAlert className="w-3 h-3 text-amber-400 shrink-0 mt-0.5" />
-                              <span>{link.rule}</span>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500 italic p-3 bg-slate-950/40 rounded-xl border border-slate-800/60">
-                    No se han registrado vinculaciones inter-departamentales específicas.
-                  </p>
-                )}
-              </div>
+              {/* Tareas Encadenadas y Vinculaciones Inter-Departamentales */}
+              <RoleChainedTasksDetailSection role={roleDetailModal.role} roles={roles} />
 
               {/* Acceso a Módulos */}
               <div className="space-y-2 pt-2 border-t border-slate-800">
@@ -1083,28 +1032,19 @@ export default function AdminRolesMatrixPanel({ onRoleCountChange }) {
                         <label className="text-[11px] font-bold text-slate-300 block mb-1">
                           Misión Principal del Puesto (Propósito Fundamental)
                         </label>
-                        <textarea
-                          rows={2}
-                          value={roleForm.job_mission}
-                          onChange={(e) => setRoleForm({ ...roleForm, job_mission: e.target.value })}
-                          placeholder="ej. Conducir las operaciones y producción en astillero, acordar tarifas quincenales y coordinar la ejecución técnica de obras navales."
-                          className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-400 leading-relaxed"
-                        />
+                        <CanonicalMultilineInput variant="field" minRows={2} maxHeight={96} value={roleForm.job_mission} onChange={(val) => setRoleForm({ ...roleForm, job_mission: val })} placeholder="ej. Conducir las operaciones y producción en astillero, acordar tarifas quincenales y coordinar la ejecución técnica de obras navales." className="w-full rounded-xl text-slate-200 focus:border-indigo-400 leading-relaxed" />
                       </div>
 
                       <div>
                         <label className="text-[11px] font-bold text-slate-300 block mb-1">
                           Responsabilidades y Tareas Clave (una por línea)
                         </label>
-                        <textarea
-                          rows={3}
-                          value={roleForm.key_responsibilities}
-                          onChange={(e) => setRoleForm({ ...roleForm, key_responsibilities: e.target.value })}
-                          placeholder="Escribí una tarea o responsabilidad por línea:&#10;• Negociación de valores hora con contratistas&#10;• Fijación de la paritaria testigo del astillero&#10;• Autorización de órdenes de trabajo"
-                          className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-400 font-mono leading-relaxed"
-                        />
+                        <CanonicalMultilineInput variant="field" minRows={3} maxHeight={120} value={roleForm.key_responsibilities} onChange={(val) => setRoleForm({ ...roleForm, key_responsibilities: val })} placeholder="Escribí una tarea o responsabilidad por línea:&#10;• Negociación de valores hora con contratistas&#10;• Fijación de la paritaria testigo del astillero&#10;• Autorización de órdenes de trabajo" className="w-full rounded-xl text-slate-200 focus:border-indigo-400 font-mono leading-relaxed" />
                       </div>
                     </div>
+
+                    {/* BLOQUE 2B: TAREAS ENCADENADAS (Componente modular RoleChainedTasksEditor) */}
+                    <RoleChainedTasksEditor roleForm={roleForm} setRoleForm={setRoleForm} roles={roles} />
                   </div>
 
                   {/* COLUMNA DERECHA: BLOQUES 3 Y 4 (Componente modular RolePermissionsEditorBlock) */}

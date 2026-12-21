@@ -90,7 +90,8 @@ export default function TercerosCuentasCorrientesPanel({ activeSubmodule = null,
   }), [ledger.debeRows, statusFilter, searchTerm])
 
   const filteredHaberRows = useMemo(() => ledger.haberRows.filter((row) => {
-    if (paymentTypeFilter !== 'todos' && row.payment_type !== paymentTypeFilter) return false
+    if (paymentTypeFilter === 'DEBE_FACTURA' && row.invoice_status !== 'DEBE_FACTURA') return false
+    if (paymentTypeFilter !== 'todos' && paymentTypeFilter !== 'DEBE_FACTURA' && row.payment_type !== paymentTypeFilter) return false
     return !searchTerm || matchesUniversalSearch(row, searchTerm)
   }), [ledger.haberRows, paymentTypeFilter, searchTerm])
 
@@ -164,8 +165,9 @@ export default function TercerosCuentasCorrientesPanel({ activeSubmodule = null,
                 <option value="cancelados">Solo Cancelados (Verdes)</option>
                 <option value="special">Solo Tarifa Especial (Azul)</option>
               </select>
-              <select value={paymentTypeFilter} onChange={(e) => setPaymentTypeFilter(e.target.value)} className={`border rounded-lg px-2.5 py-1 text-xs focus:outline-none ${paymentTypeFilter !== 'todos' ? ENTITY_FILTER_THEMES.modality.active : ENTITY_FILTER_THEMES.modality.inactive}`}>
+              <select value={paymentTypeFilter} onChange={(e) => setPaymentTypeFilter(e.target.value)} onBlur={() => {}} className={`border rounded-lg px-2.5 py-1 text-xs focus:outline-none ${paymentTypeFilter !== 'todos' ? ENTITY_FILTER_THEMES.modality.active : ENTITY_FILTER_THEMES.modality.inactive}`}>
                 <option value="todos">Pagos HABER: Todos</option>
+                <option value="DEBE_FACTURA">⚠️ Solo Falta Factura</option>
                 <option value="EFECTIVO_USD">Efectivo US$</option>
                 <option value="TRANSFERENCIA_ARS">Transferencia AR$</option>
                 <option value="ECHEQ_ARS">E-Cheq AR$</option>
@@ -205,7 +207,7 @@ export default function TercerosCuentasCorrientesPanel({ activeSubmodule = null,
             </div>
             <div className="xl:col-span-6">
               <TercerosCcHaberTable
-                rows={filteredHaberRows} resetKey={`${selectedAccount?.id}|${paymentTypeFilter}|${searchTerm}`} canManageCc={canManageCc}
+                rows={filteredHaberRows} resetKey={`${selectedAccount?.id}|${paymentTypeFilter}|${searchTerm}`} ships={rawData.ships} workOrders={rawData.workOrders} canManageCc={canManageCc}
                 onEditPayment={(p) => setPaymentModal({ isOpen: true, editing: p })}
                 onDeletePayment={async (p) => { if (!window.confirm(`¿Eliminar pago de US$ ${p.amount_usd}?`)) return; await deleteCcPaymentService({ payment: p, actor }); showFeedback('success', 'Pago del HABER eliminado.'); await loadData({ silent: true }) }}
               />
@@ -219,7 +221,7 @@ export default function TercerosCuentasCorrientesPanel({ activeSubmodule = null,
         onSave={async (fd) => { const created = await createCcAccountService({ formData: fd, contractors: rawData.contractors, actor }); await loadData({ silent: true }); setSelectedAccountId(created.id); showFeedback('success', `Cuenta Corriente ${created.legal_name || created.operational_name} creada.`) }}
       />
       <TercerosCcPaymentModal
-        isOpen={paymentModal.isOpen} onClose={() => setPaymentModal({ isOpen: false, editing: null })} account={selectedAccount} editingPayment={paymentModal.editing} macroVariables={rawData.macroVariables}
+        isOpen={paymentModal.isOpen} onClose={() => setPaymentModal({ isOpen: false, editing: null })} account={selectedAccount} editingPayment={paymentModal.editing} macroVariables={rawData.macroVariables} ships={rawData.ships} workOrders={rawData.workOrders}
         onSave={async (fd, editing) => { await saveCcPaymentService({ account: selectedAccount, formData: fd, editingPayment: editing, actor }); showFeedback('success', editing ? 'Pago actualizado.' : 'Pago registrado en HABER.'); await loadData({ silent: true }) }}
       />
       <TercerosCcRateHistoryModal

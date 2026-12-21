@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Split, RefreshCw } from 'lucide-react'
 import { registerPartialDeliveryService } from '../../services/comprasAuxService'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export function PartialDeliveryModal({ order, suppliers, ships, onClose, onSuccess }) {
   const sup = suppliers.find((s) => s.id === order.supplier_id)
@@ -136,12 +137,14 @@ export function PartialDeliveryModal({ order, suppliers, ships, onClose, onSucce
             <label className="block text-slate-400 font-semibold mb-1">
               Observaciones del Pañolero / Motivo informado por el chofer
             </label>
-            <textarea
-              rows="2"
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={2}
+              maxHeight={96}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={setNotes}
               placeholder="Ej: Chofer informa que no había stock suficiente, entregan el saldo la próxima semana..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-cyan-500"
+              className="w-full bg-slate-950 p-2 focus:border-cyan-500"
             />
           </div>
 

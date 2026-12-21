@@ -1,6 +1,6 @@
 ---
 name: control-calidad-entrega
-description: Control de calidad severo y obligatorio antes de declarar terminada cualquier tarea que modifique código, datos, configuración o documentación del proyecto. Garantiza que lo entregado coincida con la intención del usuario, con los estándares del proyecto, con la integridad de los datos y con todo lo pedido, respaldado por evidencia comprobable.
+description: Usar siempre antes de declarar una tarea lista, terminada o aplicada, antes de hacer commit o push, o al recibir correcciones técnicas y observaciones sobre código, datos, configuración o documentación.
 ---
 
 # Control de Calidad de Entrega (SKL-007)
@@ -133,6 +133,11 @@ La solución debe seguir siendo rápida cuando los datos crezcan 10 veces.
 | **G6. Parar la línea** | Si un solo requisito no pasa: **no se entrega**. Se corrige y se vuelve a G3. Si no puede corregirse, se informa como `PENDIENTE` con su causa. | P7 |
 | **G7. Reporte con evidencia** | Entregar el reporte de la sección 3. | P2, P7 |
 
+### Reglas complementarias de verificación
+- **Recepción empírica de observaciones y revisiones:** ante una corrección o señalización técnica (del usuario, un revisor o un subagente), verificar primero en código, datos o salida real si el problema existe y cuál es su causa antes de aplicar cambios a ciegas; si la observación no coincide con el estado real, reportarlo con evidencia antes de editar.
+- **Revisión en 2 pasadas (entregas grandes o salida de subagentes):** validar en orden estricto — **1.ª pasada (especificación):** ¿cumple la intención del usuario y cada requisito `R1…Rn` sin omisiones ni extras fuera de alcance?; **2.ª pasada (calidad técnica):** ¿cumple estándares (`P4`), integridad de datos (`P9`), rendimiento (`P10`), arquitectura e higiene (`check:hygiene`)? No mezclar ambas pasadas.
+- **Desvío por bug inesperado:** si durante G3–G5 una verificación destapa un bug, error de test o regresión inesperada, frenar el parcheo y activar `SKL-020` (`systematic-debugging`) antes de corregir.
+
 ---
 
 ## 3. Formato obligatorio del reporte de entrega
@@ -163,3 +168,17 @@ archivos y evidencia), y se le agregan obligatoriamente estos bloques:
   Esta skill obliga a usarlas como criterio (P4) pero no las repite.
 - **Eficiencia del propio agente (consumo de tokens, cantidad de pasos)** → no es un criterio
   de calidad del producto y no puede justificar omitir verificaciones.
+
+---
+
+## 5. Red Flags / Racionalizaciones (Freno Anti-Atajos)
+
+Si detectás alguno de estos pensamientos antes de entregar, **frená y ejecutá la verificación omitida**:
+
+| Racionalización (Red Flag) | Realidad y acción obligatoria |
+| :--- | :--- |
+| *"Es un cambio chico, no corro build/test"* | Los cambios mínimos también rompen imports, contratos o `check:hygiene`. Correr la verificación de G5 siempre. |
+| *"Ya compiló así que funciona"* | Compilar es condición necesaria, nunca suficiente (`P3`). Releer el artefacto final y comprobar el requisito real; si falla algo, activar `SKL-020`. |
+| *"Después lo verifico en pantalla"* | Nunca declarar `CUMPLIDO` sin prueba (`P7`). Si no se verificó en UI, marcar `NO VERIFICADO` con pasos concretos para comprobarlo. |
+| *"El usuario dijo X así que lo cambio sin chequear si estaba bien"* | Aceptar correcciones a ciegas introduce errores o rompe requisitos previos. Verificar empíricamente código/datos reales antes de editar. |
+| *"No hace falta barrer otros casos de la clase"* | Arreglar solo el ejemplo citado deja vivo el mismo defecto en el resto del ámbito (`P8`). Ejecutar G2 sobre toda la clase afectada. |

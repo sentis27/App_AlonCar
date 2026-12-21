@@ -12,6 +12,7 @@ import {
   isSupervisorOrAdminRole,
   resolveModuleTab,
 } from './navigationCatalog.js'
+import { canRoleUseVoiceTabulator } from './voiceTabulator/voiceTabulatorPermissions.js'
 
 const LEGACY_SECTION_MAP = {
   tarifario: 'personal.tarifario',
@@ -64,12 +65,16 @@ export function getModuleSelectionState(rawSections, moduleDef) {
   return { mode: 'partial', enabledCount: enabledChildren.length, totalCount: children.length, enabledChildIds: enabledChildren.map((c) => c.id) }
 }
 
-export function toggleModulePermission(rawSections, moduleDef) {
+export function toggleModulePermission(rawSections, moduleDef, restoredModuleSections = null) {
   const normalized = normalizeAllowedSections(rawSections)
   const childKeys = new Set((moduleDef.children || []).map((c) => c.permissionKey))
   const { mode } = getModuleSelectionState(normalized, moduleDef)
   const withoutModule = normalized.filter((k) => k !== moduleDef.permissionKey && !childKeys.has(k))
   if (mode === 'full' || normalized.includes(moduleDef.permissionKey)) return withoutModule
+  if (mode === 'none' && Array.isArray(restoredModuleSections) && restoredModuleSections.length > 0) {
+    const validRestored = restoredModuleSections.filter((k) => k === moduleDef.permissionKey || childKeys.has(k))
+    if (validRestored.length > 0) return normalizeAllowedSections([...withoutModule, ...validRestored])
+  }
   return [...withoutModule, moduleDef.permissionKey]
 }
 
@@ -144,7 +149,7 @@ export function mapSecurityLevelToProfileRole(securityLevel) {
   return 'Supervisor'
 }
 
-export function resolveUserCapabilities(profile = null, orgRole = null) {
+export function resolveUserCapabilities(profile = null, orgRole = null, options = {}) {
   const secLevel = String(orgRole?.security_level || '').trim().toUpperCase()
   const roleKey = String(orgRole?.role_key || profile?.role_key || '').trim().toUpperCase()
   const isMasterAdmin = secLevel === 'ADMINISTRADOR' || (!orgRole && isSupervisorOrAdminRole(profile))
@@ -161,8 +166,10 @@ export function resolveUserCapabilities(profile = null, orgRole = null) {
 
   let rolePerspective = 'admin'
   if (!isMasterAdmin) {
-    if (secLevel === 'DIRECCION' || secLevel === 'AUDITOR') rolePerspective = 'direccion'
+    if (roleKey.includes('TESORERIA') || roleKey.includes('GRACIELA')) rolePerspective = 'tesoreria'
+    else if (roleKey.includes('RELOJ') || roleKey.includes('SABRINA')) rolePerspective = 'sabrina'
     else if (roleKey.includes('LIQUIDACION') || roleKey.includes('MARIA')) rolePerspective = 'maria_jose'
+    else if (secLevel === 'DIRECCION' || secLevel === 'AUDITOR') rolePerspective = 'direccion'
     else if (roleKey.includes('JEFE_OBRA') || roleKey.includes('OFICINA_TECNICA') || secLevel === 'OPERATIVO') {
       rolePerspective = 'jefe_obra'
     } else if (roleKey.includes('SUPERVISION')) {
@@ -175,24 +182,29 @@ export function resolveUserCapabilities(profile = null, orgRole = null) {
   }
 
   const canEditTercerosAmounts = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose'
-  const canMutateTercerosRows = isMasterAdmin || rolePerspective !== 'direccion'
-  const canManageTercerosCc =
-    isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose' || roleKey.includes('TESORERIA')
-  const canManageContractorCc =
-    isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose' || roleKey.includes('TESORERIA')
+  const canMutateTercerosRows = isMasterAdmin || (rolePerspective !== 'direccion' && rolePerspective !== 'tesoreria')
+  const canManageTercerosCc = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose' || rolePerspective === 'tesoreria' || roleKey.includes('TESORERIA')
+  const canManageContractorCc = canManageTercerosCc
   const isPanolAdmin = isMasterAdmin || (secLevel === 'SUPERVISOR' && roleKey.includes('SUPERVISION'))
-  const canUseComprasCompleteMode =
-    isMasterAdmin || hasSection('compras.proveedores') || hasSection('compras.documentos')
+  const canUseComprasCompleteMode = isMasterAdmin || hasSection('compras.proveedores') || hasSection('compras.documentos')
   const canAccessPrcRegistry = isMasterAdmin || hasSection('terceros.base_prc')
-  const canManagePrcRegistry =
-    isMasterAdmin || (canAccessPrcRegistry && (rolePerspective === 'admin' || rolePerspective === 'maria_jose' || roleKey.includes('TESORERIA')))
+  const canManagePrcRegistry = isMasterAdmin || (canAccessPrcRegistry && (rolePerspective === 'admin' || rolePerspective === 'maria_jose' || rolePerspective === 'tesoreria' || roleKey.includes('TESORERIA')))
   const canAccessResumenHoras = isMasterAdmin || hasSection('horas.resumen_horas')
   const canManageResumenHoras = isMasterAdmin || (canAccessResumenHoras && (rolePerspective === 'admin' || rolePerspective === 'maria_jose'))
+  const canCreateWorkers = isMasterAdmin || rolePerspective === 'maria_jose'
+  const canManageWorkerContracts = isMasterAdmin || rolePerspective === 'maria_jose'
+  const canCloseBilling = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'maria_jose'
+  const isHoursClockManager = isMasterAdmin || rolePerspective === 'sabrina'
+  const isTesoreria = rolePerspective === 'tesoreria' || roleKey.includes('TESORERIA')
+  const canReviewLaborDialogue = isMasterAdmin || rolePerspective === 'admin' || rolePerspective === 'sabrina'
+  const canUseVoiceTabulator = canRoleUseVoiceTabulator({ profile, orgRole, allowedSections: effectiveSections, extraEnabledRoleKeys: options?.extraVoiceRoleKeys })
 
   return {
     isMasterAdmin, rolePerspective, canEditTercerosAmounts, canMutateTercerosRows,
     canManageTercerosCc, canManageContractorCc, canAccessPrcRegistry, canManagePrcRegistry,
     canAccessResumenHoras, canManageResumenHoras, isPanolAdmin, canUseComprasCompleteMode,
+    canCreateWorkers, canManageWorkerContracts, canCloseBilling, isHoursClockManager, isTesoreria,
+    canReviewLaborDialogue, canUseVoiceTabulator,
     allowedSections: effectiveSections, hasSection,
   }
 }

@@ -6,6 +6,7 @@ import { useProgressiveRows } from '../../hooks/useProgressiveRows'
 import KpiRadar from '../KpiRadar'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import HighlightText from '../HighlightText'
 import { formatUsd, formatKg } from '../../lib/drydockCatalogConstants'
 import { formatDateAr, formatDayMonthAr } from '../../lib/dateTimeCanonical'
@@ -369,8 +370,8 @@ export default function ResumenHojaMaterialesPanel({
                       <td {...cpTotal.domProps} className={`px-2.5 py-1.5 text-right tabular-nums font-bold text-emerald-300 ${cpTotal.className}`}>
                         {formatUsd(r.shipDirectUsd)}
                       </td>
-                      <td {...cpNotes.domProps} className={`px-2.5 py-1.5 text-slate-400 truncate max-w-[180px] ${cpNotes.className}`} title={r.notes}>
-                        {notesText ? <HighlightText text={notesText} query={searchQuery} /> : '—'}
+                      <td {...cpNotes.domProps} className={`px-2.5 py-1.5 text-slate-400 max-w-[180px] ${cpNotes.className}`}>
+                        <CanonicalMultilineCellPreview text={notesText} emptyLabel="—" searchQuery={searchQuery} label="Comp. / Notas" />
                       </td>
                     </tr>
                   )

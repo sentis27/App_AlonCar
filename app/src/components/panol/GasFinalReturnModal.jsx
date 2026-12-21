@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Flame, Check, X, RotateCcw, AlertTriangle, Package } from 'lucide-react'
 import { getTodayArIso } from '../../lib/dateTimeCanonical'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 /**
  * Modal de Devolución Final de cilindros vacíos desde Acciones en Control de Gases.
@@ -232,12 +233,14 @@ export function GasFinalReturnModal({
               </div>
               <div>
                 <label className="block text-slate-300 font-bold text-[11px] mb-1">Observaciones</label>
-                <input
-                  type="text"
+                <CanonicalMultilineInput
+                  variant="field"
+                  minRows={1}
+                  maxHeight={84}
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={setNotes}
                   placeholder="Ej: Devuelto en mano..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full"
                 />
               </div>
             </div>

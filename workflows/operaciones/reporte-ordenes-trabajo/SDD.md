@@ -1,3 +1,7 @@
+> [!WARNING]
+> **ESTADO: ARCHIVADO / DEPRECADO (2026-12-07)**  
+> Reemplazado nativamente por **AlonCar ERP + Supabase** (`/ots`, `workflow_trigger_actions`, `supabase/functions/dispatch-compliance-alerts`, `pg_cron` y `/admin?tab=integraciones`, Migración `0064`). Conservar este SDD únicamente como referencia histórica (apagar en n8n al activar modo `LIVE` en el ERP).
+
 # SDD: reporte-ordenes-trabajo (AvisoOtNueva_Aloncar_V2)
 
 **Cliente:** Aloncar · **Versión fuente:** V2 · **Estado:** Producción · **Fuente:** `SDD_AvisoOtNueva_Aloncar_V2.pdf` + `AvisoOtNueva_aloncar_V2 (5).json` + entrevista 2026-07-17

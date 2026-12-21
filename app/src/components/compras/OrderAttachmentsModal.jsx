@@ -5,6 +5,7 @@ import { DOC_TYPE_OPTIONS, getDocTypeBadge } from '../../lib/comprasAuxHelpers'
 import { uploadPurchaseAttachmentsService } from '../../services/comprasAuxService'
 import { DocActionModal } from './ComprasOcrPanel'
 import { formatDateAr } from '../../lib/dateTimeCanonical'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export function OrderAttachmentsModal({ order, documents, suppliers, ships, onClose, onDocAdded, onDocUpdated, onDocDeleted }) {
   const lineDocs = documents.filter((d) => d.purchase_order_id === order.id)
@@ -187,12 +188,14 @@ export function OrderAttachmentsModal({ order, documents, suppliers, ships, onCl
 
                     <div>
                       <label className="block text-slate-400 mb-1 font-semibold">Descripción Breve</label>
-                      <input
-                        type="text"
+                      <CanonicalMultilineInput
+                        variant="field"
+                        minRows={1}
+                        maxHeight={84}
                         value={row.description}
-                        onChange={(e) => handleChangeRow(row.id, 'description', e.target.value)}
+                        onChange={(val) => handleChangeRow(row.id, 'description', val)}
                         placeholder="Ej: Presupuesto Tubos, Ficha Acero Naval..."
-                        className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-cyan-500"
+                        className="w-full p-2 focus:border-cyan-500"
                       />
                     </div>
                   </div>

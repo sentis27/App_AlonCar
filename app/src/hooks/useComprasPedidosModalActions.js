@@ -1,44 +1,18 @@
 import { useCallback } from 'react'
 import { buildBatchStatusMeta } from '../lib/comprasPedidosGridHelpers'
+import { emitComprasOrderGovernanceAlertsService } from '../services/comprasAlertsService'
 import {
-  updatePedidoFieldService,
-  updatePedidoFieldsWithAuditService,
-  silentUpdatePedidoService,
-  fetchMaterialStockService,
-  batchUpdatePedidosService,
-  reconcilePedidosBatchService
+  updatePedidoFieldService, updatePedidoFieldsWithAuditService, silentUpdatePedidoService,
+  fetchMaterialStockService, batchUpdatePedidosService, reconcilePedidosBatchService
 } from '../services/comprasPedidosService'
 
 export function useComprasPedidosModalActions({
-  purchaseOrders,
-  setPurchaseOrders,
-  setMaterials,
-  ships,
-  suppliers,
-  selectedOrderIds,
-  setSelectedOrderIds,
-  batchTargetStatus,
-  user,
-  profile,
-  pushUndoAction,
-  fetchData,
-  showFeedbackMsg,
-  setShowPartialModal,
-  setPartialDeliveryOrder,
-  setShowSeCompraModal,
-  setSeCompraAlertOrder,
-  setShowSupplierHelperModal,
-  setSupplierHelperTarget,
-  setShowNewMaterialModal,
-  pendingMaterialOrder,
-  setPendingMaterialOrder,
-  reconcileTarget,
-  setShowReconcileModal,
-  setReconcileTarget,
-  freightTargetOrder,
-  setShowFreightModal,
-  setFreightTargetOrder,
-  shipPickerModal
+  purchaseOrders, setPurchaseOrders, setMaterials, ships, suppliers, selectedOrderIds, setSelectedOrderIds,
+  batchTargetStatus, user, profile, pushUndoAction, fetchData, showFeedbackMsg, setShowPartialModal,
+  setPartialDeliveryOrder, setShowSeCompraModal, setSeCompraAlertOrder, setShowSupplierHelperModal,
+  setSupplierHelperTarget, setShowNewMaterialModal, pendingMaterialOrder, setPendingMaterialOrder,
+  reconcileTarget, setShowReconcileModal, setReconcileTarget, freightTargetOrder, setShowFreightModal,
+  setFreightTargetOrder, shipPickerModal
 }) {
   const handleBatchDismissCatalogAlta = useCallback(async () => {
     if (selectedOrderIds.size === 0) return
@@ -120,11 +94,11 @@ export function useComprasPedidosModalActions({
       if (newStatus === 'PEDIDO INCOMPLETO') { setPartialDeliveryOrder(order); setShowPartialModal(true); return }
       if (newStatus === 'SE COMPRA?') {
         const updates = { status: 'SE COMPRA?', updated_at: new Date().toISOString() }
-        await silentUpdatePedidoService(orderId, updates)
+        await updatePedidoFieldService({ orderId, field: 'status', newValue: 'SE COMPRA?', oldValue: order.status, entityName: order.material_name_raw, fieldLabel: 'Estado' })
         setPurchaseOrders((prev) => prev.map((p) => (p.id === orderId ? { ...p, ...updates } : p)))
         setSeCompraAlertOrder({ ...order, status: 'SE COMPRA?' })
         setShowSeCompraModal(true)
-        showFeedbackMsg('success', 'Marcado como "SE COMPRA?". Abriendo panel de alerta gerencial...')
+        showFeedbackMsg('success', 'Marcado como "SE COMPRA?". Enviá aviso al Jefe de Obra por WhatsApp.')
         return
       }
       pushUndoAction({ colKey: 'status', colLabel: 'Estado', actionLabel: 'Cambio de estado', previousValues: { [orderId]: order.status }, newValue: newStatus, timestamp: Date.now() })
@@ -235,13 +209,21 @@ export function useComprasPedidosModalActions({
     setPurchaseOrders((prev) => prev.map((p) => (p.id === orderId ? { ...p, ship_id: resolvedShipId, work_order_id: workOrderId, charge_type: resolvedChargeType } : p)))
     try {
       await silentUpdatePedidoService(orderId, { ship_id: resolvedShipId, work_order_id: workOrderId, charge_type: resolvedChargeType, updated_at: new Date().toISOString() })
-      showFeedbackMsg('success', !workOrderId ? 'Destino asignado. OT dejada en blanco (sumada a KPI Falta Cargar OT).' : 'Buque y OT asignados con éxito.')
+      let alertWarn = ''
+      if (resolvedChargeType === 'DIRECT' && !workOrderId && resolvedShipId) {
+        try {
+          await emitComprasOrderGovernanceAlertsService({ orders: [{ ...target, ship_id: resolvedShipId, work_order_id: workOrderId, charge_type: resolvedChargeType }], ships, user })
+        } catch (alErr) {
+          alertWarn = ` (aviso Supervisor pendiente: ${alErr.message})`
+        }
+      }
+      showFeedbackMsg('success', !workOrderId ? `Destino asignado. OT dejada en blanco (sumada a KPI Falta Cargar OT y alerta Supervisor).${alertWarn}` : 'Buque y OT asignados con éxito.')
     } catch (err) {
       console.error('Error guardando Buque y OT en Compras:', err)
       showFeedbackMsg('error', 'Error al guardar Buque y OT: ' + err.message)
       if (fetchData) fetchData()
     }
-  }, [shipPickerModal, purchaseOrders, ships, pushUndoAction, setPurchaseOrders, showFeedbackMsg, fetchData])
+  }, [shipPickerModal, purchaseOrders, ships, user, pushUndoAction, setPurchaseOrders, showFeedbackMsg, fetchData])
 
   return {
     handleBatchDismissCatalogAlta, handleApplySupplierHelper, handleQuickStatusChange,

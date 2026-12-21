@@ -8,6 +8,7 @@ import { cleanShipName, buildLocalRelationsForLog } from './laborConstants.js'
 import { normalizeText } from './tradesCatalog.js'
 import { TIPOS_DE_TRABAJO } from './workOrdersConstants.js'
 import { getTodayArIso } from './dateTimeCanonical.js'
+import { hasOfficialPrcForLog } from './quincenaClosureRules.js'
 
 const VALID_LABOR_WORK_TYPES = new Set(TIPOS_DE_TRABAJO.map(t => t.value))
 
@@ -94,15 +95,9 @@ export function computeIncompleteWorkerDateKeys(recentLogs = []) {
 }
 
 export function filterLaborLogs(recentLogs = [], {
-  filterWorker = '',
-  filterDate = '',
-  filterShip = '',
-  filterOt = 'todas',
-  filterContractor = 'todos',
-  filterRubro = 'todos',
-  filterModality = 'todas',
-  activeKpiFilter = 'todos',
-  incompleteWorkerDateKeys = new Set()
+  filterWorker = '', filterDate = '', filterShip = '', filterOt = 'todas',
+  filterContractor = 'todos', filterRubro = 'todos', filterModality = 'todas',
+  activeKpiFilter = 'todos', incompleteWorkerDateKeys = new Set(), prcs = []
 }) {
   return recentLogs.filter(log => {
     const resolvedShipId = log.ship_id || log.work_orders?.ship_id || ''
@@ -126,7 +121,7 @@ export function filterLaborLogs(recentLogs = [], {
     if (activeKpiFilter === 'revision_R') return log.approval_status === 'R'
     if (activeKpiFilter === 'corregidas_RR') return log.approval_status === 'RR'
     if (activeKpiFilter === 'incompleta') return incompleteWorkerDateKeys.has(`${log.worker_name}__${log.date_logged}`)
-    if (activeKpiFilter === 'sin_prc') return (log.cost_center === 'PRESUPUESTO' || log.work_type === 'PRESUPUESTO') && !log.prc_number
+    if (activeKpiFilter === 'sin_prc') return (log.cost_center === 'PRESUPUESTO' || log.work_type === 'PRESUPUESTO') && !hasOfficialPrcForLog(log, prcs)
     return true
   })
 }

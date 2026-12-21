@@ -9,6 +9,8 @@ const NON_OPERATIONAL_ITEM_STATUSES = new Set([
   'Facturado',
   'Finalizado',
   'Finalizado costo final de obra',
+  'Pendiente remito',
+  'Remito realizado/Pdte firma',
 ])
 
 /**

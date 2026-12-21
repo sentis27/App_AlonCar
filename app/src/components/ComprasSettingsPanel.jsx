@@ -21,6 +21,7 @@ import {
   loadComprasSettingsService,
   saveComprasSettingsService
 } from '../services/comprasOcrSettingsService'
+import CanonicalMultilineInput from './canonical/CanonicalMultilineInput.jsx'
 
 export default function ComprasSettingsPanel() {
   const [loading, setLoading] = useState(true)
@@ -31,13 +32,13 @@ export default function ComprasSettingsPanel() {
     buyer_1: {
       name: 'Jorge Sentis',
       phone: '+5492235000001',
-      role: 'Administración / Compras',
+      role: 'Supervisor / Jefe de Compras',
       is_active: true
     },
     buyer_2: {
-      name: 'Andrés',
+      name: 'Norma Caballero',
       phone: '+5492235000002',
-      role: 'Pañol / Compras',
+      role: 'Operario de Compras',
       is_active: true
     },
     message_greeting: 'Estimados,\nDesde Alon Car S.A. les enviamos el siguiente pedido de compra:',
@@ -46,15 +47,15 @@ export default function ComprasSettingsPanel() {
 
   const [seCompraAlerts, setSeCompraAlerts] = useState({
     hugo: {
-      name: 'Hugo Sentis',
-      role: 'Gerente General',
+      name: 'Hugo Obregozo',
+      role: 'Dirección Operativa',
       phone: '+5492235000001',
       email: 'hugo@aloncar.com',
       enabled: true
     },
     martin: {
-      name: 'Martín Sentis',
-      role: 'Gerente de Operaciones',
+      name: 'Martín Obregozo',
+      role: 'Jefe de Jefes de Obra',
       phone: '+5492235000002',
       email: 'martin@aloncar.com',
       enabled: true
@@ -322,7 +323,7 @@ export default function ComprasSettingsPanel() {
                             buyer_2: { ...settings.buyer_2, name: e.target.value }
                           })
                         }
-                        placeholder="Ej: Andrés"
+                        placeholder="Ej: Norma Caballero"
                         className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-cyan-500 font-medium"
                         required
                       />
@@ -374,12 +375,7 @@ export default function ComprasSettingsPanel() {
 
                 <div>
                   <label className="block text-slate-400 mb-1 font-semibold">Saludo y Encabezado del Pedido</label>
-                  <textarea
-                    rows="2"
-                    value={settings.message_greeting}
-                    onChange={(e) => setSettings({ ...settings, message_greeting: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-cyan-500 font-sans"
-                  />
+                  <CanonicalMultilineInput variant="field" minRows={2} maxHeight={120} value={settings.message_greeting} onChange={(val) => setSettings({ ...settings, message_greeting: val })} className="w-full p-2.5 focus:border-cyan-500 font-sans" />
                 </div>
 
                 <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
@@ -651,12 +647,7 @@ export default function ComprasSettingsPanel() {
 
                 <div>
                   <label className="block text-slate-400 mb-1 font-semibold">Texto Predeterminado de la Alerta Semanal</label>
-                  <textarea
-                    rows="3"
-                    value={gasesAlert.alert_message}
-                    onChange={(e) => setGasesAlert({ ...gasesAlert, alert_message: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-cyan-500 font-mono text-[11px]"
-                  />
+                  <CanonicalMultilineInput variant="field" minRows={3} maxHeight={144} value={gasesAlert.alert_message} onChange={(val) => setGasesAlert({ ...gasesAlert, alert_message: val })} className="w-full p-2.5 focus:border-cyan-500 font-mono text-[11px]" />
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-slate-800/80">

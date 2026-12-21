@@ -3,6 +3,7 @@
 // ==============================================================================
 
 import { isMergedWorkOrder } from './workOrderUnificationEngine.js'
+import { isCostLockedItemStatus } from './workOrderEffectiveStatus.js'
 
 // Componentes predeterminados de la Ficha Técnica Dinámica Naval
 export const DEFAULT_TECH_COMPONENTS = [
@@ -85,7 +86,9 @@ export function computeShipOtMetrics(ships = [], workOrders = [], workItems = []
       const hasExecutionItem = items.some(i => i.status === 'En ejecución' || i.status === 'Pendiente de inicio')
       const isNotClosed = !['Cancelada', 'Completada', 'Facturada', 'Desestimada'].includes(wo.status)
       const isWoActiveStatus = ['En Progreso', 'En ejecución', 'open', 'Pendiente', 'Abierta'].includes(wo.status)
-      return isNotClosed && (hasExecutionItem || isWoActiveStatus)
+      const liveItems = items.filter(i => i.status !== 'Desestimado')
+      const allItemsCostLocked = liveItems.length > 0 && liveItems.every(i => isCostLockedItemStatus(i.status))
+      return isNotClosed && !allItemsCostLocked && (hasExecutionItem || isWoActiveStatus)
     })
 
     const oLab = orphanLabor.filter(l => l.ship_id === ship.id).length

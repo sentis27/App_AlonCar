@@ -90,7 +90,7 @@ function buildDebeRowShape({
 function buildTercerosLookup(thirdPartyServices = [], account) {
   const byRemito = new Map()
   for (const srv of thirdPartyServices || []) {
-    if (!doesRowMatchAccount(srv, account)) continue
+    if (!srv || srv.is_active === false || !doesRowMatchAccount(srv, account)) continue
     const key = normalizeRemitoNumber(srv.internal_remito_number || srv.voucher_number)
     if (!key) continue
     if (!byRemito.has(key)) byRemito.set(key, [])
@@ -136,7 +136,8 @@ function buildPerKgEntries({ account, rateHistory, overrideMap, panolRemitoTx, m
     const resolved = resolveRateForDate(g.entryDate, rateHistory, account.current_rate_usd)
     const isSpecial = Boolean(ov?.is_special_rate)
     const rate = isSpecial ? Number(ov.rate_usd_applied) : resolved.rate
-    const amountUsd = isSpecial && Number(ov?.amount_usd) > 0 ? Number(ov.amount_usd) : totalKg * rate
+    const kgAdjusted = isSpecial && Number(ov?.weight_kg) > 0 && Math.abs(totalKg - Number(ov.weight_kg)) > 0.001
+    const amountUsd = isSpecial && !kgAdjusted && Number(ov?.amount_usd) > 0 ? Number(ov.amount_usd) : totalKg * rate
     const linked = tercerosByRemito.get(g.remitoKey) || []
     out.push(buildDebeRowShape({
       accountId: account.id, entrySource: 'PANOL_REMITO', sourceKey, ov, remitoNumber: g.remitoNumber, entryDate: g.entryDate,
@@ -152,7 +153,7 @@ function buildPerKgEntries({ account, rateHistory, overrideMap, panolRemitoTx, m
 function buildByVoucherEntries({ account, overrideMap, thirdPartyServices }) {
   const out = []
   for (const srv of thirdPartyServices || []) {
-    if (!doesRowMatchAccount(srv, account)) continue
+    if (!srv || srv.is_active === false || !doesRowMatchAccount(srv, account)) continue
     const sourceKey = `SERVICE:${srv.id}`
     const ov = overrideMap.get(sourceKey)
     if (ov?.is_excluded) continue
@@ -224,6 +225,7 @@ export function buildThirdPartyCcLedger({
       totalKilos, totalDebeUsd, totalHaberUsd, openingBalanceUsd,
       balanceUsd: round2(openingBalanceUsd + totalHaberUsd - totalDebeUsd),
       pendingDebeUsd: round2(totalDebeUsd - cancelledDebeUsd), cancelledDebeUsd,
+      debeFacturaCount: haberRows.filter((p) => String(p.invoice_status || '').toUpperCase() === 'DEBE_FACTURA').length,
       currentRateUsd: resolveRateForDate(getTodayArIso(), rateHistory, account.current_rate_usd).rate,
     },
   }

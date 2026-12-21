@@ -10,6 +10,7 @@ import {
 } from '../../services/materialPricingService.js'
 import { formatDateTimeAr } from '../../lib/dateTimeCanonical.js'
 import { SECURITY_FACTORS } from '../../lib/unitMeasureUtils.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 /**
  * AdminMaterialPricingPolicyCard
@@ -229,11 +230,13 @@ export default function AdminMaterialPricingPolicyCard() {
                 <span>Restaurar texto sugerido</span>
               </button>
             </div>
-            <textarea
-              rows={2}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={2}
+              maxHeight={120}
               value={policy.ruleSummaryText}
-              onChange={(e) => setPolicy({ ...policy, ruleSummaryText: e.target.value })}
-              className={`${inputCls} leading-relaxed`}
+              onChange={(val) => setPolicy({ ...policy, ruleSummaryText: val })}
+              className="w-full bg-slate-950 leading-relaxed"
             />
           </div>
 

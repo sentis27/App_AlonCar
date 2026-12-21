@@ -12,6 +12,7 @@ import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/Canoni
 import { toArIsoDate, getTodayArIso } from '../../lib/dateTimeCanonical.js'
 import MultiWithdrawalDestinationStep from './MultiWithdrawalDestinationStep.jsx'
 import MultiWithdrawalItemsStep from './MultiWithdrawalItemsStep.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 const createEmptyWithdrawalItem = () => ({
   material_id: '', quantity: 1, customCostCenter: '', notes: '',
@@ -248,10 +249,14 @@ export default function MultiWithdrawalModal({
           </div>
           <div className="md:col-span-6">
             <label className="block text-slate-400 font-semibold text-[11px] mb-1">Observaciones Generales</label>
-            <input
-              type="text" value={notes} onChange={(e) => setNotes(e.target.value)}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={1}
+              maxHeight={84}
+              value={notes}
+              onChange={setNotes}
               placeholder="Ej: Retiro para reparación de mamparo en bodega de popa..."
-              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400"
+              className="w-full bg-slate-950"
             />
           </div>
         </div>

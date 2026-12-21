@@ -17,6 +17,7 @@ export const CC_PAYMENT_TYPES = [
   'COMPENSACION_TRABAJO',
 ]
 export const CC_SOURCE_MODULES = ['MANUAL', 'TESORERIA']
+export const CC_PAYMENT_INVOICE_STATUSES = ['CON_FACTURA', 'DEBE_FACTURA', 'SIN_FACTURA', 'NO_APLICA']
 
 export const ThirdPartyCcAccountSchema = z
   .object({
@@ -90,7 +91,10 @@ export const ThirdPartyCcPaymentSchema = z
     iva_pct: z.coerce.number().min(0).max(100).default(21),
     gross_usd_with_iva: z.coerce.number().min(0).nullable().optional(),
     has_invoice: z.boolean().default(false),
+    invoice_status: z.enum(CC_PAYMENT_INVOICE_STATUSES).default('NO_APLICA'),
     invoice_number: z.string().nullable().optional(),
+    ship_id: z.string().uuid().nullable().optional(),
+    work_order_id: z.string().uuid().nullable().optional(),
     panol_remito_number: z.string().nullable().optional(),
     source_module: z.enum(CC_SOURCE_MODULES).default('MANUAL'),
     observations: z.string().nullable().optional(),

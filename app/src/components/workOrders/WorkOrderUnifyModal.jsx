@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Combine, X, ArrowRight, AlertTriangle, Plus } from 'lucide-react'
-import { getNextOtNumberForShip } from '../../lib/workOrdersConstants'
+import { getNextOtNumberForVisit } from '../../lib/shipVisitsEngine'
 import { buildStandardShipWorkOrdersCatalog, findDuplicateOtNameConflict } from '../../lib/workOrderUnificationEngine'
 import { fetchWorkOrderTransferSummaryService } from '../../lib/workOrderSummaryService'
 import { unifyWorkOrdersService, transferWorkOrderToNewOtService } from '../../lib/workOrderTransferService'
 import WorkOrderCostPreviewBox from './WorkOrderCostPreviewBox'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export default function WorkOrderUnifyModal({
   sourceWo,
@@ -27,11 +28,9 @@ export default function WorkOrderUnifyModal({
   const targetCandidates = useMemo(() => {
     if (!sourceWoId || !shipId) return []
     return buildStandardShipWorkOrdersCatalog(workOrders, workItems, {
-      shipId,
-      includeEliminated: false,
-      includeClosed: true
+      shipId, shipVisitId: sourceWo?.ship_visit_id ?? undefined, includeEliminated: false, includeClosed: true
     }).filter((w) => String(w.id) !== String(sourceWoId))
-  }, [sourceWoId, shipId, workOrders, workItems])
+  }, [sourceWoId, shipId, sourceWo?.ship_visit_id, workOrders, workItems])
 
   const [mode, setMode] = useState('new_ot')
   const [newOtTitle, setNewOtTitle] = useState('')
@@ -41,14 +40,14 @@ export default function WorkOrderUnifyModal({
   const [saving, setSaving] = useState(false)
 
   const nextOtNumber = useMemo(
-    () => (shipId ? getNextOtNumberForShip(workOrders, shipId) : 'OT-1'),
-    [workOrders, shipId]
+    () => (shipId ? getNextOtNumberForVisit(workOrders, { shipVisitId: sourceWo?.ship_visit_id || null, shipId }) : 'OT-1'),
+    [workOrders, shipId, sourceWo?.ship_visit_id]
   )
 
   const duplicateConflict = useMemo(() => {
     if (mode !== 'new_ot' || !shipId) return null
-    return findDuplicateOtNameConflict(workOrders, workItems, shipId, newOtTitle)
-  }, [mode, shipId, newOtTitle, workOrders, workItems])
+    return findDuplicateOtNameConflict(workOrders, workItems, shipId, newOtTitle, null, { shipVisitId: sourceWo?.ship_visit_id ?? undefined })
+  }, [mode, shipId, sourceWo?.ship_visit_id, newOtTitle, workOrders, workItems])
 
   useEffect(() => {
     if (!sourceWoId) return
@@ -92,7 +91,7 @@ export default function WorkOrderUnifyModal({
           newOtTitle,
           reason,
           user,
-          getNextOtNumberForShip: (sId) => getNextOtNumberForShip(workOrders, sId)
+          getNextOtNumberForShip: (sId, visitId) => getNextOtNumberForVisit(workOrders, { shipVisitId: visitId ?? (sourceWo?.ship_visit_id || null), shipId: sId })
         })
         if (onSuccess) await onSuccess(res)
         showFeedback?.('success', `${sourceWo.ot_number} trasladada a nueva OT ${res.targetLabel}.`)
@@ -276,14 +275,7 @@ export default function WorkOrderUnifyModal({
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Motivo / Nota de auditoría (opcional)</label>
-            <input
-              type="text"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              onBlur={() => setReason((prev) => prev.trim())}
-              placeholder="Ej: Unificación de costos bajo orden principal"
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
-            />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={112} value={reason} onChange={setReason} onBlur={() => setReason((prev) => prev.trim())} placeholder="Ej: Unificación de costos bajo orden principal" className="w-full bg-slate-950 rounded-xl px-3 py-2" />
           </div>
 
           <div className="pt-3 border-t border-slate-800 flex justify-end gap-2.5">

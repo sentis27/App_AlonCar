@@ -32,6 +32,7 @@ const SEND_TO_BILLING_HINT = (
  */
 export default function BillingWorkspaceToolbar({
   shipName = '',
+  visitCode = '',
   grandTotal = null,
   readyToImportCount = 0,
   emptyDescriptionAlerts = [],
@@ -176,6 +177,11 @@ export default function BillingWorkspaceToolbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {visitCode && (
+            <span className="px-2 py-1 rounded-lg bg-cyan-950/70 border border-cyan-500/40 text-cyan-200 text-[11px] font-mono font-bold">
+              Visita {visitCode}
+            </span>
+          )}
           {!isSentMode && (
             <BillingSimpleHoverHint side="bottom-end" content={SEND_TO_BILLING_HINT}>
               <button

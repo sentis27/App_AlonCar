@@ -53,6 +53,8 @@ export default function TesoreriaContratadosModals({
         account={selectedEntity?.ccAccount || null}
         editingPayment={wsPayModal.editingPayment}
         macroVariables={macroVariables}
+        ships={ships}
+        workOrders={workOrders}
         onSave={onSaveWsPayment}
       />
     </>

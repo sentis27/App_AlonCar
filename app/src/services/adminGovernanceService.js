@@ -9,6 +9,8 @@ import { workersRepository } from '../repositories/workersRepository.js'
 import { organizationRolesRepository } from '../repositories/organizationRolesRepository.js'
 import { macroVariablesRepository } from '../repositories/macroVariablesRepository.js'
 import { rateCardsRepository } from '../repositories/rateCardsRepository.js'
+import { logRowAction } from '../lib/auditService.js'
+import { syncMacroCloseAlertService } from './macroCloseAlertService.js'
 
 export async function loadAdminAlertsComplianceService() {
   const [pendingMatsRes, complianceRes] = await Promise.all([
@@ -17,7 +19,7 @@ export async function loadAdminAlertsComplianceService() {
       orderBy: [{ column: 'created_at', ascending: false }],
     }),
     complianceAlertsRepository.listPending({
-      select: '*, ships(name), workers(name)',
+      select: '*, ships(name), workers(name), data_requirements(code, name)',
       orderBy: [{ column: 'created_at', ascending: false }],
     }),
   ])
@@ -87,6 +89,8 @@ export async function loadAdminMacroBoardDataService() {
   ])
   if (macroRes.error) throw new Error(macroRes.error)
   if (ratesRes.error) throw new Error(ratesRes.error)
+  // Alerta a Administrador si falta Dólar/Inflación el día previo al cierre de quincena (no bloqueante).
+  syncMacroCloseAlertService({ macroVariables: macroRes.data || [] }).catch((err) => console.warn('[adminGovernanceService] macro close alert:', err?.message || err))
   return {
     macroVariables: macroRes.data || [],
     rateCards: ratesRes.data || [],
@@ -94,6 +98,9 @@ export async function loadAdminMacroBoardDataService() {
 }
 
 export async function quickSaveAdminMacroMonthService({ year, month, dollar_rate, monthly_inflation_pct, updated_by }) {
+  // Transparencia: registrar qué dólar/inflación regía antes de modificar (costos históricos).
+  const { data: prevList } = await macroVariablesRepository.listMacroVariables()
+  const prev = (prevList || []).find((r) => Number(r.year) === Number(year) && Number(r.month) === Number(month)) || null
   const { error: macroErr } = await macroVariablesRepository.saveMonthlyVariables({
     year,
     month,
@@ -110,6 +117,23 @@ export async function quickSaveAdminMacroMonthService({ year, month, dollar_rate
     { dollar_rate, monthly_inflation_pct }
   )
   if (rcErr) throw new Error(rcErr)
+  try {
+    await logRowAction({
+      action: 'MODAL_SAVE',
+      entityType: 'macro_variables',
+      entityId: `${year}-${String(month).padStart(2, '0')}`,
+      entityName: `Parámetros Macro ${String(month).padStart(2, '0')}/${year}`,
+      changes: {
+        dollar_rate: { from: prev?.dollar_rate ?? null, to: dollar_rate },
+        monthly_inflation_pct: { from: prev?.monthly_inflation_pct ?? null, to: monthly_inflation_pct },
+      },
+      sheetName: 'Admin · Variables Macroeconómicas',
+      moduleRoute: '/admin',
+      user: updated_by,
+    })
+  } catch (auditErr) {
+    console.error('[adminGovernanceService] auditoría macro:', auditErr)
+  }
   return { ok: true }
 }
 

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { stampNewRecordWithFolio } from '../lib/monotonicFolioEngine'
 import { syncContractExpiryAlertsService } from '../lib/contractorDeductionsService'
 import { buildWorkerGroupSyncPatch, buildWorkerSavePayload } from '../lib/personalNominaFormHelpers'
@@ -6,14 +7,23 @@ import {
   logWorkerModalSaveAuditService,
   saveOrganizationRolesService
 } from '../services/personalNominaService'
+import {
+  triggerPostCreateWorkerAlertsService,
+  deactivateWorkerWithDateService,
+  reactivateWorkerService,
+  persistMasterTradesService
+} from '../services/personalGovernanceService'
 
 export function usePersonalNominaModalActions({
   workers,
   setWorkers,
+  reloadWorkers,
   dollarRate,
   state,
   applyWorkerSinglePatch
 }) {
+  const [deactivateTarget, setDeactivateTarget] = useState(null)
+  const [deactivatingWorker, setDeactivatingWorker] = useState(false)
   const {
     showGridFeedback,
     editingWorker, setEditingWorker,
@@ -21,7 +31,7 @@ export function usePersonalNominaModalActions({
     setSavingWorker,
     isCustomGroup, customGroupName, formData,
     rolesFormData, setOrgRoles, setIsRolesModalOpen, setSavingRoles,
-    setCustomTrades, newTradeInput, setNewTradeInput,
+    customTrades, setCustomTrades, newTradeInput, setNewTradeInput,
     targetWorkerForNewTrade, setTargetWorkerForNewTrade, setIsAddTradeModalOpen
   } = state
 
@@ -36,7 +46,7 @@ export function usePersonalNominaModalActions({
       })
 
       if (editingWorker) {
-        const { missingContractCols } = await persistWorkerWithSchemaFallbackService({
+        const { data, missingContractCols } = await persistWorkerWithSchemaFallbackService({
           mode: 'update',
           targetId: editingWorker.id,
           payload,
@@ -51,12 +61,13 @@ export function usePersonalNominaModalActions({
         })
         setWorkers(updatedWorkersList)
         syncContractExpiryAlertsService(updatedWorkersList)
+        await triggerPostCreateWorkerAlertsService(data?.[0] || { ...editingWorker, ...payload })
         await logWorkerModalSaveAuditService({ isEdit: true, workerId: editingWorker.id, payload })
 
         showGridFeedback(
           missingContractCols ? 'info' : 'success',
           missingContractCols
-            ? 'Operario actualizado. Ejecutá la migración 0037 en Supabase para guardar Tipo de Contrato y Fecha Inicio.'
+            ? 'Operario actualizado. Ejecutá migraciones pendientes en Supabase para guardar todos los campos.'
             : `Registro de ${payload.name} (${finalGroup}) actualizado con éxito.`,
           3500
         )
@@ -72,13 +83,14 @@ export function usePersonalNominaModalActions({
         ]
         setWorkers(updatedWorkersList)
         syncContractExpiryAlertsService(updatedWorkersList)
+        await triggerPostCreateWorkerAlertsService(newRecord)
         await logWorkerModalSaveAuditService({ isEdit: false, workerId: newRecord.id, payload, rowData: payload })
 
         showGridFeedback(
           missingContractCols ? 'info' : 'success',
           missingContractCols
-            ? `Operario ${payload.name} creado. Ejecutá la migración 0037 en Supabase para guardar Contrato.`
-            : `Operario ${payload.name} agregado al Grupo ${finalGroup}.`,
+            ? `Operario ${payload.name} creado (aplicá migraciones para campos extendidos).`
+            : `Operario ${payload.name} agregado al Grupo ${finalGroup}. Avisos enviados según rol.`,
           3500
         )
         setIsNewModalOpen(false)
@@ -111,22 +123,65 @@ export function usePersonalNominaModalActions({
     e.preventDefault()
     const cleaned = newTradeInput.trim().toUpperCase()
     if (!cleaned) {
-      alert('Por favor ingresá el nombre del rubro.')
+      showGridFeedback('error', 'Por favor ingresá el nombre del rubro.')
       return
     }
-    setCustomTrades((prev) => Array.from(new Set([...prev, cleaned])))
-    if (targetWorkerForNewTrade) {
-      await applyWorkerSinglePatch(targetWorkerForNewTrade.id, 'trade', cleaned)
-      showGridFeedback('success', `Rubro "${cleaned}" asignado a ${targetWorkerForNewTrade.name}`)
+    try {
+      const nextList = Array.from(new Set([...(customTrades || []), cleaned])).sort()
+      await persistMasterTradesService({ trades: nextList })
+      setCustomTrades(nextList)
+      if (targetWorkerForNewTrade) {
+        await applyWorkerSinglePatch(targetWorkerForNewTrade.id, 'trade', cleaned)
+        showGridFeedback('success', `Rubro "${cleaned}" guardado en maestro y asignado a ${targetWorkerForNewTrade.name}.`)
+      } else {
+        showGridFeedback('success', `Rubro "${cleaned}" agregado y persistido en el catálogo maestro.`)
+      }
+      setIsAddTradeModalOpen(false)
+      setNewTradeInput('')
+      setTargetWorkerForNewTrade(null)
+    } catch (err) {
+      showGridFeedback('error', `No se pudo guardar el rubro: ${err.message}`)
     }
-    setIsAddTradeModalOpen(false)
-    setNewTradeInput('')
-    setTargetWorkerForNewTrade(null)
+  }
+
+  const confirmDeactivateWorker = async ({ worker, inactiveFromDate, reason }) => {
+    try {
+      setDeactivatingWorker(true)
+      const updated = await deactivateWorkerWithDateService({ worker, inactiveFromDate, reason })
+      setWorkers((prev) => prev.map((w) => (w.id === worker.id ? { ...w, ...updated, status: 'INACTIVO', inactive_from_date: inactiveFromDate } : w)))
+      showGridFeedback('info', `${worker.name} dado de baja desde ${inactiveFromDate}. Se avisó a Sabrina para retirarlo del reloj.`, 4000)
+      setDeactivateTarget(null)
+    } catch (err) {
+      showGridFeedback('error', `Error al dar de baja: ${err.message}`, 3500)
+      reloadWorkers?.()
+    } finally {
+      setDeactivatingWorker(false)
+    }
+  }
+
+  const confirmReactivateWorker = async ({ worker, newWorkGroup }) => {
+    try {
+      setDeactivatingWorker(true)
+      const updated = await reactivateWorkerService({ worker, newWorkGroup })
+      setWorkers((prev) => prev.map((w) => (w.id === worker.id ? { ...w, ...updated, status: 'ACTIVO', inactive_from_date: null } : w)))
+      showGridFeedback('success', `${worker.name} reactivado preservando historial. Se avisó a Sabrina para re-enrolar en reloj.`, 4000)
+      setDeactivateTarget(null)
+    } catch (err) {
+      showGridFeedback('error', `Error al reactivar: ${err.message}`, 3500)
+      reloadWorkers?.()
+    } finally {
+      setDeactivatingWorker(false)
+    }
   }
 
   return {
     handleSaveSubmit,
     handleSaveRolesSubmit,
-    handleAddTradeSubmit
+    handleAddTradeSubmit,
+    deactivateTarget,
+    setDeactivateTarget,
+    deactivatingWorker,
+    confirmDeactivateWorker,
+    confirmReactivateWorker
   }
 }

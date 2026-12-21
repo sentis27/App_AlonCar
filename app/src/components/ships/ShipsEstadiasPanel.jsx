@@ -6,6 +6,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useModuleFilterMemory, resolveInitialModuleFilters } from '../../hooks/useModuleFilterMemory'
 import CanonicalZone3Toolbar from '../canonical/CanonicalZone3Toolbar'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import { getFilterSelectClass } from '../../lib/filterThemeConstants'
 import GridRibbon from '../GridRibbon'
 import GridStatusBarBottom from '../GridStatusBarBottom'
@@ -560,11 +562,7 @@ export default function ShipsEstadiasPanel({
                           ) : (
                             <div className="font-extrabold text-white text-xs">
                               <HighlightText text={cleanShipName(stay.ships?.name || 'Buque S/D')} query={searchTerm} />
-                              {stay.notes && (
-                                <p className="text-[10px] text-slate-400 font-normal mt-0.5 line-clamp-1">
-                                  {stay.notes}
-                                </p>
-                              )}
+                              {stay.notes && <CanonicalMultilineCellPreview text={stay.notes} emptyLabel="" clampClass="line-clamp-1" label="Notas de estadía" className="text-[10px] text-slate-400 font-normal mt-0.5" />}
                             </div>
                           )}
                           {renderFillHandle(cpShip)}
@@ -743,9 +741,9 @@ export default function ShipsEstadiasPanel({
                   </div>
 
                   {stay.notes && (
-                    <p className="text-xs text-slate-400 italic bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
-                      &ldquo;{stay.notes}&rdquo;
-                    </p>
+                    <div className="text-xs text-slate-400 italic bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+                      &ldquo;<CanonicalMultilineText as="span" value={stay.notes} />&rdquo;
+                    </div>
                   )}
 
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-800">

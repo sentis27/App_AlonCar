@@ -11,20 +11,14 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { saveMacroVariables } from '../lib/macroVariablesService'
-import { fetchPendingBudgetAlertsForMariaService } from '../lib/workOrdersService'
-import { fetchPendingContractAlertsForMariaService } from '../lib/contractorDeductionsService'
-import { fetchDashboardZeroCostAlerts } from '../lib/zeroCostAlertsService'
-import { fetchBillingExpansionAlertsService, fetchPendingShipRemitoBudgetAlertsForMariaService } from '../lib/billingWorkflowService'
 import {
   DASHBOARD_REALTIME_TABLES,
   fetchDashboardStatsService,
   fetchMacroVariablesService
 } from '../lib/dashboardService'
+import { getCachedBellNotificationsSnapshot } from '../services/userNotificationBellService'
 import { useSupabaseRealtimeRefresh } from '../hooks/useSupabaseRealtimeRefresh'
-import MariaJoseBudgetAlertsCard from '../components/workOrders/MariaJoseBudgetAlertsCard'
-import MariaJoseContractAlertsCard from '../components/personal/MariaJoseContractAlertsCard'
-import BillingExpansionAlertsCard from '../components/workOrders/BillingExpansionAlertsCard'
-import ZeroCostDashboardAlertCard from '../components/ZeroCostDashboardAlertCard'
+import DashboardAlertDebtKpiCard from '../components/dashboard/DashboardAlertDebtKpiCard'
 import DashboardMacroPanel from '../components/dashboard/DashboardMacroPanel'
 import DashboardOperationsGuide from '../components/dashboard/DashboardOperationsGuide'
 
@@ -47,23 +41,14 @@ export default function Dashboard() {
   })
   const [savingMacro, setSavingMacro] = useState(false)
   const [macroMessage, setMacroMessage] = useState(null)
-  const [pendingBudgetAlerts, setPendingBudgetAlerts] = useState([])
-  const [pendingRemitoBudgetAlerts, setPendingRemitoBudgetAlerts] = useState([])
-  const [pendingContractAlerts, setPendingContractAlerts] = useState([])
-  const [zeroCostAlerts, setZeroCostAlerts] = useState(null)
-  const [billingExpansionAlerts, setBillingExpansionAlerts] = useState({ requested: [], resolved: [] })
+  const [bellSnapshot, setBellSnapshot] = useState(() => getCachedBellNotificationsSnapshot())
 
   const loadAllDashboard = useCallback(async ({ silent = false } = {}) => {
     try {
       if (!silent) setLoading(true)
-      const [statsData, macroData, budgetData, remitoBudgetData, contractData, zeroCostData, expansionData] = await Promise.all([
+      const [statsData, macroData] = await Promise.all([
         fetchDashboardStatsService(),
-        fetchMacroVariablesService(),
-        fetchPendingBudgetAlertsForMariaService(),
-        fetchPendingShipRemitoBudgetAlertsForMariaService(),
-        fetchPendingContractAlertsForMariaService({ syncFirst: !silent }),
-        fetchDashboardZeroCostAlerts(),
-        fetchBillingExpansionAlertsService()
+        fetchMacroVariablesService()
       ])
 
       setStats(statsData)
@@ -77,11 +62,6 @@ export default function Dashboard() {
           monthly_inflation_pct: parseFloat(current.monthly_inflation_pct) || 0
         })
       }
-      setPendingBudgetAlerts(budgetData)
-      setPendingRemitoBudgetAlerts(remitoBudgetData)
-      setPendingContractAlerts(contractData)
-      setZeroCostAlerts(zeroCostData)
-      setBillingExpansionAlerts(expansionData)
     } catch (err) {
       console.warn('Error cargando métricas del Dashboard:', err)
     } finally {
@@ -99,6 +79,14 @@ export default function Dashboard() {
   useEffect(() => {
     loadAllDashboard({ silent: false })
   }, [loadAllDashboard])
+
+  useEffect(() => {
+    const onSnapshot = (e) => {
+      if (e?.detail) setBellSnapshot(e.detail)
+    }
+    window.addEventListener('aloncar:notifications-snapshot', onSnapshot)
+    return () => window.removeEventListener('aloncar:notifications-snapshot', onSnapshot)
+  }, [])
 
   async function handleSaveMacro(e) {
     e.preventDefault()
@@ -204,18 +192,7 @@ export default function Dashboard() {
         })}
       </div>
 
-      <BillingExpansionAlertsCard
-        requested={billingExpansionAlerts.requested}
-        resolved={billingExpansionAlerts.resolved}
-        userName={profile?.full_name || user?.email || 'Usuario'}
-        onUpdated={() => loadAllDashboard({ silent: true })}
-      />
-
-      <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} />
-
-      <MariaJoseBudgetAlertsCard alerts={pendingBudgetAlerts} remitoAlerts={pendingRemitoBudgetAlerts} user={user} userName={profile?.full_name || user?.email || 'María José'} onResolved={() => loadAllDashboard({ silent: true })} />
-
-      <MariaJoseContractAlertsCard alerts={pendingContractAlerts} user={user} userName={profile?.full_name || user?.email || 'María José'} onResolved={() => loadAllDashboard({ silent: true })} />
+      <DashboardAlertDebtKpiCard snapshot={bellSnapshot} />
 
       <DashboardMacroPanel macroVariables={macroVariables} macroForm={macroForm} setMacroForm={setMacroForm} savingMacro={savingMacro} macroMessage={macroMessage} onSaveMacro={handleSaveMacro} />
 

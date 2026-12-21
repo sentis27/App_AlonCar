@@ -7,8 +7,9 @@ import { MATERIAL_CONDITION_LABELS } from '../../lib/stockControlService'
 import { formatDateAr, getTodayArIso } from '../../lib/dateTimeCanonical'
 import { formatUnitMeasureShort } from '../../lib/unitMeasureUtils'
 import { matchesUniversalSearch } from '../../lib/searchEngine'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
-export default function StockAuditBatchModal({ materials = [], rubros = [], onClose, onSave }) {
+export default function StockAuditBatchModal({ materials = [], rubros = [], isAdmin = false, onClose, onSave }) {
   const [dateIso, setDateIso] = useState(() => getTodayArIso())
   const [selectedRubro, setSelectedRubro] = useState('TODOS')
   const [filterText, setFilterText] = useState('')
@@ -236,12 +237,14 @@ export default function StockAuditBatchModal({ materials = [], rubros = [], onCl
                         </select>
                       </td>
                       <td className="py-1.5 px-2">
-                        <input
-                          type="text"
+                        <CanonicalMultilineInput
+                          variant="field"
+                          minRows={1}
+                          maxHeight={64}
                           value={notesById[mat.id] || ''}
-                          onChange={(e) => setNotesById((prev) => ({ ...prev, [mat.id]: e.target.value }))}
+                          onChange={(val) => setNotesById((prev) => ({ ...prev, [mat.id]: val }))}
                           placeholder="Obs..."
-                          className="w-full min-w-[110px] px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-slate-200 focus:outline-none focus:border-cyan-400"
+                          className="w-full min-w-[110px] px-2 py-1 rounded text-[10.5px] text-slate-200"
                         />
                       </td>
                     </tr>
@@ -260,6 +263,11 @@ export default function StockAuditBatchModal({ materials = [], rubros = [], onCl
             Ajuste en BD: {applyAdjustments ? 'SÍ (AUDIT_CORRECTION)' : 'NO (solo auditoría)'}
           </span>
         </div>
+        {!isAdmin && (
+          <div className="px-3 py-2 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-[11px] font-semibold">
+            Autoridad de Pañol: los excedentes (+) ajustan stock en BD; los faltantes (−) no restan inventario y envían alerta automática a Jorge Sentis en /admin.
+          </div>
+        )}
       </CanonicalStepperStep>
     </CanonicalStepperModal>
   )

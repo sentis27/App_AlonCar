@@ -7,6 +7,7 @@ import React, { useMemo, useRef } from 'react'
 import { Ban, CheckCircle2, Edit3, GitBranchPlus, Lock, RotateCcw } from 'lucide-react'
 import CanonicalOtBadge from '../../canonical/CanonicalOtBadge'
 import CanonicalProgressiveTableFooter from '../../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../../canonical/CanonicalMultilineCellPreview.jsx'
 import GridStatusBarBottom from '../../GridStatusBarBottom'
 import HighlightText from '../../HighlightText'
 import { useProgressiveRows } from '../../../hooks/useProgressiveRows'
@@ -177,9 +178,9 @@ export default function TercerosPrcRegistryTable({
                     </td>
                     <td {...cObs.domProps} className={`py-2 px-2 max-w-[190px] text-[11px] ${cObs.className}`}>
                       {isAnnulled && row.annulled_reason ? (
-                        <span className="text-rose-300 font-semibold">Anulado: {row.annulled_reason}</span>
+                        <CanonicalMultilineCellPreview text={`Anulado: ${row.annulled_reason}`} className="text-rose-300 font-semibold" label="Motivo de anulación" />
                       ) : (
-                        <span className="text-slate-400"><HighlightText text={row.observations || '—'} query={searchTerm} /></span>
+                        <CanonicalMultilineCellPreview text={row.observations} emptyLabel="—" searchQuery={searchTerm} className="text-slate-400" label="Observaciones PRC" />
                       )}
                     </td>
                     <td className="py-2 px-2.5 whitespace-nowrap text-right">

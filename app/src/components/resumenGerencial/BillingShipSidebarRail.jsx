@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
-import { Ship, Plus, Search, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Ship, Plus, Search, ChevronLeft, ChevronRight, BookOpen, ArrowUpRight } from 'lucide-react'
 import BillingShipSidebarCard from './BillingShipSidebarCard'
 
 /**
@@ -9,6 +10,8 @@ import BillingShipSidebarCard from './BillingShipSidebarCard'
 export default function BillingShipSidebarRail({
   ships = [],
   activeShipId,
+  activeVisitId = '',
+  activeVisitCode = '',
   shipCardMetaMap = {},
   onSelectShip,
   onAddShipToWorkspace,
@@ -64,6 +67,14 @@ export default function BillingShipSidebarRail({
     setListMode('EN_PREPARACION')
   }
 
+  const activeShipObj = useMemo(
+    () => nonAstilleroShips.find((s) => s.id === activeShipId) || null,
+    [nonAstilleroShips, activeShipId]
+  )
+  const bitacoraRoute = activeShipId
+    ? `/barcos?shipId=${encodeURIComponent(activeShipId)}${activeVisitId ? `&visitId=${encodeURIComponent(activeVisitId)}` : ''}&openBitacora=1`
+    : '/barcos'
+
   if (collapsed) {
     return (
       <div className="w-11 shrink-0 lg:sticky lg:top-0 bg-slate-950 border border-slate-800 rounded-xl flex flex-col items-center py-3 gap-3">
@@ -79,6 +90,15 @@ export default function BillingShipSidebarRail({
           <Ship className="w-4 h-4 text-emerald-400" />
           <span className="text-[10px] font-black text-emerald-300">{inPrepShips.length}</span>
         </div>
+        {activeShipId && (
+          <Link
+            to={bitacoraRoute}
+            title={`Ir a Bitácora de ${activeShipObj?.name || 'Barco'}${activeVisitCode ? ` (${activeVisitCode})` : ''}`}
+            className="p-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-800 border border-cyan-500/40 text-cyan-300"
+          >
+            <BookOpen className="w-4 h-4" />
+          </Link>
+        )}
       </div>
     )
   }
@@ -207,6 +227,22 @@ export default function BillingShipSidebarRail({
           ))
         )}
       </div>
+
+      {activeShipObj && (
+        <div className="p-2.5 border-t border-slate-800 bg-slate-900/70">
+          <Link
+            to={bitacoraRoute}
+            title={`Abrir Bitácora de Visita de ${activeShipObj.name}${activeVisitCode ? ` (${activeVisitCode})` : ''}`}
+            className="w-full px-3 py-2 rounded-xl bg-cyan-950/80 hover:bg-cyan-900/90 border border-cyan-500/50 text-cyan-100 font-black text-[11px] flex items-center justify-between gap-2 transition-colors shadow"
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span className="truncate">Ir a Bitácora · {activeShipObj.name}</span>
+            </span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+          </Link>
+        </div>
+      )}
     </aside>
   )
 }

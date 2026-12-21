@@ -5,7 +5,7 @@
 import { z } from 'zod'
 
 export const PRC_STATUSES = ['ACTIVO', 'TERMINADO', 'ANULADO']
-export const PRC_SOURCE_MODULES = ['TERCEROS_PRC', 'TERCEROS_FILAS', 'OT_UNIFICADO', 'MANUAL']
+export const PRC_SOURCE_MODULES = ['TERCEROS_PRC', 'TERCEROS_FILAS', 'OT_UNIFICADO', 'MANUAL', 'BARCOS_DISPARADOR']
 export const PRC_MIN_NUMBER = 2000
 
 export const PRC_BUSINESS_RULE_NOTICE =
@@ -25,7 +25,8 @@ export const ContractorPrcRegistrySchema = z
       .regex(/^\d{4}-\d{2}-\d{2}/, 'issue_date debe iniciar con YYYY-MM-DD')
       .optional(),
     contractor_worker_id: z.string().uuid('contractor_worker_id debe ser un UUID válido').nullable().optional(),
-    contractor_name: z.string().trim().min(1, 'El nombre del contratista es obligatorio'),
+    contractor_name: z.string().trim().nullable().optional(),
+    is_contractor_pending: z.boolean().optional().default(false),
     ship_id: z.string().uuid().nullable().optional(),
     work_order_id: z.string().uuid().nullable().optional(),
     work_item_id: z.string().uuid().nullable().optional(),
@@ -48,6 +49,14 @@ export const ContractorPrcRegistrySchema = z
   })
   .passthrough()
   .superRefine((val, ctx) => {
+    const hasName = Boolean(String(val.contractor_name ?? '').trim())
+    if (!hasName && !val.is_contractor_pending) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['contractor_name'],
+        message: 'El nombre del contratista es obligatorio salvo en excepción controlada pendiente.',
+      })
+    }
     if (val.status === 'ANULADO' && !String(val.annulled_reason || '').trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

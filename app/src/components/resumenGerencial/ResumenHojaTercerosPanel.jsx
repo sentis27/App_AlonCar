@@ -7,6 +7,7 @@ import { useProgressiveRows } from '../../hooks/useProgressiveRows'
 import KpiRadar from '../KpiRadar'
 import CanonicalZone3Toolbar from '../canonical/CanonicalZone3Toolbar'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import HighlightText from '../HighlightText'
 import { formatUsd, formatArs } from '../../lib/drydockCatalogConstants'
@@ -323,8 +324,8 @@ export default function ResumenHojaTercerosPanel({
                       <td {...cpUsd.domProps} className={`px-2.5 py-1.5 text-right tabular-nums font-bold text-emerald-300 ${cpUsd.className}`}>
                         {formatUsd(r.amountUsd)}
                       </td>
-                      <td {...cpObs.domProps} className={`px-2.5 py-1.5 text-slate-400 truncate max-w-[200px] ${cpObs.className}`} title={r.observations}>
-                        {r.observations ? <HighlightText text={r.observations} query={searchQuery} /> : '—'}
+                      <td {...cpObs.domProps} className={`px-2.5 py-1.5 text-slate-400 max-w-[200px] ${cpObs.className}`}>
+                        <CanonicalMultilineCellPreview text={r.observations} emptyLabel="—" searchQuery={searchQuery} label="Observaciones" />
                       </td>
                       <td
                         {...cpTc.domProps}

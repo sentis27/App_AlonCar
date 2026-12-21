@@ -84,6 +84,15 @@ import {
   parseSheetNumber,
   sortRowsByColumn,
 } from '../../src/lib/sheetSelectionEngine.js'
+import {
+  isNewlineChord,
+  applyMultilineKeyDown,
+  shouldShowMultilinePreview,
+} from '../../src/lib/multilineKeyHandler.js'
+import { listVoiceTabulatorContexts } from '../../src/lib/voiceTabulator/voiceTabulatorRegistry.js'
+import { canRoleUseVoiceTabulator } from '../../src/lib/voiceTabulator/voiceTabulatorPermissions.js'
+import { VoiceTabulatorConfigSchema } from '../../src/schemas/aiGovernance.schema.js'
+import '../../src/lib/voiceTabulator/contexts/tanquesPruebasContext.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const APP_DIR = path.resolve(__dirname, '../..')
@@ -144,6 +153,9 @@ const COVERED_CONTRACT_IDS = new Set([
   'FL-025',
   'FL-026',
   'FL-027',
+  'FL-028',
+  'FL-029',
+  'FL-030',
 ])
 
 describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', () => {
@@ -649,10 +661,10 @@ describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', ()
   })
 
   it('FL-021: blinda el Menú Lateral Acordeón 3 Capas y Zona 1 limpia (sin pestañas ni selectores manuales de Terminal/Rol)', () => {
-    // Capa 1: Catálogo maestro con 12 módulos y 41 submódulos con permissionKey único
+    // Capa 1: Catálogo maestro con 12 módulos y 43 submódulos con permissionKey único
     expect(NAVIGATION_MODULES.length).toBe(12)
     const allChildren = NAVIGATION_MODULES.flatMap((m) => m.children || [])
-    expect(allChildren.length).toBe(41)
+    expect(allChildren.length).toBe(43)
     const permKeys = [
       ...NAVIGATION_MODULES.map((m) => m.permissionKey),
       ...allChildren.map((c) => c.permissionKey),
@@ -790,7 +802,8 @@ describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', ()
     expect(jefeCaps.canUseComprasCompleteMode).toBe(false)
 
     const gracielaCaps = resolveUserCapabilities(null, gracielaRole)
-    expect(gracielaCaps.rolePerspective).toBe('direccion')
+    expect(gracielaCaps.rolePerspective).toBe('tesoreria')
+    expect(gracielaCaps.isTesoreria).toBe(true)
     expect(gracielaCaps.canEditTercerosAmounts).toBe(false)
     expect(gracielaCaps.canMutateTercerosRows).toBe(false)
     expect(gracielaCaps.canManageTercerosCc).toBe(true)
@@ -1191,5 +1204,323 @@ describe('Candado #1 — Contratos Funcionales Blindados (08_FEATURES_LOCK)', ()
     const guardSrc = readRepoFile('app/scripts/lib/antiRegressionChecks.mjs')
     expect(guardSrc).toContain('NON_SPREADSHEET_TABLE_ALLOWLIST')
     expect(guardSrc).toContain('FL-027')
+  })
+
+  it('FL-028: blinda Salto de renglón canónico en 3 capas (multilineKeyHandler + piezas canónicas + consumidores + candado repo-hygiene)', () => {
+    expect(STATUS_BY_ID.get('FL-028')).toBe('blindado')
+
+    // Capa 1: Motor puro en app/src/lib/multilineKeyHandler.js
+    expect(fs.existsSync(path.join(ROOT_DIR, 'app/src/lib/multilineKeyHandler.js'))).toBe(true)
+    expect(isNewlineChord({ key: 'Enter', ctrlKey: true })).toBe(true)
+    expect(isNewlineChord({ key: 'Enter', shiftKey: true })).toBe(true)
+    expect(isNewlineChord({ key: 'Enter' })).toBe(false)
+
+    let prevented = false
+    let changedVal = null
+    const ctrlRes = applyMultilineKeyDown(
+      {
+        key: 'Enter',
+        ctrlKey: true,
+        target: { selectionStart: 4, selectionEnd: 4 },
+        preventDefault: () => { prevented = true },
+      },
+      { value: 'HolaMundo', onChange: (v) => { changedVal = v } }
+    )
+    expect(prevented).toBe(true)
+    expect(changedVal).toBe('Hola\nMundo')
+    expect(ctrlRes).toEqual({
+      insertedNewline: true,
+      submitted: false,
+      nextValue: 'Hola\nMundo',
+      nextCaretPos: 5,
+    })
+
+    let shiftVal = null
+    const shiftRes = applyMultilineKeyDown(
+      {
+        key: 'Enter',
+        shiftKey: true,
+        target: { selectionStart: 1, selectionEnd: 1 },
+        preventDefault: () => {},
+      },
+      { value: 'AB', onChange: (v) => { shiftVal = v } }
+    )
+    expect(shiftVal).toBe('A\nB')
+    expect(shiftRes.insertedNewline).toBe(true)
+
+    let enterPrevented = false
+    let submitted = false
+    let changedOnSubmit = false
+    const submitRes = applyMultilineKeyDown(
+      { key: 'Enter', preventDefault: () => { enterPrevented = true } },
+      {
+        value: 'Texto',
+        onChange: () => { changedOnSubmit = true },
+        onSubmitEnter: () => { submitted = true },
+      }
+    )
+    expect(enterPrevented).toBe(true)
+    expect(submitted).toBe(true)
+    expect(changedOnSubmit).toBe(false)
+    expect(submitRes).toEqual({ insertedNewline: false, submitted: true, nextCaretPos: null })
+
+    expect(shouldShowMultilinePreview('')).toBe(false)
+    expect(shouldShowMultilinePreview('   ')).toBe(false)
+    expect(shouldShowMultilinePreview('L1\nL2')).toBe(true)
+    expect(shouldShowMultilinePreview('Simple', { isTruncated: false })).toBe(false)
+    expect(shouldShowMultilinePreview('Largo', { isTruncated: true })).toBe(true)
+
+    // Capa 2 y 3: Piezas canónicas
+    const inputSrc = readRepoFile('app/src/components/canonical/CanonicalMultilineInput.jsx')
+    expect(inputSrc).toContain('applyMultilineKeyDown')
+    expect(inputSrc).toContain('createPortal')
+    expect(inputSrc).toContain('computeGridCellPopoverPosition')
+    expect(inputSrc).toContain('grid-cell')
+
+    const textSrc = readRepoFile('app/src/components/canonical/CanonicalMultilineText.jsx')
+    expect(textSrc).toContain('whitespace-pre-line')
+
+    const previewSrc = readRepoFile('app/src/components/canonical/CanonicalMultilineCellPreview.jsx')
+    expect(previewSrc).toContain('createPortal')
+    expect(previewSrc).toContain('whitespace-pre-line')
+    expect(previewSrc).toContain('shouldShowMultilinePreview')
+    expect(previewSrc).toContain('computeGridCellPopoverPosition')
+
+    // Consumidores migrados (Etapas 2, 3 y 4)
+    const multilineInputConsumers = [
+      'app/src/components/admin/AdminMaterialPricingPolicyCard.jsx',
+      'app/src/components/admin/AdminRolesMatrixPanel.jsx',
+      'app/src/components/admin/AdminWorkflowTriggerModals.jsx',
+      'app/src/components/admin/AdminWorkflowTriggersMatrixPanel.jsx',
+      'app/src/components/admin/SilenceComplianceAlertModal.jsx',
+      'app/src/components/admin/ai/AiPromptsVersionCard.jsx',
+      'app/src/components/admin/ai/AiSandboxAndLogsSection.jsx',
+      'app/src/components/canonical/CanonicalRequestExpansionModal.jsx',
+      'app/src/components/canonical/CanonicalShipTanksEditor.jsx',
+      'app/src/components/canonical/CanonicalTankTestResolutionCard.jsx',
+      'app/src/components/canonical/LaborReviewChatCard.jsx',
+      'app/src/components/canonical/Stage3AlertsTray.jsx',
+      'app/src/components/compras/ComprasOcrPanel.jsx',
+      'app/src/components/compras/ComprasProveedoresPanel.jsx',
+      'app/src/components/compras/ComprasRowCells.jsx',
+      'app/src/components/compras/OrderAttachmentsModal.jsx',
+      'app/src/components/compras/OrderFormModal.jsx',
+      'app/src/components/compras/PartialDeliveryModal.jsx',
+      'app/src/components/ComprasSettingsPanel.jsx',
+      'app/src/components/costControl/CostControlClarificationModal.jsx',
+      'app/src/components/costControl/CostControlMaterialRow.jsx',
+      'app/src/components/dashboard/DashboardShipWorkflowAlertsCard.jsx',
+      'app/src/components/dashboard/DashboardUndockAndZarpeAlertsBlock.jsx',
+      'app/src/components/labor/LaborClockAssignSheet.jsx',
+      'app/src/components/labor/LaborCrewRow.jsx',
+      'app/src/components/labor/LaborModals.jsx',
+      'app/src/components/labor/LaborRowTrailingCells.jsx',
+      'app/src/components/labor/LaborTabulatorPanel.jsx',
+      'app/src/components/labor/resumen/LaborResumenContratadosTable.jsx',
+      'app/src/components/panol/GasFinalReturnModal.jsx',
+      'app/src/components/panol/GasSupplierMovementModal.jsx',
+      'app/src/components/panol/GasTraceabilityGrid.jsx',
+      'app/src/components/panol/MultiWithdrawalModal.jsx',
+      'app/src/components/panol/PanolBasketFastEntryCard.jsx',
+      'app/src/components/panol/PanolModals.jsx',
+      'app/src/components/panol/PanolMovimientosPanel.jsx',
+      'app/src/components/panol/StockAdjustModal.jsx',
+      'app/src/components/panol/StockAuditBatchModal.jsx',
+      'app/src/components/personal/PersonalDeactivateWorkerModal.jsx',
+      'app/src/components/resumenGerencial/BillingLineItemsBlock.jsx',
+      'app/src/components/resumenGerencial/BillingPreSendReviewModal.jsx',
+      'app/src/components/resumenGerencial/BillingVisitPaymentForm.jsx',
+      'app/src/components/resumenGerencial/BillingVisitPaymentsPanel.jsx',
+      'app/src/components/ships/ShipMovementFormModal.jsx',
+      'app/src/components/ships/ShipsModals.jsx',
+      'app/src/components/ships/ShipVisitUndockDateCard.jsx',
+      'app/src/components/terceros/cc/TercerosCcAccountModal.jsx',
+      'app/src/components/terceros/cc/TercerosCcPaymentModal.jsx',
+      'app/src/components/terceros/cc/TercerosCcRateAndEntryModals.jsx',
+      'app/src/components/terceros/prc/TercerosPrcAnnulModal.jsx',
+      'app/src/components/terceros/prc/TercerosPrcIssueModal.jsx',
+      'app/src/components/terceros/TercerosFilasPanel.jsx',
+      'app/src/components/terceros/TercerosModals.jsx',
+      'app/src/components/terceros/TercerosVoucherCrossChangeModal.jsx',
+      'app/src/components/tesoreria/contratados/TesoreriaContratadosInlineRow.jsx',
+      'app/src/components/tesoreria/contratados/TesoreriaContratadosRow.jsx',
+      'app/src/components/tesoreria/TesoreriaCcModal.jsx',
+      'app/src/components/workOrders/BillingExpansionAlertsCard.jsx',
+      'app/src/components/workOrders/ForemanBillingExpansionModal.jsx',
+      'app/src/components/workOrders/OtCatalogEditor.jsx',
+      'app/src/components/workOrders/OtCatalogLineItemsTable.jsx',
+      'app/src/components/workOrders/ReopenWorkOrderModal.jsx',
+      'app/src/components/workOrders/WorkOrderSeparateModal.jsx',
+      'app/src/components/workOrders/WorkOrdersModals.jsx',
+      'app/src/components/workOrders/WorkOrdersUnificadoPanel.jsx',
+      'app/src/components/workOrders/WorkOrderUnifyModal.jsx',
+    ]
+    for (const rel of multilineInputConsumers) {
+      expect(readRepoFile(rel)).toMatch(/^\s*import\b[^\r\n]*\bCanonicalMultilineInput\b/m)
+    }
+
+    const multilineTextConsumers = [
+      'app/src/components/admin/AdminAlertsCompliancePanel.jsx',
+      'app/src/components/admin/SilenceComplianceAlertModal.jsx',
+      'app/src/components/canonical/Stage3AlertsTray.jsx',
+      'app/src/components/costControl/CostControlClarificationModal.jsx',
+      'app/src/components/dashboard/MariaJoseShipDocsAndPrcCard.jsx',
+      'app/src/components/labor/LaborModals.jsx',
+      'app/src/components/personal/MariaJoseContractAlertsCard.jsx',
+      'app/src/components/ships/ShipsEstadiasPanel.jsx',
+      'app/src/components/ships/ShipsModals.jsx',
+      'app/src/components/terceros/cc/TercerosCcHaberTable.jsx',
+      'app/src/components/terceros/TercerosFichasPanel.jsx',
+      'app/src/components/terceros/TercerosModals.jsx',
+      'app/src/components/tesoreria/TesoreriaGovernanceBanner.jsx',
+      'app/src/components/workOrders/BillingExpansionAlertsCard.jsx',
+      'app/src/components/workOrders/MariaJoseBudgetAlertsCard.jsx',
+      'app/src/components/workOrders/WorkOrdersModals.jsx',
+      'app/src/components/ZeroCostAlertHoverCard.jsx',
+    ]
+    for (const rel of multilineTextConsumers) {
+      expect(readRepoFile(rel)).toMatch(/^\s*import\b[^\r\n]*\bCanonicalMultilineText\b/m)
+    }
+
+    const multilinePreviewConsumers = [
+      'app/src/components/compras/ComprasProveedoresPanel.jsx',
+      'app/src/components/compras/ComprasRowCells.jsx',
+      'app/src/components/labor/LaborRowTrailingCells.jsx',
+      'app/src/components/labor/resumen/LaborResumenContratadosTable.jsx',
+      'app/src/components/labor/resumen/LaborResumenNovedadesTable.jsx',
+      'app/src/components/panol/GasTraceabilityGrid.jsx',
+      'app/src/components/panol/PanolEntradasPanel.jsx',
+      'app/src/components/panol/PanolMovimientosPanel.jsx',
+      'app/src/components/panol/PanolStockAuditPanel.jsx',
+      'app/src/components/resumenGerencial/ResumenHojaHorasPanel.jsx',
+      'app/src/components/resumenGerencial/ResumenHojaMaterialesPanel.jsx',
+      'app/src/components/resumenGerencial/ResumenHojaTercerosPanel.jsx',
+      'app/src/components/ships/ShipsEstadiasPanel.jsx',
+      'app/src/components/terceros/prc/TercerosPrcRegistryTable.jsx',
+      'app/src/components/terceros/TercerosFilasPanel.jsx',
+      'app/src/components/tesoreria/contratados/TesoreriaContratadosRow.jsx',
+      'app/src/components/tesoreria/TesoreriaCcTable.jsx',
+      'app/src/components/workOrders/WorkOrdersUnificadoPanel.jsx',
+    ]
+    for (const rel of multilinePreviewConsumers) {
+      expect(readRepoFile(rel)).toMatch(/^\s*import\b[^\r\n]*\bCanonicalMultilineCellPreview\b/m)
+    }
+
+    // Capa 4: Candado mecánico en hygiene.config.json + antiRegressionChecks.mjs
+    const hygieneCfg = JSON.parse(readRepoFile('app/scripts/hygiene.config.json'))
+    const textareaRule = hygieneCfg.prohibitedPatterns.find((p) => p.id === 'FL-028-TEXTAREA')
+    const freetextRule = hygieneCfg.prohibitedPatterns.find((p) => p.id === 'FL-028-FREETEXT-INPUT')
+    expect(textareaRule).toBeDefined()
+    expect(freetextRule).toBeDefined()
+    expect(freetextRule.allowlist).toEqual([
+      'app/src/components/admin/AdminComplianceFilterBar.jsx',
+      'app/src/components/ships/ShipVisitBitacoraDocsSection.jsx',
+      'app/src/components/workOrders/OtCatalogModal.jsx',
+    ])
+    const guardSrc = readRepoFile('app/scripts/lib/antiRegressionChecks.mjs')
+    expect(guardSrc).toContain('pat.allowlist.has(rel)')
+
+    const textareaRe = new RegExp(textareaRule.pattern, textareaRule.flags || '')
+    expect(textareaRe.test('<textarea value={v} />')).toBe(true)
+    expect(textareaRe.test("tagName === 'TEXTAREA'")).toBe(false)
+
+    const freetextRe = new RegExp(freetextRule.pattern, freetextRule.flags || '')
+    expect(freetextRe.test('<input type="text" value={v} onChange={(e) => set(e.target.value)} placeholder="Observaciones" />')).toBe(true)
+    expect(freetextRe.test('<input value={notes} onChange={(e) => set(e.target.value)} type="text" />')).toBe(true)
+    expect(freetextRe.test('<input type="date" value={d} />\n<span>{notes}</span>')).toBe(false)
+    expect(freetextRe.test('<input type="text" value={name} placeholder="Nombre" />\n<p>{description}</p>')).toBe(false)
+  })
+
+  it('FL-029: Zona 0 Centro de Notificaciones + Blindaje 4 Zonas (candado mecánico y casos negativos)', () => {
+    // 1. Zona 0 cableada en Layout + Zone0ActionsBar + CanonicalNotificationBell
+    const layoutSrc = readRepoFile('app/src/components/Layout.jsx')
+    expect(layoutSrc).toContain('alon-zone-0')
+    expect(layoutSrc).toContain('zone0-topbar')
+    expect(layoutSrc).toContain('Zone0ActionsBar')
+
+    const zone0BarSrc = readRepoFile('app/src/components/canonical/Zone0ActionsBar.jsx')
+    expect(zone0BarSrc).toContain('zone0-actions-bar')
+    expect(zone0BarSrc).toContain('CanonicalNotificationBell')
+    expect(zone0BarSrc).toContain('extraActions')
+
+    // 2. Pantallas operativas limpias (sin bandejas inline) y Dashboard con KPI de Deuda en Zona 2
+    const dashboardSrc = readRepoFile('app/src/pages/Dashboard.jsx')
+    expect(dashboardSrc).toContain('DashboardAlertDebtKpiCard')
+    expect(dashboardSrc).not.toMatch(/<(?:Stage3AlertsTray|DashboardShipWorkflowAlertsCard|MariaJoseContractAlertsCard|MariaJoseBudgetAlertsCard|BillingExpansionAlertsCard)\b/)
+
+    expect(readRepoFile('app/src/pages/Personal.jsx')).not.toMatch(/<PersonalGovernanceAlertsCard\b/)
+    expect(readRepoFile('app/src/pages/Terceros.jsx')).not.toMatch(/<CanonicalTercerosAlertsCard\b/)
+    expect(readRepoFile('app/src/pages/Tesoreria.jsx')).not.toMatch(/<Stage3AlertsTray\b/)
+    expect(readRepoFile('app/src/components/labor/LaborCargaPanel.jsx')).not.toMatch(/<LaborClockReconciliationBanner\b/)
+
+    // 3. Candado mecánico FL-029-INLINE-ALERTS y FL-029-ZONE-BUDGET (incluye casos negativos)
+    const hygieneCfg = JSON.parse(readRepoFile('app/scripts/hygiene.config.json'))
+    const inlineAlertsRule = hygieneCfg.prohibitedPatterns.find((p) => p.id === 'FL-029-INLINE-ALERTS')
+    const zoneBudgetRule = hygieneCfg.prohibitedPatterns.find((p) => p.id === 'FL-029-ZONE-BUDGET')
+    expect(inlineAlertsRule).toBeDefined()
+    expect(zoneBudgetRule).toBeDefined()
+    expect(inlineAlertsRule.allowlist).toContain('app/src/components/admin/AdminAlertsCompliancePanel.jsx')
+    expect(zoneBudgetRule.includeCanonical).toBe(true)
+
+    const guardSrc = readRepoFile('app/scripts/lib/antiRegressionChecks.mjs')
+    expect(guardSrc).toContain('pat.includeCanonical')
+
+    const inlineAlertsRe = new RegExp(inlineAlertsRule.pattern, inlineAlertsRule.flags || '')
+    expect(inlineAlertsRe.test('<Stage3AlertsTray alerts={[]} />')).toBe(true)
+    expect(inlineAlertsRe.test('<PersonalGovernanceAlertsCard alerts={[]} />')).toBe(true)
+    expect(inlineAlertsRe.test('<DashboardAlertDebtKpiCard />')).toBe(false)
+
+    const zoneBudgetRe = new RegExp(zoneBudgetRule.pattern, zoneBudgetRule.flags || '')
+    expect(zoneBudgetRe.test('<div className="alon-zone-5">')).toBe(true)
+    expect(zoneBudgetRe.test('<div className="alon-zone-alerts">')).toBe(true)
+    expect(zoneBudgetRe.test('<div className="alon-zone-0">')).toBe(false)
+    expect(zoneBudgetRe.test('<div className="alon-zone-context">')).toBe(false)
+    expect(zoneBudgetRe.test('<div className="alon-zone-kpis">')).toBe(false)
+    expect(zoneBudgetRe.test('<div className="alon-zone-toolbar">')).toBe(false)
+    expect(zoneBudgetRe.test('<div className="alon-zone-grid">')).toBe(false)
+  })
+
+  it('FL-030: Motor General de Dictado por Voz -> Datos Tabulados en 3 Capas + Gobernanza /admin?tab=ia', () => {
+    // Capa 1: Contrato Zod compartido + permisos extensibles por puesto
+    const cfg = VoiceTabulatorConfigSchema.parse({ enabledRoleKeys: ['PANOLERO'] })
+    expect(cfg.enabledContexts).toContain('TANQUES_PRUEBAS')
+    expect(canRoleUseVoiceTabulator({ orgRole: { role_key: 'JEFE_OBRA_1', security_level: 'OPERATIVO' } })).toBe(true)
+    expect(canRoleUseVoiceTabulator({ orgRole: { role_key: 'PANOLERO', security_level: 'OPERATIVO' } })).toBe(false)
+    expect(
+      canRoleUseVoiceTabulator({
+        orgRole: { role_key: 'PANOLERO', security_level: 'OPERATIVO' },
+        extraEnabledRoleKeys: cfg.enabledRoleKeys,
+      })
+    ).toBe(true)
+
+    // Capa 2: Registro multi-contexto con TANQUES_PRUEBAS implementado + parseo determinístico sin escritura ciega
+    const contexts = listVoiceTabulatorContexts({ includeUnimplemented: true })
+    const tanquesCtx = contexts.find((c) => c.id === 'TANQUES_PRUEBAS')
+    expect(tanquesCtx?.implemented).toBe(true)
+    const parsed = tanquesCtx.parseLocal('gasoil popa estribor 5.7 m3 sin complicaciones')
+    expect(parsed.answer).toBe('SI')
+    expect(parsed.items[0].tipo).toBe('COMBUSTIBLE')
+
+    // Capa 3 & 4: UI canónica conectada + AiGovernancePanel modularizado (<=300L) + Edge Function multi-contexto + candado hygiene
+    const cardSrc = readRepoFile('app/src/components/canonical/CanonicalTankTestResolutionCard.jsx')
+    expect(cardSrc).toContain('CanonicalVoiceTabulatorPanel')
+    expect(cardSrc).toContain('canUseVoiceTabulator')
+
+    for (const rel of [
+      'app/src/components/AiGovernancePanel.jsx',
+      'app/src/components/admin/ai/AiProviderConfigCard.jsx',
+      'app/src/components/admin/ai/AiPromptsVersionCard.jsx',
+      'app/src/components/admin/ai/AiSandboxAndLogsSection.jsx',
+    ]) {
+      const lines = readRepoFile(rel).split(/\r?\n/).length
+      expect(lines).toBeLessThanOrEqual(300)
+    }
+
+    const edgeSrc = readRepoFile('supabase/functions/parse-crew-message/index.ts')
+    expect(edgeSrc).toContain('contextId')
+
+    const hygieneCfg = JSON.parse(readRepoFile('app/scripts/hygiene.config.json'))
+    const voiceGroup = (hygieneCfg.requiredSurfaces?.groups || []).find((g) => g.id === 'voice-tabulator-3layers')
+    expect(voiceGroup?.requiredTokens).toContain('CanonicalVoiceTabulatorPanel')
   })
 })

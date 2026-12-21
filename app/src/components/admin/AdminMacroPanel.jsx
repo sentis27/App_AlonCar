@@ -531,7 +531,7 @@ export default function AdminMacroPanel() {
               type="number"
               step="0.1"
               value={macroForm.monthly_inflation_pct}
-              onChange={(e) => setMacroForm({ ...macroForm, monthly_inflation_pct: parseFloat(e.target.value) || 0 })}
+              onChange={(e) => setMacroForm({ ...macroForm, monthly_inflation_pct: e.target.value })}
               className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono font-extrabold text-amber-300 focus:outline-none focus:border-emerald-400"
               required
             />
@@ -798,7 +798,7 @@ export default function AdminMacroPanel() {
                       step="0.1"
                       required
                       value={macroEditModal.monthly_inflation_pct}
-                      onChange={(e) => setMacroEditModal({ ...macroEditModal, monthly_inflation_pct: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setMacroEditModal({ ...macroEditModal, monthly_inflation_pct: e.target.value })}
                       className="w-full bg-slate-950 border border-amber-500/60 focus:border-amber-400 rounded-xl px-3 py-2 text-base font-mono font-black text-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-400 shadow-inner"
                       placeholder="ej. 3.2"
                     />

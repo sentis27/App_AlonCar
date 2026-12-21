@@ -12,9 +12,10 @@ Skills de gobierno general, estándares técnicos, y patrones que aplican a TODO
 - ingenieria-codigo-senior (SKL-009 · separación en 4 capas, diseño defensivo y modo auditoría; reemplaza clean-code-standards)
 - chasis-docker-multiapp (SKL-010 · aislamiento Docker multi-app en VPS, proxy /api y env fail-fast)
 - motor-backend-capas (SKL-011 · arquitectura REST en 4 capas, serialización toDTO y errorHandler único)
+- systematic-debugging (SKL-020 · depuración sistemática de causa raíz en 4 fases, test en rojo pre-fix y freno al 3.er intento)
 
 ## Módulos Impactados
 Todos (M1-M6)
 
 ## Última Actualización
-2026-07-23
+2026-12-14

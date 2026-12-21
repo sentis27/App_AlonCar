@@ -1,28 +1,18 @@
 import React, { useState, useEffect } from 'react'
-import {
-  Pencil,
-  X,
-  Ship,
-  ClipboardList,
-  Save,
-  AlertCircle,
-  AlertTriangle,
-  FileText,
-  Plus,
-  CheckCircle,
-  Search,
-  Check
-} from 'lucide-react'
+import { Pencil, X, Ship, ClipboardList, Save, AlertCircle, AlertTriangle, FileText, Plus, CheckCircle, Search, Check } from 'lucide-react'
 import ShipWorkOrderPickerModal from '../ShipWorkOrderPickerModal'
 import { buildLocalRelationsForLog, getEnabledWosForWorkerInShip } from '../../lib/laborConstants'
 import { updateLaborShipWoService } from '../../services/laborCargaService'
 import { patchLaborLogService, createLaborLogWithRelationsService } from '../../services/laborService'
+import { openLaborReviewService } from '../../services/laborReviewService'
 import { deduplicateWorkOrdersWithScope, TIPOS_DE_TRABAJO } from '../../lib/workOrdersConstants'
 import { normalizeLaborWorkType } from '../../lib/laborCargaGridHelpers'
 import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithHover.jsx'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge.jsx'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import { LABOR_EDIT_STEP_HELP } from '../../lib/businessHelpRegistry.js'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 
 // ==============================================================================
 // MODAL 1: EDICIÓN COMPLETA DE REGISTRO DE HORAS
@@ -167,6 +157,7 @@ export function EditLaborLogModal({
             <label className="block text-[11px] font-semibold text-slate-400 mb-1">Estado Aprobación</label>
             <select value={editingForm.approval_status || ''} onChange={(e) => setEditingForm({ ...editingForm, approval_status: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-cyan-400">
               <option value="">- Sin Revisar -</option>
+              <option value="Aprobado">Aprobado (Vigente)</option>
               <option value="S">S (Aprobado)</option>
               <option value="R">R (Requiere Revisión)</option>
               <option value="RR">RR (Corregido)</option>
@@ -175,7 +166,7 @@ export function EditLaborLogModal({
           </div>
           <div className="md:col-span-2">
             <label className="block text-[11px] font-semibold text-slate-400 mb-1">Observaciones</label>
-            <input type="text" value={editingForm.notes || ''} placeholder="Detalle opcional..." onChange={(e) => setEditingForm({ ...editingForm, notes: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400" />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={editingForm.notes || ''} placeholder="Detalle opcional..." onChange={(val) => setEditingForm({ ...editingForm, notes: val })} className="w-full bg-slate-950 text-slate-200 placeholder:text-slate-600" />
           </div>
         </div>
 
@@ -185,7 +176,7 @@ export function EditLaborLogModal({
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>Motivo de Revisión / Duda Técnica (Auditoría R)</span>
             </div>
-            <input type="text" value={editingForm.review_reason || ''} onChange={(e) => setEditingForm({ ...editingForm, review_reason: e.target.value })} placeholder="Ej: Tareas no coinciden con la OT; exceso de horas extras al 100%..." className="w-full bg-slate-950 border border-rose-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400" />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={editingForm.review_reason || ''} onChange={(val) => setEditingForm({ ...editingForm, review_reason: val })} placeholder="Ej: Tareas no coinciden con la OT; exceso de horas extras al 100%..." className="w-full bg-slate-950 border-rose-500/40 focus:border-rose-400" />
           </div>
         )}
 
@@ -193,21 +184,21 @@ export function EditLaborLogModal({
           <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5">
             {editingForm.review_reason && (
               <div className="text-[11px] text-amber-200/90 bg-amber-950/40 px-2 py-1 rounded border border-amber-800/40">
-                <strong className="text-amber-400">Duda (R): </strong>{editingForm.review_reason}
+                <strong className="text-amber-400">Duda (R): </strong><CanonicalMultilineText as="span" value={editingForm.review_reason} />
               </div>
             )}
             <div className="flex items-center gap-1.5 text-amber-400 text-[11px] font-bold">
               <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>Descargo / Corrección del Operario o Responsable (RR)</span>
             </div>
-            <input type="text" value={editingForm.worker_response || ''} onChange={(e) => setEditingForm({ ...editingForm, worker_response: e.target.value })} placeholder="Explique la corrección realizada..." className="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={editingForm.worker_response || ''} onChange={(val) => setEditingForm({ ...editingForm, worker_response: val })} placeholder="Explique la corrección realizada..." className="w-full bg-slate-950 border-amber-500/40 focus:border-amber-400" />
           </div>
         )}
 
         {(editingForm.approval_status === 'RRR' || editingForm.approval_status === 'S' || editingForm.approval_status === 'Aprobado') && editingForm.review_reason && (
           <div className="px-2.5 py-1.5 bg-slate-950/80 border border-slate-800 rounded-lg text-[11px] flex flex-wrap gap-3 text-slate-400">
-            <span><strong className="text-rose-400">Obs. (R):</strong> {editingForm.review_reason}</span>
-            {editingForm.worker_response && <span><strong className="text-amber-400">Resp. (RR):</strong> {editingForm.worker_response}</span>}
+            <span><strong className="text-rose-400">Obs. (R):</strong> <CanonicalMultilineText as="span" value={editingForm.review_reason} /></span>
+            {editingForm.worker_response && <span><strong className="text-amber-400">Resp. (RR):</strong> <CanonicalMultilineText as="span" value={editingForm.worker_response} /></span>}
           </div>
         )}
       </CanonicalStepperStep>
@@ -230,6 +221,9 @@ export function QuickLogModal({
   getEnabledWosForWorkerInShip
 }) {
   if (!quickLogWorker) return null
+  const qWorkerName = quickLogWorker.worker_name || quickLogWorker.name || ''
+  const qWorkerType = quickLogWorker.worker_type || quickLogWorker.type || 'Astillero'
+  const qDateStr = quickLogWorker.dateStr || quickLogWorker.date || auditDate
 
   return (
     <CanonicalStepperModal
@@ -237,10 +231,10 @@ export function QuickLogModal({
       onClose={() => setQuickLogWorker(null)}
       maxWidthClass="max-w-5xl"
       icon={<Plus className="w-4 h-4 text-emerald-400" />}
-      title={`IMPUTAR HORAS A ${quickLogWorker.name}`}
+      title={`IMPUTAR HORAS A ${qWorkerName}`}
       headerBadges={
         <span className="px-2 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-500/40 text-cyan-300 text-[10px] font-mono font-bold">
-          {quickLogWorker.date || auditDate} · CLIENTE
+          {qDateStr} · CLIENTE
         </span>
       }
       onSubmit={handleQuickLogSubmit}
@@ -266,7 +260,7 @@ export function QuickLogModal({
               onChange={(e) => {
                 const newShipId = e.target.value
                 const filteredWos = getEnabledWosForWorkerInShip
-                  ? getEnabledWosForWorkerInShip(newShipId, quickLogWorker.name, quickLogWorker.type)
+                  ? getEnabledWosForWorkerInShip(newShipId, qWorkerName, qWorkerType)
                   : workOrders.filter((w) => w.ship_id === newShipId)
                 setQuickLogWorker({ ...quickLogWorker, ship_id: newShipId, work_order_id: filteredWos[0]?.id || '' })
               }}
@@ -280,7 +274,7 @@ export function QuickLogModal({
             {(() => {
               const currentShipId = quickLogWorker.ship_id || ships[0]?.id
               const rawWos = getEnabledWosForWorkerInShip
-                ? getEnabledWosForWorkerInShip(currentShipId, quickLogWorker.name, quickLogWorker.type)
+                ? getEnabledWosForWorkerInShip(currentShipId, qWorkerName, qWorkerType)
                 : workOrders.filter((w) => w.ship_id === currentShipId)
               const filteredWos = deduplicateWorkOrdersWithScope(rawWos, workItems)
               const availableWos = filteredWos.filter((w) => w.isActiveForImputation !== false || w.id === quickLogWorker.work_order_id)
@@ -296,7 +290,7 @@ export function QuickLogModal({
                   ship={ships.find((s) => s.id === currentShipId)}
                   workItems={workItems}
                   allWorkOrders={workOrders}
-                  contractorName={quickLogWorker.name}
+                  contractorName={qWorkerName}
                   placeholder="-- ⚠️ Dejar OT en blanco --"
                   showPreviewCard={false}
                 />
@@ -334,7 +328,7 @@ export function QuickLogModal({
       </CanonicalStepperStep>
 
       <CanonicalStepperStep step={3} helpEntry={LABOR_EDIT_STEP_HELP[3]} title="OBSERVACIONES" isLast={true}>
-        <input type="text" placeholder="Detalle opcional de la tarea realizada..." value={quickLogWorker.notes || ''} onChange={(e) => setQuickLogWorker({ ...quickLogWorker, notes: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400" />
+        <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} placeholder="Detalle opcional de la tarea realizada..." value={quickLogWorker.notes || ''} onChange={(val) => setQuickLogWorker({ ...quickLogWorker, notes: val })} className="w-full bg-slate-950 text-slate-200 placeholder:text-slate-600" />
       </CanonicalStepperStep>
     </CanonicalStepperModal>
   )
@@ -697,17 +691,17 @@ export function ReviewLaborLogsModal({
                       {log.review_reason && (
                         <div className="bg-rose-950/50 border border-rose-800/60 text-rose-300 p-1.5 rounded text-[11px] mb-1">
                           <strong className="text-rose-400 font-bold block text-[10px]">Duda / Observación (R):</strong>
-                          {log.review_reason}
+                          <CanonicalMultilineText as="span" value={log.review_reason} />
                         </div>
                       )}
                       {log.worker_response && (
                         <div className="bg-amber-950/50 border border-amber-800/60 text-amber-300 p-1.5 rounded text-[11px] mb-1">
                           <strong className="text-amber-400 font-bold block text-[10px]">Descargo (RR):</strong>
-                          {log.worker_response}
+                          <CanonicalMultilineText as="span" value={log.worker_response} />
                         </div>
                       )}
                       {log.notes && (
-                        <span className="text-slate-400 italic block">{log.notes}</span>
+                        <CanonicalMultilineText as="span" value={log.notes} className="text-slate-400 italic block" />
                       )}
                       {!log.review_reason && !log.worker_response && !log.notes && (
                         <span className="text-slate-600">-</span>
@@ -808,7 +802,7 @@ export function ReviewReasonModal({
           </button>
         </div>
 
-        <form onSubmit={handleConfirmReviewModal} className="space-y-4">
+        <form onSubmit={(e) => { e.preventDefault(); handleConfirmReviewModal(reviewReasonModal.reason) }} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-rose-300 mb-1.5 flex items-center gap-1.5">
               <AlertCircle className="w-3.5 h-3.5" />
@@ -817,14 +811,16 @@ export function ReviewReasonModal({
             <p className="text-[11px] text-slate-400 mb-2">
               Detalle el motivo por el cual se observa este parte de horas para que el operario o supervisor de cuadrilla pueda corregir y justificar (circuito S &rarr; R &rarr; RR &rarr; RRR):
             </p>
-            <textarea
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={144}
               required={reviewReasonModal.targetStatus === 'R'}
-              rows={3}
-              value={reviewReasonModal.reason}
-              onChange={(e) => setReviewReasonModal(prev => ({ ...prev, reason: e.target.value }))}
-              placeholder="Ej: Revisar cantidad de horas extras al 100%, no coincide con el avance del parte diario; o rubro erróneo..."
-              className="w-full bg-slate-950 border border-rose-500/40 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400"
               autoFocus
+              value={reviewReasonModal.reason}
+              onChange={(val) => setReviewReasonModal(prev => ({ ...prev, reason: val }))}
+              placeholder="Ej: Revisar cantidad de horas extras al 100%, no coincide con el avance del parte diario; o rubro erróneo..."
+              className="w-full bg-slate-950 border-rose-500/40 rounded-xl p-3 focus:border-rose-400 focus:ring-1 focus:ring-rose-400"
             />
           </div>
 
@@ -834,9 +830,7 @@ export function ReviewReasonModal({
                 <FileText className="w-3.5 h-3.5" />
                 Descargo / Respuesta del Operario:
               </label>
-              <p className="p-2.5 bg-slate-950 rounded-lg border border-slate-800 text-xs text-slate-300">
-                {reviewReasonModal.response}
-              </p>
+              <CanonicalMultilineText value={reviewReasonModal.response} className="p-2.5 bg-slate-950 rounded-lg border border-slate-800 text-xs text-slate-300" />
             </div>
           )}
 
@@ -914,7 +908,8 @@ export function LaborModalsContainer({
         work_type: normalizeLaborWorkType(editingLog.work_type, 'HORA'),
         notes: editingLog.notes || '',
         approval_status: editingLog.approval_status || 'Aprobado',
-        review_reason: editingLog.review_reason || ''
+        review_reason: editingLog.review_reason || '',
+        worker_response: editingLog.worker_response || ''
       })
     } else {
       setEditingForm(null)
@@ -943,7 +938,8 @@ export function LaborModalsContainer({
         work_type: normalizeLaborWorkType(editingForm.work_type, 'HORA'),
         notes: editingForm.notes,
         approval_status: editingForm.work_order_id ? editingForm.approval_status : 'R',
-        review_reason: editingForm.work_order_id ? editingForm.review_reason : 'Falta Cargar OT'
+        review_reason: editingForm.work_order_id ? editingForm.review_reason : 'Falta Cargar OT',
+        worker_response: editingForm.worker_response || null
       }
       await patchLaborLogService(editingForm.id, payload)
       setRecentLogs(prev => prev.map(l => l.id === editingForm.id ? { ...l, ...payload, ...buildLocalRelationsForLog(payload.ship_id, payload.work_order_id, ships, workOrders) } : l))
@@ -965,13 +961,14 @@ export function LaborModalsContainer({
       const h50 = parseFloat(quickLogWorker.hours_extra_50) || 0
       const h100 = parseFloat(quickLogWorker.hours_extra_100) || 0
       const isMissing = !quickLogWorker.work_order_id
+      const wName = quickLogWorker.worker_name || quickLogWorker.name || ''
       const payload = {
         ship_id: quickLogWorker.ship_id || null,
         work_order_id: quickLogWorker.work_order_id || null,
-        worker_name: quickLogWorker.worker_name,
-        worker_type: quickLogWorker.worker_type,
-        rubro: quickLogWorker.rubro,
-        date_logged: auditDate,
+        worker_name: wName,
+        worker_type: quickLogWorker.worker_type || quickLogWorker.type || 'Astillero',
+        rubro: quickLogWorker.rubro || 'General',
+        date_logged: quickLogWorker.dateStr || quickLogWorker.date || auditDate,
         hours_worked: hN + h50 + h100,
         hours_normal: hN,
         hours_extra_50: h50,
@@ -985,7 +982,7 @@ export function LaborModalsContainer({
       const data = await createLaborLogWithRelationsService(payload)
       setRecentLogs(prev => [data, ...prev])
       setQuickLogWorker(null)
-      showFeedbackMsg?.('success', `Horas cargadas para ${quickLogWorker.worker_name}.`)
+      showFeedbackMsg?.('success', `Horas cargadas para ${wName}.`)
     } catch (err) {
       showFeedbackMsg?.('error', 'Error: ' + err.message)
     } finally {
@@ -996,13 +993,12 @@ export function LaborModalsContainer({
   const handleConfirmReviewModal = async (reason) => {
     if (!reviewReasonModal.logId) return
     try {
-      await patchLaborLogService(reviewReasonModal.logId, { approval_status: 'R', review_reason: reason })
-      setRecentLogs(prev => prev.map(l => l.id === reviewReasonModal.logId ? { ...l, approval_status: 'R', review_reason: reason } : l))
+      const target = recentLogs.find(l => l.id === reviewReasonModal.logId) || { id: reviewReasonModal.logId, worker_name: reviewReasonModal.workerName, date_logged: reviewReasonModal.dateLogged }
+      const updated = await openLaborReviewService({ log: target, question: reason || 'Consulta abierta' })
+      setRecentLogs(prev => prev.map(l => l.id === reviewReasonModal.logId ? { ...l, ...updated } : l))
       setReviewReasonModal({ isOpen: false, logId: null, initialReason: '' })
-      showFeedbackMsg?.('success', 'Observación guardada.')
-    } catch (err) {
-      showFeedbackMsg?.('error', 'Error: ' + err.message)
-    }
+      showFeedbackMsg?.('success', 'Consulta R guardada y notificada a Sabrina y Jorge.')
+    } catch (err) { showFeedbackMsg?.('error', 'Error: ' + err.message) }
   }
 
   const handleSelectShipWo = async ({ shipId, workOrderId }) => {

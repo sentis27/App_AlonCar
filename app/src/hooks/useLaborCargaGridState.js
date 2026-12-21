@@ -28,11 +28,7 @@ export function useLaborCargaGridState({
   ships = [],
   workOrders = [],
   workItems = [],
-  dbWorkers = [],
-  recentLogs = [],
-  setRecentLogs,
-  fetchData,
-  selectedLogIds = new Set(),
+  dbWorkers = [], prcs = [], recentLogs = [], setRecentLogs, fetchData, selectedLogIds = new Set(),
   activeKpiFilter,
   setActiveKpiFilter,
   setShipPickerModal,
@@ -77,17 +73,10 @@ export function useLaborCargaGridState({
 
   const filteredLogs = useMemo(
     () => filterLaborLogs(recentLogs, {
-      filterWorker,
-      filterDate,
-      filterShip,
-      filterOt,
-      filterContractor,
-      filterRubro,
-      filterModality,
-      activeKpiFilter,
-      incompleteWorkerDateKeys
+      filterWorker, filterDate, filterShip, filterOt, filterContractor, filterRubro, filterModality,
+      activeKpiFilter, incompleteWorkerDateKeys, prcs
     }),
-    [recentLogs, filterWorker, filterDate, filterShip, filterOt, filterContractor, filterRubro, filterModality, activeKpiFilter, incompleteWorkerDateKeys]
+    [recentLogs, filterWorker, filterDate, filterShip, filterOt, filterContractor, filterRubro, filterModality, activeKpiFilter, incompleteWorkerDateKeys, prcs]
   )
 
   const { contractorOptions, rubroOptions } = useMemo(() => extractLaborFilterOptions(recentLogs), [recentLogs])

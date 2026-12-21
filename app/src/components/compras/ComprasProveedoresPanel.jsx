@@ -7,6 +7,8 @@ import { useModuleFilterMemory, resolveInitialModuleFilters } from '../../hooks/
 import { useProgressiveRows } from '../../hooks/useProgressiveRows'
 import CanonicalZone3Toolbar from '../canonical/CanonicalZone3Toolbar'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import { useSpreadsheetGrid } from '../../hooks/useSpreadsheetGrid'
 import GridRibbon from '../GridRibbon'
 import GridStatusBarBottom from '../GridStatusBarBottom'
@@ -202,7 +204,7 @@ export function SupplierModal({ supplier, onClose, onSuccess }) {
           </div>
           <div className="md:col-span-2">
             <label className="block text-slate-400 text-[11px] mb-1 font-semibold">Observaciones / Horarios de Atención</label>
-            <input type="text" value={observations} onChange={(e) => setObservations(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-cyan-400" placeholder="Horarios, comisionista habitual, descuentos pactados..." />
+            <CanonicalMultilineInput variant="field" minRows={1} maxHeight={76} value={observations} onChange={setObservations} placeholder="Horarios, comisionista habitual, descuentos pactados..." className="w-full bg-slate-950" />
           </div>
         </div>
       </CanonicalStepperStep>
@@ -877,23 +879,15 @@ export default function ComprasProveedoresPanel({
                           <td
                             className="py-2 px-3 text-slate-300 relative cursor-cell"
                             onDoubleClick={() => setSupplierInlineEdit({ supplierId: sup.id, field: 'observations', value: sup.observations || '' })}
+                            title={isEditing('observations') || sup.observations ? undefined : 'Doble clic para editar notas'}
                           >
-                            {isEditing('observations') ? (
-                              <input
-                                autoFocus
-                                type="text"
-                                value={supplierInlineEdit.value}
-                                onChange={(e) => setSupplierInlineEdit(prev => ({ ...prev, value: e.target.value }))}
-                                onBlur={() => saveSupplierInlineEdit(sup.id, 'observations', supplierInlineEdit.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') saveSupplierInlineEdit(sup.id, 'observations', supplierInlineEdit.value)
-                                  if (e.key === 'Escape') setSupplierInlineEdit({ supplierId: null, field: null, value: '' })
-                                }}
-                                className="bg-slate-950 border border-cyan-400 rounded px-1.5 py-0.5 text-xs text-white w-full"
-                              />
-                            ) : (
-                              <span className="truncate block max-w-xs">{sup.observations || '—'}</span>
-                            )}
+                            <div className="max-w-xs">
+                              {isEditing('observations') ? (
+                                <CanonicalMultilineInput variant="grid-cell" autoFocus value={supplierInlineEdit.value} onChange={(val) => setSupplierInlineEdit((prev) => ({ ...prev, value: val }))} onSubmitEnter={() => saveSupplierInlineEdit(sup.id, 'observations', supplierInlineEdit.value)} onCancel={() => setSupplierInlineEdit({ supplierId: null, field: null, value: '' })} onBlur={() => saveSupplierInlineEdit(sup.id, 'observations', supplierInlineEdit.value)} ariaLabel="Notas / Observaciones" />
+                              ) : (
+                                <CanonicalMultilineCellPreview text={sup.observations} emptyLabel="—" label="Notas / Observaciones" placeholderTitle="Doble clic para editar notas" />
+                              )}
+                            </div>
                           </td>
 
                           {/* 9. Acciones */}

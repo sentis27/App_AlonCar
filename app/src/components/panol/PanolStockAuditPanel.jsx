@@ -11,6 +11,7 @@ import { computeStockAuditMetrics, MATERIAL_CONDITION_LABELS } from '../../lib/s
 import GridRibbon from '../GridRibbon'
 import GridStatusBarBottom from '../GridStatusBarBottom'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import HighlightText from '../HighlightText'
 
 export default function PanolStockAuditPanel({
@@ -170,8 +171,11 @@ export default function PanolStockAuditPanel({
                         </div>
                       </td>
                       <td {...cpCond.domProps} className={`py-1.5 px-2 text-center whitespace-nowrap text-[10px] text-slate-300 ${cpCond.className}`}>{MATERIAL_CONDITION_LABELS[audit.material_condition] || audit.material_condition}</td>
-                      <td {...cpNotes.domProps} className={`py-1.5 px-2 max-w-[210px] truncate text-slate-300 ${cpNotes.className}`} title={audit.notes || ''}>
-                        <span className="text-slate-400">{audit.audited_by || 'Pañol'}:</span> <HighlightText text={audit.notes || 'Sin obs.'} query={searchQuery} />
+                      <td {...cpNotes.domProps} className={`py-1.5 px-2 max-w-[210px] text-slate-300 ${cpNotes.className}`}>
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span className="text-slate-400 shrink-0">{audit.audited_by || 'Pañol'}:</span>
+                          <CanonicalMultilineCellPreview text={audit.notes} emptyLabel="Sin obs." searchQuery={searchQuery} label="Observación de control" />
+                        </div>
                       </td>
                     </tr>
                   )

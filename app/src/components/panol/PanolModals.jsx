@@ -1,17 +1,11 @@
 import { useState, useMemo } from 'react'
-import {
-  X,
-  AlertCircle,
-  ShoppingCart,
-  Send,
-  UserCheck,
-  Flame
-} from 'lucide-react'
+import { X, AlertCircle, ShoppingCart, Send, UserCheck, Flame } from 'lucide-react'
 import { normalizeText } from '../../lib/allocationEngine'
 import { isGasMaterial } from '../../lib/panolConstants'
 import { formatDateAr, getTodayArIso } from '../../lib/dateTimeCanonical'
 import { PANOL_QUICK_PURCHASE_STEP_HELP, PANOL_GAS_CONTRACTOR_STEP_HELP } from '../../lib/businessHelpRegistry'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import { MaterialAutocompleteInput } from './MaterialAutocompleteInput.jsx'
 import MultiWithdrawalModal from './MultiWithdrawalModal.jsx'
 import { GasFinalReturnModal } from './GasFinalReturnModal.jsx'
@@ -22,27 +16,10 @@ import MaterialConsumption6MModal from './MaterialConsumption6MModal.jsx'
 import StockAdjustModal from './StockAdjustModal.jsx'
 import MaterialStockKardexModal from './MaterialStockKardexModal.jsx'
 import StockAuditBatchModal from './StockAuditBatchModal.jsx'
-import {
-  updateCatalogMaterialService,
-  uploadMaterialImageService
-} from '../../lib/panolCatalogService'
-import {
-  createStockAdjustmentService,
-  createStockRecountAdjustmentService,
-  createStockAuditBatchService
-} from '../../lib/stockControlService'
-import {
-  saveMultiWithdrawalService,
-  createMaterialService,
-  createDirectPurchaseOrderService,
-  submitRequestOtService,
-  submitWorkerPermissionService,
-  fetchPendingPanolAlertsService,
-  registerGasFinalReturnService,
-  saveSupplierGasBatchService,
-  createQuickGasMaterialService,
-  saveContractorGasMovementService
-} from '../../lib/panolService'
+import { updateCatalogMaterialService, uploadMaterialImageService } from '../../lib/panolCatalogService'
+import { createStockAdjustmentService, createStockRecountAdjustmentService, createStockAuditBatchService } from '../../lib/stockControlService'
+import { emitStockShortageAlertService } from '../../services/panolComplianceService'
+import { saveMultiWithdrawalService, createMaterialService, createDirectPurchaseOrderService, submitRequestOtService, submitWorkerPermissionService, fetchPendingPanolAlertsService, registerGasFinalReturnService, saveSupplierGasBatchService, createQuickGasMaterialService, saveContractorGasMovementService } from '../../lib/panolService'
 
 // ==============================================================================
 // 1. BUSCADOR INTELIGENTE DE MATERIALES (RE-EXPORT MODULAR)
@@ -242,7 +219,7 @@ export function GasMovementModal({ operationType, materials, suppliers, ships, w
       </CanonicalStepperStep>
 
       <CanonicalStepperStep step={3} helpEntry={PANOL_GAS_CONTRACTOR_STEP_HELP[3]} title="OBSERVACIONES / TRAZABILIDAD" isLast={true}>
-        <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej: Tubo de acetileno entregado para corte en grada..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-cyan-400" />
+        <CanonicalMultilineInput variant="field" minRows={1} maxHeight={84} value={notes} onChange={setNotes} placeholder="Ej: Tubo de acetileno entregado para corte en grada..." className="w-full bg-slate-950" />
       </CanonicalStepperStep>
     </CanonicalStepperModal>
   )
@@ -333,12 +310,14 @@ export function RequestOtModal({
 
           <div>
             <label className="block text-[11px] font-bold text-slate-300 mb-1">Motivo / Tareas a Realizar</label>
-            <textarea
-              rows={3}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={144}
               value={reason}
-              onChange={(e) => onChangeReason(e.target.value)}
+              onChange={onChangeReason}
               placeholder="Ej: Se requiere retirar insumos para tareas urgentes no contempladas en las OTs actuales..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+              className="w-full bg-slate-950 px-3 py-2 focus:border-amber-400"
             />
           </div>
         </div>
@@ -443,12 +422,14 @@ export function WorkerPermissionModal({
 
           <div>
             <label className="block text-[11px] font-bold text-slate-300 mb-1">Motivo / Justificación</label>
-            <textarea
-              rows={3}
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={3}
+              maxHeight={144}
               value={reason}
-              onChange={(e) => onChangeReason(e.target.value)}
+              onChange={onChangeReason}
               placeholder="Ej: Asignado a tareas urgentes en dique, requiere retirar insumos de trabajo y EPP..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+              className="w-full bg-slate-950 px-3 py-2"
             />
           </div>
         </div>
@@ -655,14 +636,14 @@ export function PanolModalsContainer({
             material: targetMat, targetStock: payload.quantity,
             reasonType: payload.reasonType || 'AUDIT_CORRECTION',
             materialCondition: payload.materialCondition || 'DISPONIBLE',
-            date: payload.date, notes: payload.notes, user
+            date: payload.date, notes: payload.notes, user, isAdmin: Boolean(isAdmin)
           })
         : await createStockAdjustmentService({
             materialId: payload.materialId,
             quantity: payload.mode === 'EXIT' ? -Math.abs(Number(payload.quantity)) : Math.abs(Number(payload.quantity)),
             reasonType: payload.reasonType || 'MANUAL_ENTRY',
             materialCondition: payload.materialCondition || 'DISPONIBLE',
-            date: payload.date, notes: payload.notes, material: targetMat, user
+            date: payload.date, notes: payload.notes, material: targetMat, user, isAdmin: Boolean(isAdmin)
           })
       if (res.skipped) {
         showFeedback('success', 'Sin cambios: el recuento físico coincide con el stock actual.')
@@ -681,15 +662,22 @@ export function PanolModalsContainer({
     }
   }
 
+  const handleNotifyStockShortage = async ({ material, systemQty, countedQty, delta, notes }) => {
+    await emitStockShortageAlertService({ material, systemQty, countedQty, delta, notes, user })
+    showFeedback('success', `Alerta de faltante (${material?.name}) enviada a Jorge Sentis (/admin).`)
+    setShowStockAdjustModal({ isOpen: false, material: null, initialMode: null })
+  }
+
   const handleSaveAuditBatch = async (payload) => {
     try {
-      const res = await createStockAuditBatchService({ ...payload, user })
+      const res = await createStockAuditBatchService({ ...payload, user, isAdmin: Boolean(isAdmin) })
       if (res.createdAudits?.length > 0 && setStockAudits) setStockAudits((prev) => [...res.createdAudits, ...prev])
       if (res.createdAdjustments?.length > 0 && setStockAdjustments) setStockAdjustments((prev) => [...res.createdAdjustments, ...prev])
       if (res.stockByMaterialId?.size > 0) {
         setMaterials((prev) => prev.map((m) => (res.stockByMaterialId.has(String(m.id)) ? { ...m, current_stock: res.stockByMaterialId.get(String(m.id)) } : m)))
       }
-      showFeedback('success', `Control físico guardado: ${res.createdAudits.length} ítem(s)${res.createdAdjustments.length > 0 ? ` · ${res.createdAdjustments.length} ajuste(s) aplicado(s)` : ''}.`)
+      const alertMsg = res.shortageAlertsCount > 0 ? ` · ${res.shortageAlertsCount} alerta(s) de faltante a Jorge Sentis` : ''
+      showFeedback('success', `Control físico guardado: ${res.createdAudits.length} ítem(s)${res.createdAdjustments.length > 0 ? ` · ${res.createdAdjustments.length} ajuste(s) aplicado(s)` : ''}${alertMsg}.`)
       setShowAuditBatchModal?.(false)
     } catch (err) {
       showFeedback('error', 'Error guardando control físico: ' + err.message)
@@ -841,7 +829,7 @@ export function PanolModalsContainer({
       )}
 
       {showAuditBatchModal && (
-        <StockAuditBatchModal materials={materials} rubros={rubros} onClose={() => setShowAuditBatchModal?.(false)} onSave={handleSaveAuditBatch} />
+        <StockAuditBatchModal materials={materials} rubros={rubros} isAdmin={Boolean(isAdmin)} onClose={() => setShowAuditBatchModal?.(false)} onSave={handleSaveAuditBatch} />
       )}
 
       {showStockAdjustModal.isOpen && (
@@ -849,6 +837,8 @@ export function PanolModalsContainer({
           material={showStockAdjustModal.material}
           materials={materials}
           initialMode={showStockAdjustModal.initialMode || null}
+          isAdmin={Boolean(isAdmin)}
+          onNotifyShortage={handleNotifyStockShortage}
           onClose={() => setShowStockAdjustModal({ isOpen: false, material: null, initialMode: null })}
           onSave={handleSaveStockAdjust}
         />

@@ -151,12 +151,12 @@ export async function fetchWorkOrderTransferSummaryService(workOrderId) {
   }
 }
 
-export async function assertNoDuplicateOtTitleInDb({ shipId, title, excludeWoId = null }) {
+export async function assertNoDuplicateOtTitleInDb({ shipId, shipVisitId = undefined, title, excludeWoId = null }) {
   const norm = normalizeOtTitleKey(title)
   if (!shipId || !norm) return
 
   const { data: shipWos, error: woErr } = await workOrdersRepository.listWorkOrders({
-    select: 'id, ship_id, ot_number, title, status, notes, merged_into_wo_id',
+    select: 'id, ship_id, ship_visit_id, ot_number, title, status, notes, merged_into_wo_id',
     filters: { ship_id: shipId },
     orderBy: [],
   })
@@ -169,6 +169,6 @@ export async function assertNoDuplicateOtTitleInDb({ shipId, title, excludeWoId 
     items = itemRows || []
   }
 
-  const conflict = findDuplicateOtNameConflict(shipWos || [], items, shipId, norm, excludeWoId)
+  const conflict = findDuplicateOtNameConflict(shipWos || [], items, shipId, norm, excludeWoId, { shipVisitId })
   if (conflict) throw new Error(conflict.message)
 }

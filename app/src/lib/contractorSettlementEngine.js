@@ -89,7 +89,9 @@ export function buildContratadosSettlementRows({
   const excludedWorkshops = buildExcludedWorkshopSet(ccAccounts)
   const workerById = new Map((workers || []).map((w) => [w.id, w]))
   const workerByName = new Map((workers || []).map((w) => [normalizeUpper(w.name), w]))
-  const obsByRowKey = new Map((closures || []).filter((c) => c.row_key !== '__PERIOD_SNAPSHOT__').map((c) => [c.row_key, c.observations || '']))
+  const obsByRowKey = new Map(
+    (closures || []).filter((c) => c.row_key !== '__PERIOD_SNAPSHOT__' && c.row_key !== '__ASTILLERO_SNAPSHOT__').map((c) => [c.row_key, c.observations || ''])
+  )
   const fortnightDollarRate = Number(deductionsData?.fortnightDollarRate) || 1500
   const rowMap = new Map()
 

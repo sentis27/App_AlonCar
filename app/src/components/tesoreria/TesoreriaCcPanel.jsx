@@ -138,19 +138,14 @@ export default function TesoreriaCcPanel({
     showFeedback('ok', id ? 'Movimiento actualizado en Cuenta Corriente.' : 'Movimiento registrado en Cuenta Corriente.')
     await loadData({ silent: true })
   }
-
   const handleDeleteRow = async (row) => {
-    const panolNote = row.inventory_transaction_ids?.length
-      ? `\nLiberará ${row.inventory_transaction_ids.length} retiro(s) de Pañol como pendientes nuevamente.`
-      : ''
+    const panolNote = row.inventory_transaction_ids?.length ? `\nLiberará ${row.inventory_transaction_ids.length} retiro(s) de Pañol como pendientes nuevamente.` : ''
     if (!window.confirm(`¿Eliminar movimiento de ${row.contractor_group} (${row.categoryLabel}) por AR$ ${Number(row.amount_ars || 0).toLocaleString('es-AR')}?${panolNote}`)) return
     try {
       await deleteContractorCcMovementService({ row, actor })
       showFeedback('ok', 'Movimiento eliminado de Cuenta Corriente.')
       await loadData({ silent: true })
-    } catch (err) {
-      showFeedback('error', err?.message || 'No se pudo eliminar el movimiento.')
-    }
+    } catch (err) { showFeedback('error', err?.message || 'No se pudo eliminar el movimiento.') }
   }
 
   const handleAbsorbOne = async (batch) => {
@@ -158,11 +153,11 @@ export default function TesoreriaCcPanel({
     if (!window.confirm(msg)) return
     try {
       setAbsorbingKey(batch.contractorLabel)
-      await absorbPanolBatchToCcService({
+      const created = await absorbPanolBatchToCcService({
         pendingBatch: batch, periodKey: selectedPeriod, periodEndDate: raw.deductionsData?.range?.endDate,
         fortnightDollarRate, workers: raw.workers, existingMovements: raw.movements, actor,
       })
-      showFeedback('ok', `Pañol de ${batch.contractorLabel} pasado a Cuenta Corriente sin duplicados.`)
+      showFeedback('ok', `Pañol de ${batch.contractorLabel} pasado a Cuenta Corriente sin duplicados${created?.createdCount > 1 ? ` (${created.createdCount} mov. por Barco/OT)` : ''}.`)
       await loadData({ silent: true })
     } catch (err) {
       showFeedback('error', err?.message || 'Error al pasar retiros de Pañol a CC.')
@@ -172,17 +167,19 @@ export default function TesoreriaCcPanel({
   }
 
   const handleAbsorbAll = async () => {
-    const count = pendingPanol.pendingBatches.length
-    if (!window.confirm(`¿Confirmar pase a Cuenta Corriente de los ${count} contratistas pendientes en ${selectedPeriod} (AR$ ${pendingPanol.pendingTotalArs.toLocaleString('es-AR', { minimumFractionDigits: 2 })})?`)) return
+    const cleanBatches = pendingPanol.pendingBatches.filter((b) => !(b.zeroCostCount > 0))
+    const count = cleanBatches.length
+    if (count === 0) return showFeedback('error', 'Todos los lotes pendientes tienen retiros en $0; regularizar precio antes de pasar a CC.')
+    if (!window.confirm(`¿Confirmar pase a Cuenta Corriente de ${count} contratistas sin $0 en ${selectedPeriod}?`)) return
     try {
       setAbsorbingKey('ALL')
       let latestMovements = raw.movements
-      for (const batch of pendingPanol.pendingBatches) {
+      for (const batch of cleanBatches) {
         const created = await absorbPanolBatchToCcService({
           pendingBatch: batch, periodKey: selectedPeriod, periodEndDate: raw.deductionsData?.range?.endDate,
           fortnightDollarRate, workers: raw.workers, existingMovements: latestMovements, actor,
         })
-        if (created) latestMovements = [created, ...latestMovements]
+        if (created) latestMovements = [...(created.createdMovements || [created]), ...latestMovements]
       }
       showFeedback('ok', `${count} lotes de Pañol (${selectedPeriod}) pasados a Cuenta Corriente.`)
       await loadData({ silent: true })

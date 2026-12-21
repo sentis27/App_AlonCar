@@ -32,12 +32,8 @@ import { purchaseOrdersRepository } from '../repositories/purchaseOrdersReposito
 import { stockAdjustmentsRepository } from '../repositories/stockAdjustmentsRepository.js'
 import { stockAuditsRepository } from '../repositories/stockAuditsRepository.js'
 import { buildDateRangeOption, DEFAULT_HISTORY_RANGE } from './gridPerformanceHelpers.js'
-import {
-  freezePendingPanolStockDaysService,
-  fetchStockFreezeConfigService,
-  createStockAdjustmentService,
-  createStockRecountAdjustmentService
-} from './stockControlService.js'
+import { freezePendingPanolStockDaysService, fetchStockFreezeConfigService, createStockAdjustmentService, createStockRecountAdjustmentService } from './stockControlService.js'
+import { emitPanolDeletionAlertService } from '../services/panolComplianceService.js'
 
 let _hasGasTxLinkCache = null
 
@@ -729,16 +725,12 @@ export async function requestDeletionTxService({ tx, userIdentifier }) {
   if (error) throw new Error(error)
 
   logRowAction({
-    action: 'STATUS_CHANGE',
-    entityType: 'inventory_transactions',
-    entityId: tx.id,
+    action: 'STATUS_CHANGE', entityType: 'inventory_transactions', entityId: tx.id,
     entityName: `Solicitud baja #${tx.id}`,
     changes: { is_deletion_requested: true, deletion_requested_by: userIdentifier },
-    sheetName: 'Pañol · Stock y Movimientos',
-    moduleRoute: '/panol',
-    changeOrigin: 'GRID_ACTION',
-    user: userIdentifier
+    sheetName: 'Pañol · Stock y Movimientos', moduleRoute: '/panol', changeOrigin: 'GRID_ACTION', user: userIdentifier
   })
+  await emitPanolDeletionAlertService({ tx, userIdentifier })
 }
 
 export async function permanentDeleteTxService({ tx, gasMovements = [], user }) {

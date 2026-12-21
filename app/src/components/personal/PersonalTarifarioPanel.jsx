@@ -27,6 +27,8 @@ import { duplicateRecord, buildPasteRowHandler } from '../../lib/gridRowActions'
 import { matchesUniversalSearch } from '../../lib/searchEngine'
 import { auditService } from '../../lib/auditService'
 import { assignMonotonicFolios } from '../../lib/monotonicFolioEngine'
+import { buildNextQuincenaCarryOverRows } from '../../lib/personalGovernanceRules'
+import { resolveStage3AlertService } from '../../services/personalGovernanceService'
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -59,9 +61,16 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
     []
   )
 
-  const [rateYear, setRateYear] = useState(2026)
-  const [rateMonth, setRateMonth] = useState(10)
-  const [rateQuincena, setRateQuincena] = useState(1)
+  const initMatch = String(initialPeriodKey || '').match(/^(\d{4})-(\d{2})-(1|2)Q$/)
+  const [initY, initM, initQ] = initMatch
+    ? [Number(initMatch[1]), Number(initMatch[2]), Number(initMatch[3])]
+    : (() => {
+        const [ty, tm, td] = getTodayArIso().split('-').map(Number)
+        return [ty, tm, td <= 15 ? 1 : 2]
+      })()
+  const [rateYear, setRateYear] = useState(initY)
+  const [rateMonth, setRateMonth] = useState(initM)
+  const [rateQuincena, setRateQuincena] = useState(initQ)
   const [dollarRate, setDollarRate] = useState(1500)
   const [rateCards, setRateCards] = useState([])
   const [allRecordedPeriods, setAllRecordedPeriods] = useState([])
@@ -94,19 +103,19 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
 
   const [rateAdminCenter, setRateAdminCenter] = useState('ASTILLERO')
   const [astilleroForm, setAstilleroForm] = useState({
-    'AYUDANTE': { ars: 14595.84, usd: 9.73 },
-    'OFICIAL': { ars: 16365.76, usd: 10.91 },
-    '1/2 OFICIAL': { ars: 15069.14, usd: 10.05 },
-    'APRENDIZ': { ars: 13656.80, usd: 9.10 },
-    'OFICIAL BLACK': { ars: 18500.00, usd: 12.33 }
+    'AYUDANTE': { ars: 0, usd: 0 },
+    'OFICIAL': { ars: 0, usd: 0 },
+    '1/2 OFICIAL': { ars: 0, usd: 0 },
+    'APRENDIZ': { ars: 0, usd: 0 },
+    'OFICIAL BLACK': { ars: 0, usd: 0 }
   })
 
-  const [selectedContractor, setSelectedContractor] = useState('RAMON ARANDA')
-  const [contractorHasAyudante, setContractorHasAyudante] = useState(true)
-  const [contractorOficialArs, setContractorOficialArs] = useState(17500)
-  const [contractorOficialUsd, setContractorOficialUsd] = useState(11.67)
-  const [contractorAyudanteArs, setContractorAyudanteArs] = useState(13500)
-  const [contractorAyudanteUsd, setContractorAyudanteUsd] = useState(9.00)
+  const [selectedContractor, setSelectedContractor] = useState('')
+  const [contractorHasAyudante, setContractorHasAyudante] = useState(false)
+  const [contractorOficialArs, setContractorOficialArs] = useState(0)
+  const [contractorOficialUsd, setContractorOficialUsd] = useState(0)
+  const [contractorAyudanteArs, setContractorAyudanteArs] = useState(0)
+  const [contractorAyudanteUsd, setContractorAyudanteUsd] = useState(0)
 
   const [periodSearchInput, setPeriodSearchInput] = useState('')
   const [isPeriodSelectOpen, setIsPeriodSelectOpen] = useState(false)
@@ -135,6 +144,12 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
   const currentPeriodKey = useMemo(() => {
     return `${rateYear}-${String(rateMonth).padStart(2, '0')}-${rateQuincena}Q`
   }, [rateYear, rateMonth, rateQuincena])
+
+  useEffect(() => {
+    const m = String(initialPeriodKey || '').match(/^(\d{4})-(\d{2})-(1|2)Q$/)
+    if (!m) return
+    setRateYear(Number(m[1])); setRateMonth(Number(m[2])); setRateQuincena(Number(m[3]))
+  }, [initialPeriodKey])
 
   useEffect(() => {
     onPeriodChange?.(currentPeriodKey)
@@ -224,20 +239,13 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
         }
 
         const astilleroRows = data.filter(d => d.period === periodToLoad && d.admin_center === 'ASTILLERO')
-        if (astilleroRows.length > 0) {
-          setAstilleroForm(prev => {
-            const next = { ...prev }
-            astilleroRows.forEach(row => {
-              if (next[row.entity_name]) {
-                next[row.entity_name] = {
-                  ars: parseFloat(row.rate_oficial_ars) || 0,
-                  usd: parseFloat(row.rate_oficial_usd) || 0
-                }
-              }
-            })
-            return next
+        setAstilleroForm(() => {
+          const next = { 'AYUDANTE': { ars: 0, usd: 0 }, 'OFICIAL': { ars: 0, usd: 0 }, '1/2 OFICIAL': { ars: 0, usd: 0 }, 'APRENDIZ': { ars: 0, usd: 0 }, 'OFICIAL BLACK': { ars: 0, usd: 0 } }
+          astilleroRows.forEach(row => {
+            if (next[row.entity_name]) next[row.entity_name] = { ars: parseFloat(row.rate_oficial_ars) || 0, usd: parseFloat(row.rate_oficial_usd) || 0 }
           })
-        }
+          return next
+        })
       } else {
         setRateCards([])
       }
@@ -422,25 +430,11 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
       if (newPeriodCopyLast && sortedRecordedPeriods.length > 0) {
         const lastPeriodKey = sortedRecordedPeriods[sortedRecordedPeriods.length - 1].period
         const lastRecords = allRateCardRecords.filter(r => r.period === lastPeriodKey)
-        if (lastRecords.length > 0) {
-          const rowsToInsert = lastRecords.map(r => ({
-            period: targetKey,
-            year: newPeriodYear,
-            month: newPeriodMonth,
-            quincena: newPeriodQuincena,
-            admin_center: r.admin_center,
-            entity_name: r.entity_name,
-            rate_oficial_ars: r.rate_oficial_ars,
-            rate_oficial_usd: newDollar > 0 ? Number((r.rate_oficial_ars / newDollar).toFixed(2)) : 0,
-            rate_ayudante_ars: r.rate_ayudante_ars,
-            rate_ayudante_usd: (newDollar > 0 && r.rate_ayudante_ars) ? Number((r.rate_ayudante_ars / newDollar).toFixed(2)) : null,
-            has_ayudante: r.has_ayudante,
-            dollar_rate: newDollar,
-            updated_by: userHolder,
-            updated_at: new Date().toISOString()
-          }))
-          await upsertTarifarioRateCardsBatchService(rowsToInsert)
-        }
+        const rowsToInsert = buildNextQuincenaCarryOverRows(lastRecords, workers, {
+          period: targetKey, year: newPeriodYear, month: newPeriodMonth, quincena: newPeriodQuincena,
+          dollarRate: newDollar, updatedBy: userHolder
+        })
+        if (rowsToInsert.length > 0) await upsertTarifarioRateCardsBatchService(rowsToInsert)
       } else {
         const baseAstilleroRows = ASTILLERO_BASE_CATEGORIES.map(cat => ({
           period: targetKey,
@@ -508,10 +502,10 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
       const meta = rootContractorsMap[contractorName]
       const hasAy = meta ? meta.hasAyudanteOption : false
       setContractorHasAyudante(hasAy)
-      const ofArs = meta && meta.oficialRateArs > 0 ? meta.oficialRateArs : 18000
+      const ofArs = meta && meta.oficialRateArs > 0 ? meta.oficialRateArs : 0
       setContractorOficialArs(ofArs)
       setContractorOficialUsd(dollarRate > 0 ? Number((ofArs / dollarRate).toFixed(2)) : 0)
-      const ayArs = meta && meta.ayudanteRateArs > 0 ? meta.ayudanteRateArs : (hasAy ? 13500 : 0)
+      const ayArs = meta && meta.ayudanteRateArs > 0 ? meta.ayudanteRateArs : 0
       setContractorAyudanteArs(ayArs)
       setContractorAyudanteUsd(dollarRate > 0 ? Number((ayArs / dollarRate).toFixed(2)) : 0)
     }
@@ -671,7 +665,7 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
   ], [])
 
   const canEditRateCell = useCallback((rc, colKeyOrDef) => {
-    if (!rc || rc.is_locked) return false
+    if (!rc) return false
     const key = typeof colKeyOrDef === 'string' ? colKeyOrDef : colKeyOrDef?.key
     if (key === 'rate_ayudante_ars') {
       return rc.admin_center === 'CONTRATISTA' && Boolean(rc.has_ayudante || rc.rate_ayudante_ars !== null)
@@ -683,10 +677,7 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
     if (auditService.isInvalidEventOrObjectScalar(rawValue)) return null
     const targetRc = rateCards.find(r => r.id === rowId)
     if (!targetRc) return null
-    if (targetRc.is_locked) {
-      showGridFeedback('error', `🔒 La tarifa de ${targetRc.entity_name} (${targetRc.period}) está bloqueada.`)
-      return null
-    }
+    if (targetRc.is_locked && !window.confirm(`Período cerrado (${targetRc.period}). ¿Registrar ajuste post-cierre en ${targetRc.entity_name}?`)) return null
     if (colKey === 'rate_ayudante_ars' && targetRc.admin_center === 'ASTILLERO') return null
 
     const oldVal = targetRc[colKey]
@@ -699,23 +690,21 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
       : { rate_ayudante_ars: ars, rate_ayudante_usd: usd, has_ayudante: true, updated_at: new Date().toISOString() }
 
     setRateCards(prev => prev.map(r => r.id === rowId ? { ...r, ...dbPatch } : r))
-
-    await patchTarifarioRateCardCellService(rowId, dbPatch)
+    await patchTarifarioRateCardCellService(rowId, dbPatch, targetRc)
+    if (ars > 0 && targetRc.entity_name) {
+      resolveStage3AlertService({ code: 'REQ_TARIFARIO_CERO_MJ', entityType: 'rate_cards', entityId: `ZERO:${targetRc.entity_name}`, completedBy: 'María José' }).catch(() => {})
+    }
 
     await auditService.logCellChange({
-      entityType: 'rate_cards',
-      entityId: rowId,
-      entityName: `${targetRc.entity_name} (${targetRc.period})`,
-      field: colKey,
-      fieldLabel: colKey === 'rate_oficial_ars' ? 'Oficial AR$' : 'Ayudante AR$',
-      oldValue: oldVal,
-      newValue: ars,
-      sheetName: 'Personal · Tarifario Quincenal',
-      moduleRoute: '/personal'
+      entityType: 'rate_cards', entityId: rowId,
+      entityName: `${targetRc.entity_name} (${targetRc.period})${targetRc.is_locked ? ' [AJUSTE POST-CIERRE]' : ''}`,
+      field: colKey, fieldLabel: colKey === 'rate_oficial_ars' ? 'Oficial AR$' : 'Ayudante AR$',
+      oldValue: oldVal, newValue: ars, changeOrigin: targetRc.is_locked ? 'POST_CLOSE_ADJUSTMENT' : 'TARIFARIO_INLINE',
+      sheetName: 'Personal · Tarifario Quincenal', moduleRoute: '/personal'
     })
 
     return ars
-  }, [rateCards, dollarRate, showGridFeedback])
+  }, [rateCards, dollarRate])
 
   const handleRatesBatchUpdate = useCallback(async ({ colKey, newValue, targetIds, revertMap, isRevert }) => {
     try {
@@ -746,16 +735,8 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
     onFocusSearch: () => rateSearchInputRef.current?.focus(),
     onCellActivate: (row, colDef) => {
       if (!row || !colDef) return
-      if (row.is_locked) {
-        showGridFeedback('error', `🔒 Tarifa bloqueada (${row.period}): no admite edición directa.`)
-        return
-      }
       if (colDef.key === 'rate_ayudante_ars' && row.admin_center === 'ASTILLERO') return
-      setInlineRateEdit({
-        rowId: row.id,
-        colKey: colDef.key,
-        value: row[colDef.key] ?? ''
-      })
+      setInlineRateEdit({ rowId: row.id, colKey: colDef.key, value: row[colDef.key] ?? '' })
     },
     showFeedback: showGridFeedback
   })
@@ -765,7 +746,7 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
     items: filteredRateCards,
     activeIndex: ratesGrid.activeCell?.rowIndex ?? -1,
     scrollContainerRef: ratesScrollRef,
-    resetKey: `${rateTableSearch}|${rateCenterFilter}|${ratePeriodFilter}`
+    resetKey: `${rateTableSearch}|${filterTableCenter}|${rateTableScope}`
   })
 
   const RATE_CLONE_FIELDS = ['period', 'year', 'month', 'quincena', 'admin_center', 'rate_oficial_ars', 'rate_oficial_usd', 'has_ayudante', 'rate_ayudante_ars', 'rate_ayudante_usd', 'dollar_rate']
@@ -818,7 +799,7 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
     const { rowId, colKey, value } = inlineRateEdit
     const rc = rateCards.find(r => r.id === rowId)
     setInlineRateEdit(null)
-    if (!rc || rc.is_locked) return
+    if (!rc) return
 
     const oldVal = rc[colKey]
     if (Number(oldVal || 0) === Number(value || 0)) return
@@ -1475,7 +1456,12 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
         >
           <GridRibbon
             activeCellBadge={ratesGrid.activeCellBadge || 'PLANILLA TARIFAS'}
-            onInsertRow={() => {}}
+            onInsertRow={() => {
+              setRateAdminCenter('CONTRATISTA')
+              tarifarioFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              setIsTargetFocusGlow(true)
+              setTimeout(() => setIsTargetFocusGlow(false), 1800)
+            }}
             insertRowLabel="+ Nueva Tarifa"
             undoCount={ratesGrid.undoStack?.length || 0}
             totalRows={filteredRateCards.length}
@@ -1526,7 +1512,7 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
                   <>
                   {visibleRateCards.map((rc, rowIndex) => {
                     const isLocked = Boolean(rc.is_locked)
-                    const canEditAyudante = !isLocked && rc.admin_center === 'CONTRATISTA' && Boolean(rc.has_ayudante || rc.rate_ayudante_ars !== null)
+                    const canEditAyudante = rc.admin_center === 'CONTRATISTA' && Boolean(rc.has_ayudante || rc.rate_ayudante_ars !== null)
                     const isEditingOficial = inlineRateEdit && inlineRateEdit.rowId === rc.id && inlineRateEdit.colKey === 'rate_oficial_ars'
                     const isEditingAyudante = inlineRateEdit && inlineRateEdit.rowId === rc.id && inlineRateEdit.colKey === 'rate_ayudante_ars'
                     const oficialActive = ratesGrid.isCellActive(rowIndex, 0)
@@ -1628,10 +1614,6 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
                           onMouseEnter={() => ratesGrid.handleCellMouseEnter(rowIndex, 0)}
                           onDoubleClick={(e) => {
                             e.stopPropagation()
-                            if (isLocked) {
-                              showGridFeedback('error', `🔒 La tarifa de ${rc.entity_name} (${rc.period}) está bloqueada por período cerrado.`)
-                              return
-                            }
                             setInlineRateEdit({ rowId: rc.id, colKey: 'rate_oficial_ars', value: rc.rate_oficial_ars ?? 0 })
                           }}
                           className={`py-2 px-3 text-right font-mono font-bold text-white relative cursor-cell ${
@@ -1677,10 +1659,6 @@ export default function PersonalTarifarioPanel({ currentPeriodKey: initialPeriod
                           onMouseEnter={() => ratesGrid.handleCellMouseEnter(rowIndex, 1)}
                           onDoubleClick={(e) => {
                             e.stopPropagation()
-                            if (isLocked) {
-                              showGridFeedback('error', `🔒 La tarifa de ${rc.entity_name} (${rc.period}) está bloqueada por período cerrado.`)
-                              return
-                            }
                             if (!canEditAyudante) return
                             setInlineRateEdit({ rowId: rc.id, colKey: 'rate_ayudante_ars', value: rc.rate_ayudante_ars ?? 0 })
                           }}

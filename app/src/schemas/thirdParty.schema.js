@@ -11,7 +11,8 @@ export const ThirdPartyServiceSchema = z
     work_order_id: z.string().uuid().nullable().optional(),
     ship_id: z.string().uuid().nullable().optional(),
     contractor_id: z.string().uuid().nullable().optional(),
-    contractor_name: z.string().trim().min(1, 'El nombre del contratista/taller es obligatorio'),
+    contractor_name: z.string().trim().nullable().optional(),
+    is_contractor_pending: z.boolean().optional().default(false),
     status: z.string().nullable().optional(),
     voucher_type: z.string().nullable().optional(),
     voucher_number: z.string().nullable().optional(),
@@ -41,6 +42,16 @@ export const ThirdPartyServiceSchema = z
     updated_at: z.string().optional(),
   })
   .passthrough()
+  .superRefine((val, ctx) => {
+    const hasName = Boolean(String(val.contractor_name ?? '').trim())
+    if (!hasName && !val.is_contractor_pending) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['contractor_name'],
+        message: 'El nombre del contratista/taller es obligatorio',
+      })
+    }
+  })
 
 export const ThirdPartyVoucherHistorySchema = z
   .object({

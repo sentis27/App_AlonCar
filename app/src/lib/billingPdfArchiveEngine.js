@@ -200,9 +200,10 @@ export function buildBillingArchiveFileName({ shipName = 'BUQUE', budgetNumber =
 }
 
 export async function archiveShipRemitoPdfService({
-  ship, owner, budgetNumber = '', issueDate = '', pages = [[]], pageSummaries = [], otRowMap = new Map(), grandTotal = {}, user = 'Gerencia'
+  ship, owner, visit = null, visitId = null, budgetNumber = '', issueDate = '', pages = [[]], pageSummaries = [], otRowMap = new Map(), grandTotal = {}, user = 'Gerencia'
 }) {
   const resolvedDate = issueDate || getTodayIsoDate()
+  const resolvedVisitId = visit?.id || visitId || null
   const fileName = buildBillingArchiveFileName({ shipName: ship?.name, budgetNumber, issueDate: resolvedDate })
   const pdfBytes = buildBillingRemitoPdfBytes({ ship, owner, budgetNumber, issueDate: resolvedDate, pages, pageSummaries, otRowMap })
   const pdfBlob = new Blob([pdfBytes], { type: 'application/pdf' })
@@ -212,34 +213,23 @@ export async function archiveShipRemitoPdfService({
   if (uploadError) throw new Error(`Error subiendo PDF del remito: ${uploadError}`)
 
   const fileUrl = uploadData?.publicUrl || ''
-  const title = `Presupuesto Nº ${budgetNumber || 'PENDIENTE'} · ${ship.name} · ${resolvedDate}`
+  if (!fileUrl) throw new Error('No se obtuvo URL pública del PDF del remito. Envío frenado para evitar cerrar sin respaldo.')
+
+  const title = `Presupuesto Nº ${budgetNumber || 'PENDIENTE'} · ${ship.name}${visit?.visit_code ? ` (${visit.visit_code})` : ''} · ${resolvedDate}`
   const { data: docRow, error: docErr } = await shipDocumentsRepository.insertOne({
-    ship_id: ship.id,
-    doc_type: 'remito_presupuesto',
-    title,
-    file_name: fileName,
-    file_url: fileUrl,
-    file_size_bytes: pdfBytes.length,
-    uploaded_by: String(user || 'Gerencia'),
+    ship_id: ship.id, ...(resolvedVisitId ? { ship_visit_id: resolvedVisitId } : {}),
+    doc_type: 'remito_presupuesto', title, file_name: fileName, file_url: fileUrl,
+    file_size_bytes: pdfBytes.length, uploaded_by: String(user || 'Gerencia'),
   })
-  if (docErr) console.warn('[ship_documents] Error registrando adjunto de remito:', docErr)
+  if (docErr || !docRow?.id) throw new Error(`No se pudo registrar el PDF del remito en la Bitácora: ${docErr || 'sin documento generado'}. Reintentá el envío.`)
 
   return {
-    id: `arch_${Date.now()}`,
-    documentId: docRow?.id || null,
-    shipId: ship.id,
-    shipName: ship.name,
-    clientName: owner?.name || ship.client_name || '',
-    budgetNumber: String(budgetNumber || '').trim() || null,
-    issueDate: resolvedDate,
-    sentAt: new Date().toISOString(),
-    sentBy: String(user || 'Gerencia'),
-    exentoUsd: Number(grandTotal?.exentoUsd) || 0,
-    gravadoUsd: Number(grandTotal?.gravadoUsd) || 0,
-    ivaUsd: Number(grandTotal?.ivaUsd) || 0,
-    totalUsd: Number(grandTotal?.totalUsd) || 0,
-    operationalCostUsd: Number(grandTotal?.operationalCostUsd) || 0,
-    fileName,
-    fileUrl,
+    id: `arch_${Date.now()}`, documentId: docRow.id, shipId: ship.id, visitId: resolvedVisitId,
+    visitCode: visit?.visit_code || null, shipName: ship.name, clientName: owner?.name || ship.client_name || '',
+    budgetNumber: String(budgetNumber || '').trim() || null, issueDate: resolvedDate,
+    sentAt: new Date().toISOString(), sentBy: String(user || 'Gerencia'),
+    exentoUsd: Number(grandTotal?.exentoUsd) || 0, gravadoUsd: Number(grandTotal?.gravadoUsd) || 0,
+    ivaUsd: Number(grandTotal?.ivaUsd) || 0, totalUsd: Number(grandTotal?.totalUsd) || 0,
+    operationalCostUsd: Number(grandTotal?.operationalCostUsd) || 0, fileName, fileUrl,
   }
 }

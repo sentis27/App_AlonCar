@@ -56,8 +56,9 @@ export function buildShipFieldPatch(colKey, rawValue, owners = []) {
     return { dbPatch: { vessel_type: vt }, localPatch: { vessel_type: vt }, normalizedValue: vt }
   }
   if (colKey === 'current_location') {
-    const loc = cleanLocation(rawValue).toUpperCase()
-    return { dbPatch: { current_location: loc }, localPatch: { current_location: loc }, normalizedValue: loc }
+    // PLAN-009 · 1.2b: la locación de un buque existente solo cambia vía Movimientos de Estadía
+    // (shipVisitsService), para no alterar los días históricos de estadía.
+    return null
   }
   if (colKey === 'owner_id') {
     const nextId = rawValue ? String(rawValue).trim() : null

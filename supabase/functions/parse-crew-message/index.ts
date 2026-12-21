@@ -59,7 +59,7 @@ serve(async (req) => {
       )
     }
 
-    const { rawMessage, systemPrompt, model = 'gpt-4o-mini', temperature = 0.0 } = await req.json()
+    const { rawMessage, systemPrompt, model = 'gpt-4o-mini', temperature = 0.0, contextId = null } = await req.json()
 
     if (!rawMessage || !systemPrompt) {
       return new Response(
@@ -67,6 +67,8 @@ serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
+
+    const userHeader = contextId ? `DICTADO A TABULAR (${contextId}):` : 'PARTE DE TRABAJO A TABULAR:'
 
     const openAiResponse = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -80,7 +82,7 @@ serve(async (req) => {
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `PARTE DE TRABAJO A TABULAR:\n"${rawMessage}"` }
+          { role: 'user', content: `${userHeader}\n"${rawMessage}"` }
         ]
       })
     })
@@ -99,6 +101,7 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
+        contextId: contextId || null,
         parsedPayload: parsed,
         tokensIn: openAiData.usage?.prompt_tokens || 0,
         tokensOut: openAiData.usage?.completion_tokens || 0,

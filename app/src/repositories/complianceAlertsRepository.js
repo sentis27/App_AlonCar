@@ -5,6 +5,7 @@
 import { supabase as defaultClient } from '../lib/supabase.js'
 import {
   ComplianceAlertSchema,
+  ComplianceNoticeLogSchema,
   DataRequirementSchema,
   WorkerPermissionRequestSchema,
 } from '../schemas/complianceAlerts.schema.js'
@@ -86,7 +87,29 @@ export function createWorkerPermissionRequestsRepository({ client = defaultClien
   return base
 }
 
+export function createComplianceNoticeLogsRepository({ client = defaultClient } = {}) {
+  const base = createBaseRepository({
+    table: 'compliance_notice_logs',
+    primaryKey: 'id',
+    schema: ComplianceNoticeLogSchema,
+    client,
+  })
+
+  return {
+    ...base,
+
+    async listRecent({ limit = 80 } = {}) {
+      return base.findAll({
+        select: '*, ships(name), compliance_alerts(alert_message, responsible_role, status)',
+        orderBy: [{ column: 'sent_at', ascending: false }],
+        limit,
+      })
+    },
+  }
+}
+
 export const dataRequirementsRepository = createDataRequirementsRepository()
 export const complianceAlertsRepository = createComplianceAlertsRepository()
 export const workerPermissionRequestsRepository = createWorkerPermissionRequestsRepository()
+export const complianceNoticeLogsRepository = createComplianceNoticeLogsRepository()
 export default complianceAlertsRepository

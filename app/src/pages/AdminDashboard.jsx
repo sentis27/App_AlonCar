@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useModuleTab } from '../hooks/useModuleTab.js'
 import CanonicalActiveSubmoduleBadge from '../components/canonical/CanonicalActiveSubmoduleBadge.jsx'
 import { fetchDashboardZeroCostAlerts } from '../lib/zeroCostAlertsService.js'
+import { classifyAdminComplianceAlert } from '../lib/billingExpansionRules.js'
+import { loadLiveAdminGovernanceKpisService } from '../services/stage3AdminAlertsService.js'
 import {
   ADMIN_DASHBOARD_REALTIME_TABLES,
   fetchAdminDashboardCountsService
@@ -17,6 +19,9 @@ import AdminRolesMatrixPanel from '../components/admin/AdminRolesMatrixPanel.jsx
 import AdminMacroPanel from '../components/admin/AdminMacroPanel.jsx'
 import AdminMaterialPricingPolicyCard from '../components/admin/AdminMaterialPricingPolicyCard.jsx'
 import AdminAlertsCompliancePanel from '../components/admin/AdminAlertsCompliancePanel.jsx'
+import ShipyardVisualMapPanel from '../components/admin/ShipyardVisualMapPanel.jsx'
+import AdminWhatsappIntegrationsPanel from '../components/admin/AdminWhatsappIntegrationsPanel.jsx'
+import AdminWorkflowTriggersMatrixPanel from '../components/admin/AdminWorkflowTriggersMatrixPanel.jsx'
 import AiGovernancePanel from '../components/AiGovernancePanel.jsx'
 import ComprasSettingsPanel from '../components/ComprasSettingsPanel.jsx'
 import TradesManagementPanel from '../components/TradesManagementPanel.jsx'
@@ -26,12 +31,18 @@ export default function AdminDashboard() {
   const { profile, user } = useAuth()
   const { activeTab, setActiveTab, activeSubmodule } = useModuleTab('admin')
   const [rolesCount, setRolesCount] = useState(0)
+  const [tracedFlowRequest, setTracedFlowRequest] = useState(null)
+
+  const handleTraceFlowInMap = (flowId) => {
+    setTracedFlowRequest({ flowId, nonce: Date.now() })
+    setActiveTab('vista_simple')
+  }
 
   // Radar Operativo y Contadores de Alertas en Vivo
   const [alertSummary, setAlertSummary] = useState({
-    redContractorsCount: 2,
+    redContractorsCount: 0,
     panolWithoutHoursCount: 0,
-    auditedHoursCount: 4,
+    auditedHoursCount: 0,
     pendingRubroCount: 0
   })
   const [complianceAlertsCount, setComplianceAlertsCount] = useState(0)
@@ -39,19 +50,25 @@ export default function AdminDashboard() {
 
   const loadInitialCounts = useCallback(async () => {
     try {
-      const [{ rolesCount: nextRolesCount, pendingAlerts }, zeroCostData] = await Promise.all([
+      const [{ rolesCount: nextRolesCount, pendingAlerts }, zeroCostData, liveKpis] = await Promise.all([
         fetchAdminDashboardCountsService(),
-        fetchDashboardZeroCostAlerts()
+        fetchDashboardZeroCostAlerts(),
+        loadLiveAdminGovernanceKpisService().catch(() => null),
       ])
 
       if (nextRolesCount !== null && nextRolesCount !== undefined) {
         setRolesCount(nextRolesCount)
       }
 
-      setComplianceAlertsCount(pendingAlerts.length)
+      const tablePending = (pendingAlerts || []).filter((a) => !classifyAdminComplianceAlert(a).isContractAlert)
+      setComplianceAlertsCount(tablePending.length)
       setAlertSummary((prev) => ({
         ...prev,
-        panolWithoutHoursCount: pendingAlerts.filter((a) => a.entity_type === 'inventory_transactions').length
+        redContractorsCount: liveKpis ? liveKpis.redContractorsCount : prev.redContractorsCount,
+        panolWithoutHoursCount: liveKpis
+          ? liveKpis.panolWithoutHoursCount
+          : tablePending.filter((a) => a.entity_type === 'inventory_transactions').length,
+        auditedHoursCount: liveKpis ? liveKpis.auditedHoursCount : prev.auditedHoursCount,
       }))
       setZeroCostAlerts(zeroCostData)
     } catch (err) {
@@ -131,18 +148,24 @@ export default function AdminDashboard() {
         onSelectAlerts={() => setActiveTab('alertas')}
       />
 
-      <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
-
       {/* RENDERIZADO MODULAR DE SUBMÓDULOS (Navegación vía Menú Lateral Acordeón) */}
       {activeTab === 'matriz' && <AdminRolesMatrixPanel onRoleCountChange={setRolesCount} />}
+      {activeTab === 'vista_simple' && <ShipyardVisualMapPanel tracedFlowRequest={tracedFlowRequest} />}
       {activeTab === 'macro' && (
         <div className="space-y-5">
           <AdminMaterialPricingPolicyCard />
           <AdminMacroPanel />
         </div>
       )}
-      {activeTab === 'alertas' && <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />}
-      {activeTab === 'ia' && <AiGovernancePanel />}
+      {activeTab === 'alertas' && (
+        <div className="space-y-6">
+          <ZeroCostDashboardAlertCard alerts={zeroCostAlerts} compact />
+          <AdminAlertsCompliancePanel onSummaryChange={handleAlertsSummaryChange} />
+          <AdminWorkflowTriggersMatrixPanel />
+        </div>
+      )}
+      {activeTab === 'integraciones' && <AdminWhatsappIntegrationsPanel />}
+      {activeTab === 'ia' && <AiGovernancePanel onTraceFlowInMap={handleTraceFlowInMap} />}
       {activeTab === 'compras' && <ComprasSettingsPanel />}
       {activeTab === 'rubros' && <TradesManagementPanel />}
       {activeTab === 'auditoria' && <AdminAuditLedger />}

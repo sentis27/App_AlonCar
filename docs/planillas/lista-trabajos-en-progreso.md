@@ -22,7 +22,7 @@
 - **URL / ID:** `https://docs.google.com/spreadsheets/d/1RgD94M9lW9cMDoOTJEydb0F-_nepNz-0djR1F9fYGBE/edit`
 - **Departamento Propietario:** Operaciones / Dirección de Obra
 - **Usuarios Principales y Rol:**
-  - **Andrés (Administración/Operaciones):** Único usuario actual de carga. Registra cada trabajo nuevo, actualiza estados, asigna contratistas y jefes de obra.
+  - **Jorge Sentis (Administración/Operaciones):** Único usuario actual de carga. Registra cada trabajo nuevo, actualiza estados, asigna contratistas y jefes de obra.
   - **Jefes de Obra (ALE C, PABLO NOVARA, HUGO, MARTIN O):** Proveen las descripciones de trabajos y reportan avances. No editan directamente la planilla.
   - **Gerencia:** Consume las alertas y reportes para toma de decisiones.
 - **Propósito Principal:** Es el **cerebro operativo del astillero**. Registra TODOS los trabajos activos, su estado en el ciclo de vida (desde pendiente hasta facturado), y alimenta las otras planillas de costos (HORAS, MATERIALES, TERCEROS) con la estructura de barcos y órdenes de trabajo. Es la fuente de verdad de "qué se está haciendo, para quién, y en qué estado está".
@@ -64,7 +64,7 @@
 | I | # COMPROBANTE | String | MANUAL_LIBRE | Número interno del comprobante. **No habilitado actualmente** |
 | J | JEFE DE OBRA | String | LISTA_SIMPLE | Validación de datos manual (sin B.D. formal). Valores observados: ALE C, PABLO NOVARA, HUGO, MARTIN O |
 | K | NUMERO DE OT | Number | SCRIPT | Generado por Apps Script. Debería ser un consecutivo por barco pero **no funciona correctamente**. Lógica actual asigna un número que no refleja la relación muchos-trabajos-a-una-OT |
-| L | usuario_origen | String | MANUAL/AUTO | Email o ID del usuario que creó el registro. Actualmente vacío (solo lo usa Andrés) |
+| L | usuario_origen | String | MANUAL/AUTO | Email o ID del usuario que creó el registro. Actualmente vacío (solo lo usa Jorge Sentis) |
 | M | enviar notificacion | Enum | MANUAL | "Enviar" o "noEnviar". Disparador manual para la automatización n8n de aviso de nuevas OTs via Slack |
 | N | SIN OT | Formula | FORMULA | `=IFERROR(IF(A6="";""​;IF(AND(D6<>"";E6="En ejecución/En curso.";C6="");"S/OT";"C/OT")))` — Alerta si tiene descripción y estado activo pero **falta nombre de OT** |
 | O | SIN DESCRPCION | Formula | FORMULA | `=IFERROR(IF(A6="";""​;IF(AND(C6<>"";E6<>"DESESTIMADO";D6="");"S/DESCRPCN";"C/DESCRPCN")))` — Alerta si tiene OT pero **falta descripción** |
@@ -334,7 +334,7 @@ Esta es la abstracción más importante de todo el sistema y la que más dolores
 - Una **Orden de Trabajo (OT)** es un contenedor lógico. Se abre para un barco con un tema general (ej: "CAMBIO MOTOR").
 - Dentro de esa OT pueden nacer **múltiples trabajos** a lo largo del tiempo. Hoy se necesita desmontar la carpintería. Mañana descubren que hay que cambiar una chapa. Pasado mañana hay que alinear el motor. Son 3 trabajos distintos, pero todos bajo la misma OT "CAMBIO MOTOR" del barco "DON VICENTE VUOSO".
 - **Hoy en la planilla:** Cada trabajo es una fila. La OT se repite textualmente en la columna C. No hay un número de OT que los vincule formalmente (la columna K intenta hacerlo pero falla).
-- **La consecuencia:** Cerrar una OT es un dolor porque no existe un mecanismo que cuente cuántos trabajos están activos. Si uno de los 3 trabajos se termina, el jefe de obra reporta "Finalizado", pero la OT sigue abierta porque los otros 2 siguen en curso. Hoy esto se maneja de cabeza — Andrés sabe mentalmente qué OTs tienen trabajos pendientes.
+- **La consecuencia:** Cerrar una OT es un dolor porque no existe un mecanismo que cuente cuántos trabajos están activos. Si uno de los 3 trabajos se termina, el jefe de obra reporta "Finalizado", pero la OT sigue abierta porque los otros 2 siguen en curso. Hoy esto se maneja de cabeza — Jorge Sentis sabe mentalmente qué OTs tienen trabajos pendientes.
 
 ### El Ciclo de Vida de un Trabajo (Máquina de Estados)
 

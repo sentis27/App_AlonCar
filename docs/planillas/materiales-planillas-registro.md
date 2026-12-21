@@ -292,7 +292,7 @@ Es el corazón de la inteligencia de negocio en esta planilla. Tres categorías 
 Actualmente el sistema legacy es determinístico (`SI` / `NO` = 100% o 0%). En la nueva aplicación (`B.D.NewSystemm` / Supabase), la tabla de reglas por contratista admitirá un **porcentaje parametrizable de descuento de consumibles** (ej. 100%, 60%, etc.). El porcentaje restante (ej. 40%) se imputará automáticamente como costo de la obra/cliente, **eliminando la doble imputación manual** actual que obligaba a cargar las diferencias en la planilla de `TERCEROS` como "gastos varios al trabajo".
 
 ### El Problema del Dólar y el Congelamiento Quincenal
-Todos los precios de materiales están en pesos argentinos pero se convierten a dólares para facturar y reportar. Cada quincena, Andrés debe:
+Todos los precios de materiales están en pesos argentinos pero se convierten a dólares para facturar y reportar. Cada quincena, Jorge Sentis debe:
 1. Copiar todos los valores calculados (USD) y pegarlos como valores fijos (eliminar fórmulas).
 2. Actualizar el nuevo valor del dólar.
 3. Las fórmulas empiezan a calcular con el nuevo tipo de cambio.
@@ -300,7 +300,7 @@ Todos los precios de materiales están en pesos argentinos pero se convierten a 
 **Dolor crítico:** Este proceso es manual, tedioso, y propenso a errores. Involucra entrar a cada planilla de costos (HORAS, MATERIALES, TERCEROS), copiar/pegar valores, eliminar fórmulas. **Es la mejora nº1 más deseada:** automatizarlo con 2 clics (elegir dólar + quincena).
 
 ### Diseño Legacy y Deuda Técnica
-- **Columnas G, H, I (horas)** existen porque todas las planillas fueron diseñadas con la misma estructura. En su momento, Andrés no sabía cómo importar parcialmente de cada planilla para agrupar los 3 costos directos (HORAS + MATERIALES + TERCEROS) en una vista consolidada. Esto queda solucionado en Supabase con JOINs.
+- **Columnas G, H, I (horas)** existen porque todas las planillas fueron diseñadas con la misma estructura. En su momento, Jorge Sentis no sabía cómo importar parcialmente de cada planilla para agrupar los 3 costos directos (HORAS + MATERIALES + TERCEROS) en una vista consolidada. Esto queda solucionado en Supabase con JOINs.
 - **Marca temporal en RETIROS DIARIOS:** La carga manual a veces genera fechas random, corrompiendo el análisis de visitas. Esto provocó que la automatización n8n nunca progresara del todo.
 - **B.D MATERIALES col I (marca temporal de precio):** Al actualizar un precio, se pierde la fecha anterior. No hay trazabilidad histórica.
 - **B.D MATERIALES col F (locación):** Campo con intención de uso futuro para saber dónde está ubicado cada material en el depósito. En desuso actual.
@@ -334,7 +334,7 @@ Cada quincena, la administración debe generar un informe por contratista que de
 - **Nivel 2:** Envío del informe al contratista por mensaje (WhatsApp/SMS) + conversión a PDF.
 - **Nivel 3:** Flujo completo: generar → aprobar → enviar → registrar como descontado en liquidación.
 
-> ⚠ **ALERTA:** Falta que Andrés defina el formato ideal del informe de salida (qué columnas, qué agrupamiento, qué totales). Pendiente para próxima sesión.
+> ⚠ **ALERTA:** Falta que Jorge Sentis defina el formato ideal del informe de salida (qué columnas, qué agrupamiento, qué totales). Pendiente para próxima sesión.
 
 ### Visión de Mejora (Rumbo a la App)
 1. **Formulario de retiro simplificado:** El pañolero solo debería ver: barco, OT, material (con autocompletado), cantidad. Todo lo demás (precio, rubro, categoría, centro de costo, peso) se resuelve en el backend.

@@ -11,41 +11,23 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { getTodayArIso } from '../../lib/dateTimeCanonical'
-import {
-  Wrench,
-  Search,
-  X,
-  ChevronDown,
-  Clock,
-  Lock,
-  ArrowRight,
-  AlertTriangle,
-  FileCheck,
-  CheckCircle2,
-  History
-} from 'lucide-react'
+import { Wrench, Search, X, ChevronDown, Clock, Lock, ArrowRight, AlertTriangle, FileCheck, CheckCircle2, History } from 'lucide-react'
 import ShipWorkOrderPickerModal from '../ShipWorkOrderPickerModal'
 import ContractorPickerModal from '../ContractorPickerModal'
+import { VOUCHER_TYPES, OFFICIAL_TRADES, getDollarRateForDate, computeEntryDateOrAmountChange } from '../../lib/tercerosConstants.js'
 import {
-  VOUCHER_TYPES,
-  OFFICIAL_TRADES,
-  getDollarRateForDate,
-  computeEntryDateOrAmountChange
-} from '../../lib/tercerosConstants.js'
-import {
-  saveServiceService,
-  confirmEvolutionService,
-  saveAuditService,
-  saveShipWoPickerService,
-  saveInlineEditService
+  saveServiceService, confirmEvolutionService, saveAuditService, saveShipWoPickerService, saveInlineEditService
 } from '../../lib/tercerosService.js'
+import { PRICE_SIGNATURE_REMINDER_TEXT, validateVoucherCrossChange } from '../../lib/tercerosGovernanceRules.js'
 import { getEnabledWorkersAndContractors } from '../../lib/allocationEngine.js'
 import { deduplicateWorkOrdersWithScope } from '../../lib/workOrdersConstants.js'
 import { WorkOrderSelectorWithHover } from '../workOrders/WorkOrderSelectorWithHover.jsx'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge.jsx'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge.jsx'
 import CanonicalPrcConfirmModal from '../canonical/CanonicalPrcConfirmModal.jsx'
 import { CanonicalStepperModal, CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 import { PRC_BUSINESS_RULE_NOTICE } from '../../schemas/prcRegistry.schema.js'
 import { buildPrcLookupMaps, formatPrcNumberLabel, isEligibleContractorForPrc, resolvePrcForThirdPartyService } from '../../lib/prcRegistryRules.js'
 import { issueAndSaveServicePrcModalService } from '../../services/prcIntegrationService.js'
@@ -383,7 +365,8 @@ export function TercerosModalsContainer({
       setIsModalOpen(false)
       await loadData()
       const prcTag = res?.prc ? ` · ${formatPrcNumberLabel(res.prc.prc_number)}` : ''
-      showFeedback('success', res.isNew ? `Comprobante de ${formData.contractor_name} (${formData.voucher_type}${prcTag}) cargado con éxito.` : `Comprobante de ${formData.contractor_name}${prcTag} actualizado.`)
+      const okMsg = res.isNew ? `Comprobante de ${formData.contractor_name} (${formData.voucher_type}${prcTag}) cargado con éxito.` : `Comprobante de ${formData.contractor_name}${prcTag} actualizado.`
+      showFeedback(res?.priceAdded ? 'warning' : 'success', res?.priceAdded ? `${okMsg} ${PRICE_SIGNATURE_REMINDER_TEXT}` : okMsg)
     } catch (err) {
       showFeedback('error', 'Error al guardar comprobante: ' + (err.message || err))
       throw err
@@ -397,6 +380,13 @@ export function TercerosModalsContainer({
     if (!formData.ship_id) { showFeedback('error', 'Debe seleccionar un buque/embarcación.'); return }
     if (!formData.contractor_name) { showFeedback('error', 'Debe seleccionar un contratista o taller autorizado.'); return }
     if (formData.is_manual_trade && !formData.trade) { showFeedback('error', 'Debe seleccionar el rubro aplicable de la lista oficial.'); return }
+    if (editingService && formData.voucher_type !== 'PRC') {
+      const nextNum = ['FCR', 'FCA', 'FAC', 'REC', 'FCB', 'FCC'].includes(formData.voucher_type)
+        ? (formData.invoice_number || formData.voucher_number)
+        : (['RMO', 'RPF'].includes(formData.voucher_type) ? (formData.supplier_remito_number || formData.voucher_number) : formData.voucher_number)
+      const check = validateVoucherCrossChange({ prevType: editingService.voucher_type, nextType: formData.voucher_type, prevNumber: editingService.voucher_number, nextNumber: nextNum, targetVoucherTypeExplicit: true })
+      if (!check.ok) { showFeedback('error', check.message); return }
+    }
 
     const needsOfficialPrcConfirmation =
       formData.voucher_type === 'PRC' &&
@@ -441,10 +431,11 @@ export function TercerosModalsContainer({
     e.preventDefault()
     setSavingEvolution(true)
     try {
-      await confirmEvolutionService({ evolvingService, evolutionForm, actor })
+      const res = await confirmEvolutionService({ evolvingService, evolutionForm, actor })
       setEvolvingService(null)
       await loadData()
-      showFeedback('success', `Comprobante evolucionado exitosamente a ${evolutionForm.target_voucher_type} (${evolutionForm.new_voucher_number}).`)
+      const okMsg = `Comprobante evolucionado exitosamente a ${evolutionForm.target_voucher_type} (${evolutionForm.new_voucher_number}).`
+      showFeedback(res?.priceAdded ? 'warning' : 'success', res?.priceAdded ? `${okMsg} ${PRICE_SIGNATURE_REMINDER_TEXT}` : okMsg)
     } catch (err) {
       showFeedback('error', 'Error al evolucionar comprobante: ' + (err.message || err))
     } finally {
@@ -483,11 +474,9 @@ export function TercerosModalsContainer({
     }
   }
 
+  // Estado de Auditoría y Contenedor Modal 1 (Step 1..4)
   return (
     <>
-      {/* ==================================================================== */}
-      {/* MODAL 1: CARGA GUIADA EN CASCADA (STEPPER VERTICAL ZERO-SCROLL 1..4) */}
-      {/* ==================================================================== */}
       <CanonicalStepperModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -720,6 +709,12 @@ export function TercerosModalsContainer({
               </div>
             </div>
           </div>
+          {(Number(evaluateFormulaInput(formData.amount_ars, { allowNegative: false, maxDecimals: 2, emptyValue: 0 }).value || 0) > 0) && (
+            <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-950/35 border border-amber-500/50 text-amber-200 text-[11px] flex items-center gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>{PRICE_SIGNATURE_REMINDER_TEXT}</span>
+            </div>
+          )}
         </CanonicalStepperStep>
 
         <CanonicalStepperStep step={4} helpEntry={TERCEROS_SERVICE_STEP_HELP[4]} title="OBSERVACIONES TÉCNICAS Y ADMINISTRATIVAS" isLast={true}>
@@ -731,25 +726,25 @@ export function TercerosModalsContainer({
                   Técnica
                 </span>
               </label>
-              <input
-                type="text"
+              <CanonicalMultilineInput
+                variant="field"
+                minRows={1}
+                maxHeight={128}
                 placeholder="Describa el trabajo realizado por el contratista en la obra..."
                 value={formData.direct_observations}
-                onChange={(e) => setFormData((prev) => ({ ...prev, direct_observations: e.target.value }))}
-                className="w-full bg-slate-950/90 border border-sky-500/50 rounded-lg px-2.5 py-1.5 text-sky-100 placeholder-sky-300/40 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/40 text-xs"
+                onChange={(val) => setFormData((prev) => ({ ...prev, direct_observations: val }))}
+                className="w-full bg-slate-950/90 border-sky-500/50 text-sky-100 placeholder:text-sky-300/40 focus:border-sky-400 focus:ring-1 focus:ring-sky-400/40"
               />
             </div>
             <div className="p-2.5 flex flex-col justify-center">
               <label className="block font-semibold text-slate-400 text-[11px] mb-1.5">Observaciones Específicas (Admin / Reclamo Facturas)</label>
-              <input type="text" placeholder="Notas contables, reclamos pendientes, condiciones de pago..." value={formData.specific_observations} onChange={(e) => setFormData((prev) => ({ ...prev, specific_observations: e.target.value }))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-cyan-400 text-xs" />
+              <CanonicalMultilineInput variant="field" minRows={1} maxHeight={128} placeholder="Notas contables, reclamos pendientes, condiciones de pago..." value={formData.specific_observations} onChange={(val) => setFormData((prev) => ({ ...prev, specific_observations: val }))} className="w-full bg-slate-950" />
             </div>
           </div>
         </CanonicalStepperStep>
       </CanonicalStepperModal>
 
-      {/* ==================================================================== */}
-      {/* MODAL 2: EVOLUCIÓN RÁPIDA DE COMPROBANTE (RMO / RPF -> FCR o SDT)     */}
-      {/* ==================================================================== */}
+      {/* Modal 2: Evolución RMO/RPF -> FCR/SDT */}
       {evolvingService && (
         <CanonicalStepperModal
           isOpen={true}
@@ -804,16 +799,14 @@ export function TercerosModalsContainer({
               </div>
               <div className="md:col-span-2">
                 <label className="block font-semibold text-slate-400 text-[11px] mb-1">Constancia / Motivo del Pase</label>
-                <input type="text" value={evolutionForm.evolution_notes} onChange={(e) => setEvolutionForm((prev) => ({ ...prev, evolution_notes: e.target.value }))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none" />
+                <CanonicalMultilineInput variant="field" minRows={1} maxHeight={96} value={evolutionForm.evolution_notes} onChange={(val) => setEvolutionForm((prev) => ({ ...prev, evolution_notes: val }))} className="w-full bg-slate-950" />
               </div>
             </div>
           </CanonicalStepperStep>
         </CanonicalStepperModal>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL 3: AUDITORÍA TÉCNICA (Jefes de Obra)                           */}
-      {/* ==================================================================== */}
+      {/* Modal 3: Auditoría Técnica */}
       {auditingService && (
         <CanonicalStepperModal
           isOpen={true}
@@ -841,9 +834,9 @@ export function TercerosModalsContainer({
         >
           <CanonicalStepperStep step={1} helpEntry={TERCEROS_AUDIT_STEP_HELP[1]} title="DICTAMEN Y OBSERVACIONES DEL JEFE DE OBRA" isLast={true}>
             {auditingService.direct_observations && (
-              <p className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 text-[11px] italic">
-                Detalle del comprobante: &ldquo;{auditingService.direct_observations}&rdquo;
-              </p>
+              <div className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 text-[11px] italic">
+                Detalle del comprobante: &ldquo;<CanonicalMultilineText as="span" value={auditingService.direct_observations} />&rdquo;
+              </div>
             )}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
               <div className="md:col-span-5 grid grid-cols-2 gap-2">
@@ -856,16 +849,14 @@ export function TercerosModalsContainer({
               </div>
               <div className="md:col-span-7">
                 <label className="block font-semibold text-slate-400 text-[11px] mb-1">Notas u Observaciones del Jefe de Obra</label>
-                <input type="text" autoFocus placeholder="Detalle de inspección dimensional, prueba hidráulica, ensayo o inconformidad..." value={auditForm.audit_notes} onChange={(e) => setAuditForm((prev) => ({ ...prev, audit_notes: e.target.value }))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white text-xs focus:outline-none focus:border-cyan-400" />
+                <CanonicalMultilineInput variant="field" minRows={1} maxHeight={128} autoFocus placeholder="Detalle de inspección dimensional, prueba hidráulica, ensayo o inconformidad..." value={auditForm.audit_notes} onChange={(val) => setAuditForm((prev) => ({ ...prev, audit_notes: val }))} className="w-full bg-slate-950 py-2" />
               </div>
             </div>
           </CanonicalStepperStep>
         </CanonicalStepperModal>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL 4: HISTORIAL DE TRAZABILIDAD DEL COMPROBANTE                  */}
-      {/* ==================================================================== */}
+      {/* Modal 4: Historial del Comprobante */}
       {historyService && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95">
@@ -925,9 +916,9 @@ export function TercerosModalsContainer({
                             </p>
                           )}
                           {h.notes && (
-                            <p className="text-slate-400 text-[11px] italic">
-                              "{h.notes}"
-                            </p>
+                            <div className="text-slate-400 text-[11px] italic">
+                              &ldquo;<CanonicalMultilineText as="span" value={h.notes} />&rdquo;
+                            </div>
                           )}
                           <p className="text-[10px] text-slate-500">
                             Por: <span className="text-slate-400 font-semibold">{h.changed_by || 'Sistema'}</span>

@@ -6,6 +6,7 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { Download, MinusSquare, PlusSquare, Search } from 'lucide-react'
 import CanonicalProgressiveTableFooter from '../../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineCellPreview from '../../canonical/CanonicalMultilineCellPreview.jsx'
 import GridStatusBarBottom from '../../GridStatusBarBottom'
 import HighlightText from '../../HighlightText'
 import { useProgressiveRows } from '../../../hooks/useProgressiveRows'
@@ -189,8 +190,8 @@ export default function LaborResumenNovedadesTable({
                       {row.dayNumber}
                       {row.isCollapsed && <span className="ml-1.5 text-[10px] text-slate-400 font-sans">({row.daysCount} días)</span>}
                     </td>
-                    <td {...cObs.domProps} className={`py-1.5 px-3 text-slate-300 ${cObs.className}`}>
-                      <HighlightText text={row.observations || '—'} query={searchTerm} />
+                    <td {...cObs.domProps} className={`py-1.5 px-3 max-w-[260px] text-slate-300 ${cObs.className}`}>
+                      <CanonicalMultilineCellPreview text={row.observations} emptyLabel="—" searchQuery={searchTerm} label="Observaciones" />
                     </td>
                   </tr>
                 )

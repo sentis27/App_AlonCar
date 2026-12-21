@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Megaphone, AlertTriangle, CheckCircle2, Trash2, X, RefreshCw } from 'lucide-react'
 import { formatUsd } from '../../lib/drydockCatalogConstants'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge'
+import CanonicalVoiceDictationButton from '../canonical/CanonicalVoiceDictationButton'
 
 /**
  * Columna 3 (Derecha, Compacta y Soldada a la Cabecera `top-0` de cada OT).
@@ -19,6 +20,7 @@ export default function BillingRightCostCard({
   const [showUnvaluedPopover, setShowUnvaluedPopover] = useState(false)
   const [showNoteInput, setShowNoteInput] = useState(false)
   const [noteDraft, setNoteDraft] = useState('')
+  const [sendError, setSendError] = useState('')
   const [sending, setSending] = useState(false)
 
   // Fila tipo Delimitador de Rubro (ej. CALDERERÍA)
@@ -94,13 +96,12 @@ export default function BillingRightCostCard({
 
   const handleSendExpansion = async () => {
     try {
-      setSending(true)
+      setSending(true); setSendError('')
       await onRequestExpansion?.(otRow, noteDraft)
-      setShowNoteInput(false)
-      setNoteDraft('')
-    } finally {
-      setSending(false)
-    }
+      setShowNoteInput(false); setNoteDraft('')
+    } catch (err) {
+      setSendError(err?.message || 'Error enviando solicitud.')
+    } finally { setSending(false) }
   }
 
   return (
@@ -220,23 +221,14 @@ export default function BillingRightCostCard({
         <div className="p-2 bg-slate-950 border-t border-orange-500/60 space-y-1.5">
           <div className="flex items-center justify-between text-[10px] text-orange-300 font-bold">
             <span>Indicación p/ {otRow.foremanName || 'Jefe de Obra'} + Admin:</span>
-            <button type="button" onClick={() => setShowNoteInput(false)} className="text-slate-400 hover:text-white cursor-pointer">
-              <X className="w-3 h-3" />
-            </button>
+            <button type="button" onClick={() => setShowNoteInput(false)} className="text-slate-400 hover:text-white cursor-pointer"><X className="w-3 h-3" /></button>
           </div>
-          <input
-            type="text"
-            value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value)}
-            placeholder="Ej: Indicar lugar, kilos y si se recicló madera..."
-            className="w-full bg-slate-900 border border-orange-500/50 rounded px-2 py-1 text-[11px] text-white focus:outline-none"
-          />
-          <button
-            type="button"
-            disabled={sending}
-            onClick={handleSendExpansion}
-            className="w-full py-1 rounded bg-orange-500 hover:bg-orange-400 text-slate-950 font-black text-[10px] cursor-pointer"
-          >
+          <div className="flex items-center gap-1">
+            <input type="text" value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} placeholder="Ej: Indicar lugar, kilos y si se recicló madera..." className="flex-1 min-w-0 bg-slate-900 border border-orange-500/50 rounded px-2 py-1 text-[11px] text-white focus:outline-none" />
+            <CanonicalVoiceDictationButton value={noteDraft} onChange={setNoteDraft} size="icon" disabled={sending} showError={true} />
+          </div>
+          {sendError && <p className="text-[10px] text-rose-300 font-semibold">{sendError}</p>}
+          <button type="button" disabled={sending} onClick={handleSendExpansion} className="w-full py-1 rounded bg-orange-500 hover:bg-orange-400 text-slate-950 font-black text-[10px] cursor-pointer">
             {sending ? 'Enviando aviso...' : '📣 Enviar Acuse a Jefe de Obra + Admin'}
           </button>
         </div>

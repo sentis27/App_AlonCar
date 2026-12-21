@@ -7,6 +7,7 @@ import React from 'react'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineText from '../canonical/CanonicalMultilineText.jsx'
 import { resolvePrcForThirdPartyService } from '../../lib/prcRegistryRules.js'
 import { useProgressiveRows } from '../../hooks/useProgressiveRows'
 import { formatArsCached } from '../../lib/gridPerformanceHelpers'
@@ -19,8 +20,8 @@ const VOUCHER_BY_CODE = new Map(VOUCHER_TYPES.map((v) => [v.code, v]))
 export default function TercerosFichasPanel({
   filteredServices = [], shipMap = new Map(), otMap = new Map(), contractorMap = new Map(),
   workOrders = [], workItems = [], panolRemitoIndex = new Map(), prcMaps = null, selectedIds = new Set(), filterResetKey = '',
-  handleRowClick, handleCheckboxToggle, handleClearSelection, canEditAmounts = false,
-  activeRolePerspective = 'maria_jose', handleOpenEvolutionModal, setHistoryService,
+  handleRowClick, handleCheckboxToggle, handleClearSelection, canEditAmounts = false, canMutateRows = true,
+  activeRolePerspective: _activeRolePerspective = 'maria_jose', handleOpenEvolutionModal, setHistoryService,
   handleOpenEditModal, handleDeleteService, stats
 }) {
   const { visibleItems: visibleServices, visibleCount, hasMore, remainingCount, loadMore, showAll, sentinelRef } = useProgressiveRows({
@@ -167,12 +168,12 @@ export default function TercerosFichasPanel({
                       className="px-2 py-1 rounded-lg bg-sky-950/35 border border-sky-500/45 text-sky-200 line-clamp-2"
                       title={`Observación Técnica: ${srv.direct_observations}`}
                     >
-                      <span className="font-bold text-sky-300">Técnica:</span> {srv.direct_observations}
+                      <span className="font-bold text-sky-300">Técnica:</span> <CanonicalMultilineText as="span" value={srv.direct_observations} />
                     </div>
                   )}
                   {srv.specific_observations && (
                     <div className="line-clamp-2 text-slate-500 italic" title={srv.specific_observations}>
-                      <span className="font-semibold text-slate-400 font-sans not-italic">Obs:</span> {srv.specific_observations}
+                      <span className="font-semibold text-slate-400 font-sans not-italic">Obs:</span> <CanonicalMultilineText as="span" value={srv.specific_observations} />
                     </div>
                   )}
                 </div>
@@ -195,7 +196,7 @@ export default function TercerosFichasPanel({
                 <span className="text-[10px] text-slate-500 font-mono">Cotiz: ${formatArsCached(srv.usd_rate || 0)}</span>
 
                 <div className="flex items-center gap-1">
-                  {isEvolvable && activeRolePerspective !== 'direccion' && (
+                  {isEvolvable && canMutateRows && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -222,7 +223,7 @@ export default function TercerosFichasPanel({
                     <History className="w-4 h-4" />
                   </button>
 
-                  {activeRolePerspective !== 'direccion' && (
+                  {canMutateRows && (
                     <button
                       type="button"
                       onClick={(e) => {

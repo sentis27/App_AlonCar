@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { FileSpreadsheet, ShieldCheck, Lock, X, AlertTriangle, GitBranchPlus, Save } from 'lucide-react'
 import { PRC_BUSINESS_RULE_NOTICE } from '../../../schemas/prcRegistry.schema'
+import { PRICE_SIGNATURE_REMINDER_TEXT } from '../../../lib/tercerosGovernanceRules'
 import { getTodayArIso } from '../../../lib/dateTimeCanonical'
 import {
   formatPrcNumberLabel,
@@ -13,6 +14,7 @@ import {
   resolveLatestDollarRate,
 } from '../../../lib/prcRegistryRules'
 import TercerosPrcConfirmStep from './TercerosPrcConfirmStep'
+import CanonicalMultilineInput from '../../canonical/CanonicalMultilineInput.jsx'
 
 const INPUT_CLS =
   'w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400'
@@ -103,6 +105,11 @@ export default function TercerosPrcIssueModal({
       try {
         setSaving(true)
         await onUpdatePrc?.(editingPrc, {
+          ...(editingPrc?.is_contractor_pending && formData.contractor_name?.trim()
+            ? { contractor_name: formData.contractor_name.trim(), contractor_worker_id: formData.contractor_worker_id || null, is_contractor_pending: false }
+            : {}),
+          ship_id: formData.ship_id || null,
+          work_order_id: formData.work_order_id || null,
           description: String(formData.description || '').trim(),
           amount_ars: Number(formData.amount_ars || 0),
           amount_usd: computedUsd,
@@ -202,10 +209,10 @@ export default function TercerosPrcIssueModal({
               </div>
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Contratista Externo *</label>
-                {isEdit || isAdditional ? (
+                {(isEdit && !editingPrc?.is_contractor_pending) || isAdditional ? (
                   <div className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-white font-bold truncate">{formData.contractor_name}</div>
                 ) : (
-                  <select value={formData.contractor_name} onChange={(e) => handleContractorSelect(e.target.value)} className={INPUT_CLS}>
+                  <select value={formData.contractor_name} onChange={(e) => handleContractorSelect(e.target.value)} onBlur={() => {}} className={INPUT_CLS}>
                     <option value="">Seleccionar contratista...</option>
                     {eligibleContractors.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
                   </select>
@@ -216,14 +223,14 @@ export default function TercerosPrcIssueModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Barco / Destino</label>
-                <select value={formData.ship_id} disabled={isEdit} onChange={(e) => setFormData((p) => ({ ...p, ship_id: e.target.value, work_order_id: '' }))} className={`${INPUT_CLS} disabled:opacity-60`}>
+                <select value={formData.ship_id} onChange={(e) => setFormData((p) => ({ ...p, ship_id: e.target.value, work_order_id: '' }))} onBlur={() => {}} className={INPUT_CLS}>
                   <option value="">Sin Buque / Astillero</option>
                   {(ships || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Orden de Trabajo (OT)</label>
-                <select value={formData.work_order_id} disabled={isEdit} onChange={(e) => setFormData((p) => ({ ...p, work_order_id: e.target.value }))} className={`${INPUT_CLS} disabled:opacity-60`}>
+                <select value={formData.work_order_id} onChange={(e) => setFormData((p) => ({ ...p, work_order_id: e.target.value }))} onBlur={() => {}} className={INPUT_CLS}>
                   <option value="">Sin OT específica</option>
                   {filteredWos.map((w) => <option key={w.id} value={w.id}>{w.ot_number ? `OT-${w.ot_number} · ` : ''}{w.title}</option>)}
                 </select>
@@ -232,7 +239,7 @@ export default function TercerosPrcIssueModal({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Descripción del Trabajo Presupuestado *</label>
-              <textarea rows={2} value={formData.description} onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))} placeholder="Detalle claro del alcance del presupuesto..." className={INPUT_CLS} />
+              <CanonicalMultilineInput variant="field" minRows={2} maxHeight={144} value={formData.description} onChange={(val) => setFormData((p) => ({ ...p, description: val }))} placeholder="Detalle claro del alcance del presupuesto..." className="w-full bg-slate-950 rounded-xl px-3 py-2 focus:border-amber-400" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -240,12 +247,18 @@ export default function TercerosPrcIssueModal({
               <div><label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">TC Referencia</label><input type="number" step="0.01" min="1" value={formData.exchange_rate} onChange={(e) => setFormData((p) => ({ ...p, exchange_rate: e.target.value }))} className={INPUT_CLS} /></div>
               <div><label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Equivalente US$</label><div className="px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 font-mono font-bold text-emerald-300">US$ {computedUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
             </div>
+            {Number(formData.amount_ars || 0) > 0 && (
+              <div className="p-2 rounded-xl bg-amber-950/30 border border-amber-500/40 text-amber-200 flex items-center gap-2 text-[11px]">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>{PRICE_SIGNATURE_REMINDER_TEXT}</span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {isEdit && (
                 <div><label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Estado</label><select value={formData.status} onChange={(e) => setFormData((p) => ({ ...p, status: e.target.value }))} className={INPUT_CLS}><option value="ACTIVO">ACTIVO</option><option value="TERMINADO">TERMINADO</option></select></div>
               )}
-              <div className={isEdit ? 'sm:col-span-2' : 'sm:col-span-3'}><label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Observaciones</label><input type="text" value={formData.observations} onChange={(e) => setFormData((p) => ({ ...p, observations: e.target.value }))} placeholder="Notas internas..." className={INPUT_CLS} /></div>
+              <div className={isEdit ? 'sm:col-span-2' : 'sm:col-span-3'}><label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Observaciones</label><CanonicalMultilineInput variant="field" minRows={1} maxHeight={96} value={formData.observations} onChange={(val) => setFormData((p) => ({ ...p, observations: val }))} placeholder="Notas internas..." className="w-full bg-slate-950 rounded-xl px-3 py-2 focus:border-amber-400" /></div>
             </div>
 
             {errorMsg && <div className="p-2.5 rounded-lg bg-rose-950/70 border border-rose-500/50 text-rose-200 font-semibold">{errorMsg}</div>}

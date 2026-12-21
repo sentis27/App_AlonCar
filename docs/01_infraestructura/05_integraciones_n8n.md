@@ -22,9 +22,11 @@ Este documento describe dónde y cómo se versionan los workflows de n8n del pro
 - ¿Querés ver el avance global de migración a Supabase? → `workflows/_meta/migracion.md`
 - ¿Querés entender la lógica de negocio de un workflow puntual? → `workflows/<dominio>/<nombre>/SDD.md`
 
-## 3. Regla de Activación
+## 3. Regla de Activación y Archivo
 
-Estados posibles en `INDEX.md`: `activo` (producción, SDD completo) / `activo-sin-SDD` (producción, SDD pendiente — deuda técnica) / `desarrollo` (no productivo). Ningún workflow pasa a `activo` sin sufijo mientras su `SDD.md` esté `pendiente`. Ver `workflows/_meta/PLANTILLA.md`.
+Estados posibles en `INDEX.md`: `activo` (producción, SDD completo) / `activo-sin-SDD` (producción, SDD pendiente — deuda técnica) / `desarrollo` (no productivo) / `archivado` (histórico deprecado, reemplazado por automatización nativa en AlonCar ERP). Ningún workflow pasa a `activo` sin sufijo mientras su `SDD.md` esté `pendiente`. Ver `workflows/_meta/PLANTILLA.md`.
+
+> **Arquitectura vigente (`2026-12-07` · Migración `0064`):** Las automatizaciones activas del astillero corren nativamente en **AlonCar ERP + Supabase** (`supabase/functions/dispatch-compliance-alerts`, `pg_cron`, `pg_net` y `Supabase Vault`), administradas desde `/admin?tab=integraciones`. Los workflows históricos de n8n permanecen archivados solo como referencia.
 
 ## 4. Seguridad
 

@@ -8,6 +8,8 @@ import HighlightText from '../HighlightText'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge'
 import CanonicalPrcBadge from '../canonical/CanonicalPrcBadge'
 import CanonicalProgressiveTableFooter from '../canonical/CanonicalProgressiveTableFooter'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import { resolvePrcForThirdPartyService } from '../../lib/prcRegistryRules.js'
 import FormulaNumericInput, { FormulaCellCornerMark } from '../canonical/FormulaNumericInput'
 import { describeFormula, getStoredCellFormula, getEditableCellInitialValue } from '../../lib/formulaEngine'
@@ -78,7 +80,7 @@ export default function TercerosFilasPanel({
       {/* Ribbon Canónico con Exportación integrada */}
       <GridRibbon
         activeCellBadge={grid.activeCellBadge}
-        onInsertRow={activeRolePerspective !== 'direccion' ? handleInsertBlankRow : null}
+        onInsertRow={canMutateRows ? handleInsertBlankRow : null}
         insertRowLabel="+ Fila en Blanco"
         undoCount={grid.undoStack?.length || 0}
         totalRows={filteredServices.length}
@@ -583,37 +585,23 @@ export default function TercerosFilasPanel({
                       <td
                         {...cp.domProps}
                         onDoubleClick={() => setInlineEdit({ id: srv.id, field: 'direct_observations', value: srv.direct_observations || '' })}
+                        title={(inlineEdit.id === srv.id && inlineEdit.field === 'direct_observations') || srv.direct_observations ? undefined : 'Doble clic para editar comentarios'}
                         className={`py-2.5 px-2 font-sans overflow-hidden ${cp.className}`}
                       >
                         {inlineEdit.id === srv.id && inlineEdit.field === 'direct_observations' ? (
-                          <input
-                            type="text"
-                            autoFocus
-                            value={inlineEdit.value}
-                            onChange={(e) => setInlineEdit({ ...inlineEdit, value: e.target.value })}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') saveInlineEdit(srv.id, 'direct_observations', inlineEdit.value)
-                              if (e.key === 'Escape') setInlineEdit({ id: null, field: null, value: '' })
-                            }}
-                            onBlur={() => saveInlineEdit(srv.id, 'direct_observations', inlineEdit.value)}
-                            className="w-full bg-slate-950 border border-cyan-400 rounded px-1.5 py-0.5 text-xs text-white outline-none font-sans"
-                          />
+                          <CanonicalMultilineInput variant="grid-cell" autoFocus value={inlineEdit.value} onChange={(val) => setInlineEdit({ ...inlineEdit, value: val })} onSubmitEnter={() => saveInlineEdit(srv.id, 'direct_observations', inlineEdit.value)} onCancel={() => setInlineEdit({ id: null, field: null, value: '' })} onBlur={() => saveInlineEdit(srv.id, 'direct_observations', inlineEdit.value)} ariaLabel="Comentarios" />
                         ) : (
-                          <div className="space-y-1 truncate max-w-full">
+                          <div className="space-y-1 max-w-full">
                             {srv.direct_observations ? (
-                              <p
-                                className="text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/45 rounded-md px-1.5 py-0.5 line-clamp-2"
-                                title={`Observación Técnica: ${srv.direct_observations}`}
-                              >
-                                <HighlightText text={srv.direct_observations} query={searchTerm} />
-                              </p>
+                              <CanonicalMultilineCellPreview text={srv.direct_observations} searchQuery={searchTerm} emptyLabel="" clampClass="line-clamp-2" label="Observación Técnica" className="text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/45 rounded-md px-1.5 py-0.5" />
                             ) : (
                               <span className="text-slate-600 text-[11px] italic">Sin observaciones</span>
                             )}
                             {srv.specific_observations && (
-                              <p className="text-[10px] text-slate-400 line-clamp-1 italic truncate" title={srv.specific_observations}>
-                                Nota: <HighlightText text={srv.specific_observations} query={searchTerm} />
-                              </p>
+                              <div className="flex items-baseline gap-1 min-w-0 text-[10px] text-slate-400 italic">
+                                <span className="shrink-0">Nota:</span>
+                                <CanonicalMultilineCellPreview text={srv.specific_observations} searchQuery={searchTerm} emptyLabel="" clampClass="line-clamp-1" label="Nota Específica" className="min-w-0 flex-1" />
+                              </div>
                             )}
                           </div>
                         )}
@@ -632,7 +620,7 @@ export default function TercerosFilasPanel({
                   {/* 9. Acciones */}
                   <td className="py-2.5 px-2 text-right font-sans">
                     <div className="flex items-center justify-end gap-1 shrink-0">
-                      {isEvolvable && activeRolePerspective !== 'direccion' && (
+                      {isEvolvable && canMutateRows && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -672,7 +660,7 @@ export default function TercerosFilasPanel({
                         </button>
                       )}
 
-                      {activeRolePerspective !== 'direccion' && (
+                      {canMutateRows && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -732,7 +720,7 @@ export default function TercerosFilasPanel({
               icon: Sparkles,
               iconClass: 'text-amber-400',
               hoverClass: 'hover:bg-amber-950/50 text-amber-300 hover:text-amber-200',
-              visible: activeRolePerspective !== 'direccion',
+              visible: canMutateRows,
               onClick: () => handleOpenEvolutionModal(menuTarget.row)
             }] : []),
             {
@@ -750,7 +738,7 @@ export default function TercerosFilasPanel({
               icon: Edit3,
               iconClass: 'text-slate-300',
               hoverClass: 'hover:bg-slate-800 text-slate-300 hover:text-white',
-              visible: activeRolePerspective !== 'direccion',
+              visible: canMutateRows,
               onClick: () => handleOpenEditModal(menuTarget.row)
             }
           ]}

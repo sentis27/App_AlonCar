@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { GitBranch, X, Plus, ArrowRight, AlertTriangle } from 'lucide-react'
-import { getNextOtNumberForShip } from '../../lib/workOrdersConstants'
+import { getNextOtNumberForVisit } from '../../lib/shipVisitsEngine'
 import { buildStandardShipWorkOrdersCatalog, findDuplicateOtNameConflict } from '../../lib/workOrderUnificationEngine'
 import { fetchWorkOrderTransferSummaryService } from '../../lib/workOrderSummaryService'
 import { separateWorkItemService } from '../../lib/workOrdersService'
 import WorkOrderCostPreviewBox from './WorkOrderCostPreviewBox'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
 
 export default function WorkOrderSeparateModal({
   separatingRow,
@@ -17,15 +18,17 @@ export default function WorkOrderSeparateModal({
 }) {
   const shipId = separatingRow?.wo?.ship_id
   const sourceWoId = separatingRow?.work_order_id || null
+  const sourceVisitId = separatingRow?.wo?.ship_visit_id ?? null
 
   const existingTargets = useMemo(() => {
     if (!separatingRow || !shipId) return []
     return buildStandardShipWorkOrdersCatalog(workOrders, workItems, {
       shipId,
+      shipVisitId: sourceVisitId ?? undefined,
       includeEliminated: false,
       includeClosed: true
     }).filter((w) => String(w.id) !== String(sourceWoId))
-  }, [separatingRow, shipId, sourceWoId, workOrders, workItems])
+  }, [separatingRow, shipId, sourceWoId, sourceVisitId, workOrders, workItems])
 
   const [separateForm, setSeparateForm] = useState(() => {
     const firstLine = separatingRow?.description
@@ -35,7 +38,7 @@ export default function WorkOrderSeparateModal({
       mode: 'new_ot',
       ot_creation_type: 'libre',
       selected_template_id: '',
-      new_ot_number: getNextOtNumberForShip(workOrders, shipId),
+      new_ot_number: getNextOtNumberForVisit(workOrders, { shipVisitId: sourceVisitId, shipId }),
       new_ot_title: firstLine,
       target_existing_wo_id: existingTargets[0]?.id || '',
       migrate_all_wo_costs: true,
@@ -69,7 +72,9 @@ export default function WorkOrderSeparateModal({
 
   const duplicateConflict = useMemo(() => {
     if (!separatingRow || separateForm.mode !== 'new_ot' || !shipId) return null
-    return findDuplicateOtNameConflict(workOrders, workItems, shipId, separateForm.new_ot_title)
+    return findDuplicateOtNameConflict(workOrders, workItems, shipId, separateForm.new_ot_title, null, {
+      shipVisitId: separatingRow?.wo?.ship_visit_id ?? undefined
+    })
   }, [separatingRow, separateForm.mode, separateForm.new_ot_title, shipId, workOrders, workItems])
 
   if (!separatingRow) return null
@@ -87,7 +92,7 @@ export default function WorkOrderSeparateModal({
         separateForm,
         separatingRow,
         user,
-        getNextOtNumberForShip: (sId) => getNextOtNumberForShip(workOrders, sId),
+        getNextOtNumberForShip: (sId, visitId) => getNextOtNumberForVisit(workOrders, { shipVisitId: visitId ?? sourceVisitId, shipId: sId }),
         workOrders
       })
       onClose?.()
@@ -248,13 +253,15 @@ export default function WorkOrderSeparateModal({
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Motivo de Separación *</label>
-            <input
-              type="text"
+            <CanonicalMultilineInput
+              variant="field"
+              minRows={1}
+              maxHeight={112}
               required
               value={separateForm.reason}
-              onChange={(e) => setSeparateForm((p) => ({ ...p, reason: e.target.value }))}
+              onChange={(val) => setSeparateForm((p) => ({ ...p, reason: val }))}
               onBlur={() => setSeparateForm((p) => ({ ...p, reason: (p.reason || '').trim() }))}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+              className="w-full bg-slate-950 rounded-xl px-3 py-2"
             />
           </div>
 

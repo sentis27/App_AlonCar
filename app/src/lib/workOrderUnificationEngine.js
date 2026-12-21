@@ -36,22 +36,33 @@ export function isEliminatedWorkOrder(wo, workItems = []) {
 
 /**
  * Detecta si existe conflicto de nombre exacto (sin importar mayúsculas/espacios)
- * en el mismo barco contra OTs activas o eliminadas.
+ * en el mismo barco o visita específica (`shipVisitId`) contra OTs activas o eliminadas.
  */
 export function findDuplicateOtNameConflict(
   workOrders = [],
   workItems = [],
   shipId,
   rawTitle,
-  excludeWoId = null
+  excludeWoId = null,
+  options = {}
 ) {
   const normTarget = normalizeOtTitleKey(rawTitle)
   if (!shipId || !normTarget) return null
+
+  const hasVisitScope =
+    options && Object.prototype.hasOwnProperty.call(options, 'shipVisitId') && options.shipVisitId !== undefined
 
   const candidates = (workOrders || []).filter((wo) => {
     if (!wo || isMergedWorkOrder(wo)) return false
     if (excludeWoId && String(wo.id) === String(excludeWoId)) return false
     if (String(wo.ship_id) !== String(shipId)) return false
+    if (hasVisitScope) {
+      if (options.shipVisitId) {
+        if (String(wo.ship_visit_id || '') !== String(options.shipVisitId)) return false
+      } else if (wo.ship_visit_id) {
+        return false
+      }
+    }
     return normalizeOtTitleKey(wo.title) === normTarget
   })
 
@@ -75,9 +86,9 @@ export function findDuplicateOtNameConflict(
 }
 
 /**
- * Valida un lote de plantillas (OT.ABC) contra las OTs existentes del barco.
+ * Valida un lote de plantillas (OT.ABC) contra las OTs existentes del barco o visita.
  */
-export function findBatchOtNameConflicts(workOrders = [], workItems = [], shipId, batchTemplates = []) {
+export function findBatchOtNameConflicts(workOrders = [], workItems = [], shipId, batchTemplates = [], options = {}) {
   const conflicts = []
   const seenTitles = new Set()
 
@@ -89,7 +100,7 @@ export function findBatchOtNameConflicts(workOrders = [], workItems = [], shipId
       continue
     }
     seenTitles.add(title)
-    const hit = findDuplicateOtNameConflict(workOrders, workItems, shipId, title)
+    const hit = findDuplicateOtNameConflict(workOrders, workItems, shipId, title, null, options)
     if (hit) conflicts.push({ title, ...hit })
   }
 
@@ -99,17 +110,21 @@ export function findBatchOtNameConflicts(workOrders = [], workItems = [], shipId
 /**
  * Fuente Única Estandarizada de Barco + OT para todo el ERP.
  * - Excluye OTs ya unificadas/absorbidas (`merged_into_wo_id` / `status === 'Unificada'`).
- * - Consolida por `(ship_id, título normalizado)` para que cada OT aparezca 1 sola vez con todas sus sublíneas.
+ * - Consolida por `(ship_id, ship_visit_id, título normalizado)` para que cada OT por visita aparezca 1 sola vez.
  * - Permite ocultar OTs eliminadas (`includeEliminated = false`) y/o cerradas (`includeClosed = false`).
  */
 export function buildStandardShipWorkOrdersCatalog(
   workOrders = [],
   workItems = [],
-  { shipId = null, includeEliminated = false, includeClosed = true } = {}
+  { shipId = null, shipVisitId = undefined, includeEliminated = false, includeClosed = true } = {}
 ) {
   const visibleWos = (workOrders || []).filter((wo) => {
     if (!wo || isMergedWorkOrder(wo)) return false
     if (shipId && String(wo.ship_id) !== String(shipId)) return false
+    if (shipVisitId !== undefined) {
+      if (shipVisitId && String(wo.ship_visit_id || '') !== String(shipVisitId)) return false
+      if (!shipVisitId && wo.ship_visit_id) return false
+    }
     return true
   })
 
@@ -117,7 +132,7 @@ export function buildStandardShipWorkOrdersCatalog(
   visibleWos.forEach((wo) => {
     const titleKey = normalizeOtTitleKey(wo.title)
     const fallbackKey = String(wo.ot_number || wo.id).trim().toUpperCase()
-    const key = `${wo.ship_id || 'no_ship'}::${titleKey || fallbackKey}`
+    const key = `${wo.ship_id || 'no_ship'}::${wo.ship_visit_id || 'no_visit'}::${titleKey || fallbackKey}`
 
     if (!grouped.has(key)) {
       grouped.set(key, { master: { ...wo }, allWoIds: new Set([wo.id]) })

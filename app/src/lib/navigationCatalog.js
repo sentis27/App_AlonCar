@@ -1,8 +1,4 @@
-/**
- * navigationCatalog.js
- * Capa 1 (SKL-019): Fuente Única de Verdad para módulos, submódulos (?tab=),
- * grupos visuales, alias heredados y claves de permiso del Menú Lateral Acordeón.
- */
+/** Capa 1 (SKL-019): Fuente Única de Verdad para módulos, submódulos (?tab=) y permisos del Sidebar Acordeón. */
 
 export const NAVIGATION_MODULES = [
   { id: 'dashboard', name: 'Dashboard', path: '/', iconKey: 'LayoutDashboard', archetype: 'METRICAS_ANALISIS', permissionKey: 'dashboard', defaultTab: null, children: [] },
@@ -47,8 +43,8 @@ export const NAVIGATION_MODULES = [
     children: [
       { id: 'planillas', label: 'Planilla de Retiros', shortLabel: 'Planilla de Retiros', iconKey: 'FileSpreadsheet', permissionKey: 'panol.planillas', theme: 'emerald' },
       { id: 'control_stock', label: 'Control Físico de Stock', shortLabel: 'Control de Stock', iconKey: 'ClipboardCheck', permissionKey: 'panol.control_stock', theme: 'cyan' },
-      { id: 'entradas', label: 'Entradas & Ajustes', shortLabel: 'Entradas & Ajustes', iconKey: 'ArrowDownUp', permissionKey: 'panol.entradas', theme: 'teal' },
-      { id: 'catalogo', label: 'Catálogo & Stock (B.D)', shortLabel: 'Catálogo & Stock', iconKey: 'Layers', permissionKey: 'panol.catalogo', theme: 'sky' },
+      { id: 'entradas', label: 'Entradas & Ajustes', shortLabel: 'Entradas & Ajustes', iconKey: 'ArrowDownUp', permissionKey: 'panol.entradas', explicitGrantOnly: true, theme: 'teal' },
+      { id: 'catalogo', label: 'Catálogo & Stock (B.D)', shortLabel: 'Catálogo & Stock', iconKey: 'Layers', permissionKey: 'panol.catalogo', explicitGrantOnly: true, theme: 'sky' },
       { id: 'gases', label: 'Control de Gases', shortLabel: 'Control de Gases', iconKey: 'Flame', permissionKey: 'panol.gases', theme: 'amber' },
       { id: 'epp', label: 'Control EPP', shortLabel: 'Control EPP', iconKey: 'Shield', permissionKey: 'panol.epp', theme: 'purple' },
     ],
@@ -78,8 +74,8 @@ export const NAVIGATION_MODULES = [
     defaultTab: 'compras',
     children: [
       { id: 'compras', label: 'Registro de Pedidos', shortLabel: 'Registro', iconKey: 'ClipboardList', permissionKey: 'compras.compras', theme: 'cyan' },
-      { id: 'proveedores', label: 'Proveedores', shortLabel: 'Proveedores', iconKey: 'Building2', permissionKey: 'compras.proveedores', requiresSupervisorOrAdmin: true, theme: 'sky' },
-      { id: 'documentos', label: 'Archivo Docs', shortLabel: 'Archivo Docs', iconKey: 'FileText', permissionKey: 'compras.documentos', requiresSupervisorOrAdmin: true, theme: 'purple' },
+      { id: 'proveedores', label: 'Proveedores', shortLabel: 'Proveedores', iconKey: 'Building2', permissionKey: 'compras.proveedores', requiresSupervisorOrAdmin: true, explicitGrantOnly: true, theme: 'sky' },
+      { id: 'documentos', label: 'Archivo Docs', shortLabel: 'Archivo Docs', iconKey: 'FileText', permissionKey: 'compras.documentos', requiresSupervisorOrAdmin: true, explicitGrantOnly: true, theme: 'purple' },
     ],
   },
   {
@@ -136,7 +132,7 @@ export const NAVIGATION_MODULES = [
     children: [
       { id: 'resumen', label: 'Resumen de Obra & Costos', shortLabel: 'Resumen GS-004', iconKey: 'BarChart3', permissionKey: 'resumen-gerencial.resumen', groupLabel: 'Obra Filtrada', theme: 'cyan' },
       { id: 'matriz', label: 'Matriz OTs (RESUMEN 2)', shortLabel: 'Matriz OTs', iconKey: 'Table2', permissionKey: 'resumen-gerencial.matriz', groupLabel: 'Obra Filtrada', theme: 'sky' },
-      { id: 'remito', label: 'Remito Comercial & Tarifario', shortLabel: 'Remito Comercial', iconKey: 'ReceiptText', permissionKey: 'resumen-gerencial.remito', groupLabel: 'Independientes', theme: 'emerald' },
+      { id: 'remito', label: 'Remito Comercial & Tarifario', shortLabel: 'Remito Comercial', iconKey: 'ReceiptText', permissionKey: 'resumen-gerencial.remito', groupLabel: 'Independientes', explicitGrantOnly: true, theme: 'emerald' },
       { id: 'comparador', label: 'Comparador de Obras', shortLabel: 'Comparador', iconKey: 'ShipCompare', permissionKey: 'resumen-gerencial.comparador', groupLabel: 'Independientes', theme: 'violet' },
     ],
   },
@@ -158,8 +154,10 @@ export const NAVIGATION_MODULES = [
     defaultTab: 'matriz',
     children: [
       { id: 'matriz', label: 'Matriz de Puestos & Permisos', shortLabel: 'Matriz de Puestos', iconKey: 'Building2', permissionKey: 'admin.matriz', theme: 'purple' },
+      { id: 'vista_simple', label: 'Plano del Astillero (Vista Simple)', shortLabel: 'Plano del Astillero', iconKey: 'Layers', permissionKey: 'admin.vista_simple', theme: 'cyan' },
       { id: 'macro', label: 'Variables Macro & Cierre', shortLabel: 'Variables Macro', iconKey: 'DollarSign', permissionKey: 'admin.macro', theme: 'emerald' },
       { id: 'alertas', label: 'Alertas & Cumplimiento', shortLabel: 'Alertas', iconKey: 'ShieldAlert', permissionKey: 'admin.alertas', theme: 'amber' },
+      { id: 'integraciones', label: 'WhatsApp & Automatizaciones', shortLabel: 'WhatsApp & Auto', iconKey: 'MessageSquare', permissionKey: 'admin.integraciones', theme: 'emerald' },
       { id: 'ia', label: 'Gobernanza IA & Prompts', shortLabel: 'Gobernanza IA', iconKey: 'Brain', permissionKey: 'admin.ia', theme: 'cyan' },
       { id: 'compras', label: 'Config. Compras & WhatsApp', shortLabel: 'Config. Compras', iconKey: 'ShoppingCart', permissionKey: 'admin.compras', theme: 'sky' },
       { id: 'rubros', label: 'Gestión de Rubros & Oficios', shortLabel: 'Rubros & Oficios', iconKey: 'Wrench', permissionKey: 'admin.rubros', theme: 'amber' },

@@ -29,7 +29,7 @@ export default function CostControlLaborOnlyPanel({
   ships = [], workOrders = [], workItems = [],
   contractorFilter = '', shipFilter = '', searchQuery = '',
   onSearchChange, onClearAllFilters, saving = false,
-  onApproveLaborOnly, onRevokeReview,
+  onApproveLaborOnly, onRevokeReview, onRequestClarification,
 }) {
   const [viewMode, setViewMode] = useState('labor_only')
   const [approvalFilter, setApprovalFilter] = useState('ALL')
@@ -154,6 +154,7 @@ export default function CostControlLaborOnlyPanel({
             searchQuery={searchQuery}
             hasActiveFilters={hasActiveFilters}
             onClearAllFilters={handleClear}
+            onRequestClarification={onRequestClarification}
           />
         ) : (
           <div className="space-y-2.5">
@@ -225,10 +226,15 @@ export default function CostControlLaborOnlyPanel({
                                   </button>
                                 </div>
                               ) : (
-                                <button type="button" disabled={saving} onClick={(e) => { e.stopPropagation(); onApproveLaborOnly(row) }} className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/60 text-xs font-black cursor-pointer disabled:opacity-40 transition-colors" title="Aprobar trabajo válido de solo mano de obra (sin retiro de materiales)">
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>✓ Aprobar</span>
-                                </button>
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button type="button" disabled={saving} onClick={(e) => { e.stopPropagation(); onApproveLaborOnly(row) }} className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/60 text-xs font-black cursor-pointer disabled:opacity-40 transition-colors" title="Aprobar trabajo válido de solo mano de obra (sin retiro de materiales)">
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>✓ Aprobar</span>
+                                  </button>
+                                  <button type="button" disabled={saving} onClick={(e) => { e.stopPropagation(); onRequestClarification?.({ mode: 'labor_only', row, woObj }) }} className="px-2 py-1 rounded-lg bg-amber-950/70 hover:bg-amber-900 text-amber-200 border border-amber-500/40 text-[11px] font-bold cursor-pointer disabled:opacity-40" title="Pedir aclaración con resumen combinado de Horas y Materiales">
+                                    💬 Aclarar
+                                  </button>
+                                </div>
                               )}
                             </td>
                           </tr>

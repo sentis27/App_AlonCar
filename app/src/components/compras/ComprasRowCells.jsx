@@ -1,6 +1,8 @@
 import { AlertTriangle, Copy } from 'lucide-react'
 import HighlightText from '../HighlightText'
 import CanonicalMaterialPicker from '../canonical/CanonicalMaterialPicker'
+import CanonicalMultilineInput from '../canonical/CanonicalMultilineInput.jsx'
+import CanonicalMultilineCellPreview from '../canonical/CanonicalMultilineCellPreview.jsx'
 import { STATUS_OPTIONS } from '../../lib/comprasConstants'
 import { SIMPLE_STATUS_VALUES, getStatusTextColor } from '../../lib/comprasPedidosHelpers'
 
@@ -62,7 +64,8 @@ export function MaterialInlineEditor({ po, materials = [], inlineEdit, setInline
   const clear = () => setInlineEdit({ orderId: null, field: null, value: '', obsValue: '' })
   const commit = () => onSave(po.id, inlineEdit.value, inlineEdit.obsValue, inlineEdit.selectedMaterial || null)
   const handleKey = (e) => {
-    if (e.key === 'Enter') {
+    if (e.defaultPrevented) return
+    if (e.key === 'Enter' && !e.ctrlKey && !e.shiftKey) {
       e.preventDefault()
       commit()
     } else if (e.key === 'Escape') {
@@ -97,16 +100,20 @@ export function MaterialInlineEditor({ po, materials = [], inlineEdit, setInline
       </div>
       <div>
         <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Observación / Nota</label>
-        <input
-          type="text"
+        <CanonicalMultilineInput
+          variant="field"
+          maxHeight={110}
           value={inlineEdit.obsValue ?? ''}
-          onChange={(e) => setInlineEdit({ ...inlineEdit, obsValue: e.target.value })}
+          onChange={(val) => setInlineEdit((prev) => ({ ...prev, obsValue: val }))}
+          onSubmitEnter={commit}
+          onCancel={clear}
           placeholder="Ej: son para juan..."
-          className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+          className="w-full text-[11px] text-slate-200 px-2 py-1"
+          ariaLabel="Observación / Nota"
         />
       </div>
       <div className="flex items-center justify-between text-[9px] text-slate-400 pt-1 border-t border-slate-800">
-        <span className="text-slate-500">Enter: guardar</span>
+        <span className="text-slate-500">Enter: guardar · Ctrl/Shift+Enter: renglón</span>
         <button
           type="button"
           onClick={commit}
@@ -153,9 +160,15 @@ export function MaterialDisplayCell({ po, searchQuery, isSupervisorOrAdmin, onOp
         </div>
       )}
       {po.observations && (
-        <p className="text-[10px] text-slate-300 italic truncate max-w-[190px]" title={po.observations}>
-          <HighlightText text={po.observations} query={searchQuery} />
-        </p>
+        <div className="max-w-[190px]">
+          <CanonicalMultilineCellPreview
+            text={po.observations}
+            searchQuery={searchQuery}
+            emptyLabel=""
+            label="Observación / Nota"
+            className="text-[10px] text-slate-300 italic"
+          />
+        </div>
       )}
     </>
   )

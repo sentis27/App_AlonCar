@@ -40,3 +40,34 @@ export const AiProcessingLogSchema = z
     created_at: z.string().optional(),
   })
   .passthrough()
+
+export const VoiceTabulatorConfigSchema = z
+  .object({
+    mode: z.enum(['hybrid', 'openai', 'local']).default('hybrid'),
+    provider: z.enum(['openai', 'local']).default('openai'),
+    model: z.string().trim().min(1).default('gpt-4o-mini'),
+    temperature: z.coerce.number().min(0).max(2).default(0),
+    enabledContexts: z.array(z.string().trim().min(1)).default(['TANQUES_PRUEBAS']),
+    enabledRoleKeys: z.array(z.string().trim().min(1)).default([]),
+    prioritizeTaskDivision: z.boolean().default(true),
+  })
+  .strip()
+
+export const VoiceTabulatorResultSchema = z
+  .object({
+    contextId: z.string().trim().min(1),
+    status: z.enum(['READY', 'NEEDS_REVIEW', 'EMPTY']),
+    engineUsed: z.string().trim().min(1),
+    promptVersion: z.string().default('v1.0'),
+    transcript: z.string(),
+    summary: z.string().default(''),
+    items: z.array(z.any()).default([]),
+    warnings: z.array(z.string()).default([]),
+    missingFields: z.array(z.string()).default([]),
+    meta: z.record(z.string(), z.any()).default({}),
+    tokensIn: z.coerce.number().int().min(0).default(0),
+    tokensOut: z.coerce.number().int().min(0).default(0),
+    llmError: z.string().nullable().default(null),
+    logEntry: z.any().nullable().default(null),
+  })
+  .passthrough()

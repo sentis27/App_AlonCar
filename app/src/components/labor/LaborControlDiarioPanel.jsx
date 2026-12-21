@@ -18,17 +18,12 @@ import CanonicalOtBadge from '../canonical/CanonicalOtBadge'
 import FormulaNumericInput, { FormulaCellCornerMark } from '../canonical/FormulaNumericInput'
 import { evaluateFormulaInput, buildCellFormulasPatch, describeFormula, getStoredCellFormula, getEditableCellInitialValue } from '../../lib/formulaEngine'
 import { patchLaborLogService } from '../../services/laborService'
+import { isWorkerActiveOnDate } from '../../lib/personalGovernanceRules'
 import { cleanShipName, NOMINA_ASTILLERO_BASE, TALLERES_FRECUENTES, CONTRATISTAS_FRECUENTES } from '../../lib/laborConstants'
 import { matchesUniversalSearch } from '../../lib/searchEngine'
 
 export default function LaborControlDiarioPanel({
-  ships = [],
-  workOrders = [],
-  workItems = [],
-  auditDate,
-  setAuditDate,
-  recentLogs = [],
-  setRecentLogs,
+  ships = [], workOrders = [], workItems = [], auditDate, setAuditDate, recentLogs = [], setRecentLogs,
   dbWorkers = [],
   selectedLogIds = new Set(),
   toggleSelectLog,
@@ -122,30 +117,30 @@ export default function LaborControlDiarioPanel({
     }
   }
 
-  // Fuentes reactivas desde Supabase (workers) o nómina oficial de respaldo
+  // Fuentes reactivas activas según fecha de baja (`inactive_from_date`) y permiso H (`can_impute_hours`)
   const astilleroSource = useMemo(() => {
     if (dbWorkers.length > 0) {
-      const filtered = dbWorkers.filter(w => w.admin_center === 'ASTILLERO' && w.status === 'ACTIVO' && w.can_impute_hours !== false)
+      const filtered = dbWorkers.filter(w => w.admin_center === 'ASTILLERO' && isWorkerActiveOnDate(w, auditDate) && w.can_impute_hours !== false)
       if (filtered.length > 0) return filtered.map(w => ({ name: w.name, defaultRubro: w.trade || 'General' }))
     }
     return NOMINA_ASTILLERO_BASE
-  }, [dbWorkers])
+  }, [dbWorkers, auditDate])
 
   const tallerSource = useMemo(() => {
     if (dbWorkers.length > 0) {
-      const set = new Set(dbWorkers.filter(w => w.admin_center === 'TALLER').map(w => w.work_group))
+      const set = new Set(dbWorkers.filter(w => w.admin_center === 'TALLER' && isWorkerActiveOnDate(w, auditDate) && w.can_impute_hours !== false).map(w => w.work_group))
       if (set.size > 0) return Array.from(set).sort()
     }
     return TALLERES_FRECUENTES
-  }, [dbWorkers])
+  }, [dbWorkers, auditDate])
 
   const contratistaSource = useMemo(() => {
     if (dbWorkers.length > 0) {
-      const set = new Set(dbWorkers.filter(w => w.admin_center === 'CONTRATISTA').map(w => w.work_group))
+      const set = new Set(dbWorkers.filter(w => w.admin_center === 'CONTRATISTA' && isWorkerActiveOnDate(w, auditDate) && w.can_impute_hours !== false).map(w => w.work_group))
       if (set.size > 0) return Array.from(set).sort()
     }
     return CONTRATISTAS_FRECUENTES
-  }, [dbWorkers])
+  }, [dbWorkers, auditDate])
 
   const logsForAuditDate = useMemo(
     () => recentLogs.filter(l => l.date_logged === auditDate),

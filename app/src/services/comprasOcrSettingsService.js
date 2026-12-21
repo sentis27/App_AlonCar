@@ -4,6 +4,7 @@
  */
 
 import { auditService } from '../lib/auditService.js'
+import { emitComprasOrderGovernanceAlertsService } from './comprasAlertsService.js'
 import { systemSettingsRepository } from '../repositories/systemSettingsRepository.js'
 import { purchaseOrdersRepository, purchaseDocumentsRepository } from '../repositories/purchaseOrdersRepository.js'
 import { suppliersRepository } from '../repositories/suppliersRepository.js'
@@ -140,33 +141,32 @@ export async function createCatalogMaterialWithImageService({ storagePath = null
   return data
 }
 
-export async function savePurchaseOrdersFromModalService({ orderId = null, payloads = [] }) {
+export async function savePurchaseOrdersFromModalService({ orderId = null, payloads = [], ships = [] }) {
+  let savedOrders = []
   if (orderId) {
     const { data, error } = await purchaseOrdersRepository.updateById(orderId, payloads[0])
     if (error) throw new Error(error)
     await auditService.logRowAction({
-      action: 'UPDATE',
-      entityType: 'purchase_orders',
-      entityId: orderId,
-      entityName: payloads[0].material_name_raw,
-      sheetName: 'Compras · Pedidos',
-      moduleRoute: '/compras',
-      details: { updatedOrder: payloads[0] },
+      action: 'UPDATE', entityType: 'purchase_orders', entityId: orderId, entityName: payloads[0].material_name_raw,
+      sheetName: 'Compras · Pedidos', moduleRoute: '/compras', details: { updatedOrder: payloads[0] },
     })
-    return [data]
+    savedOrders = data ? [data] : []
+  } else {
+    const { data, error } = await purchaseOrdersRepository.insertMany(payloads)
+    if (error) throw new Error(error)
+    for (const inserted of (data || [])) {
+      await auditService.logRowAction({
+        action: 'CREATE', entityType: 'purchase_orders', entityId: inserted.id, entityName: inserted.material_name_raw,
+        sheetName: 'Compras · Pedidos', moduleRoute: '/compras', details: { newOrder: inserted },
+      })
+    }
+    savedOrders = data || []
   }
-  const { data, error } = await purchaseOrdersRepository.insertMany(payloads)
-  if (error) throw new Error(error)
-  for (const inserted of (data || [])) {
-    await auditService.logRowAction({
-      action: 'CREATE',
-      entityType: 'purchase_orders',
-      entityId: inserted.id,
-      entityName: inserted.material_name_raw,
-      sheetName: 'Compras · Pedidos',
-      moduleRoute: '/compras',
-      details: { newOrder: inserted },
-    })
+
+  try {
+    await emitComprasOrderGovernanceAlertsService({ orders: savedOrders, ships })
+  } catch (alErr) {
+    console.warn('[comprasOcrSettingsService] Alerta de gobernanza pendiente:', alErr?.message || alErr)
   }
-  return data || []
+  return savedOrders
 }
