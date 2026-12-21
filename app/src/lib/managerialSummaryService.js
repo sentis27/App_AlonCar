@@ -41,6 +41,7 @@ import {
 import { isInvalidEventOrObjectScalar, logBatchPaste, logCellChange, logRowAction } from './auditService.js'
 import { isMergedWorkOrder, isEliminatedWorkOrder } from './workOrderUnificationEngine.js'
 import { formatWorkOrderTooltipCanonical } from './workOrdersConstants.js'
+import { deriveEffectiveOtStatus, isBilledWorkOrder } from './workOrderEffectiveStatus.js'
 import {
   ADHOC_METRICS_SETTINGS_KEY,
   ALFA_RATES_SETTINGS_KEY,
@@ -849,9 +850,22 @@ export function computeShipManagerialSummary({
   const ship = ships.find((s) => s.id === shipId) || null
   const allShipWos = workOrders.filter((w) => w.ship_id === shipId && !isMergedWorkOrder(w))
 
+  const itemsByWoPre = new Map()
+  workItems.forEach((wi) => {
+    if (!itemsByWoPre.has(wi.work_order_id)) itemsByWoPre.set(wi.work_order_id, [])
+    itemsByWoPre.get(wi.work_order_id).push(wi)
+  })
+  // Costos activos del barco: las OTs `Facturado` salen del scope `activas` (quedan en `historico` / `mixto`).
+  const billedWoIds = new Set(
+    scope === 'activas'
+      ? allShipWos.filter((w) => isBilledWorkOrder(w, itemsByWoPre.get(w.id) || [])).map((w) => w.id)
+      : []
+  )
+
   const passesCommonFilter = (row) => {
     if (row.shipId !== shipId) return false
     if (yearFilter !== 'TODOS' && row.year && row.year !== String(yearFilter)) return false
+    if (row.workOrderId && billedWoIds.has(row.workOrderId)) return false
     const wo = row.workOrderId ? allShipWos.find((w) => w.id === row.workOrderId) : null
     return matchesScopeFilter(ship, wo, scope)
   }
@@ -919,7 +933,7 @@ export function computeShipManagerialSummary({
     wiByWo.get(wi.work_order_id).push(wi)
   })
 
-  const filteredWos = allShipWos.filter((w) => matchesScopeFilter(ship, w, scope))
+  const filteredWos = allShipWos.filter((w) => matchesScopeFilter(ship, w, scope) && !billedWoIds.has(w.id))
   const otRows = filteredWos
     .map((wo) => {
       const mats = shipMats.filter((r) => r.workOrderId === wo.id)
@@ -945,7 +959,7 @@ export function computeShipManagerialSummary({
         otLabel: formatOtAnalysisLabel({ id: wo.id, otNumber: otNum, title: otTitle, description: otDesc }),
         description: otDesc,
         workType: wo.work_type || 'HORA',
-        status: wo.status || 'En Progreso',
+        status: deriveEffectiveOtStatus(wo, woItems),
         ...extractWoBillingMeta(wo, woItems),
         unvaluedByOt,
         ...bucket,

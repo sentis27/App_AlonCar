@@ -54,7 +54,8 @@ export async function saveShipService({ ship, isCustomVesselType, customVesselTy
     manga_mts: ship.manga_mts ? parseFloat(ship.manga_mts) : null,
     puntal_mts: ship.puntal_mts ? parseFloat(ship.puntal_mts) : null,
     superficie_casco_m2: ship.superficie_casco_m2 ? parseFloat(ship.superficie_casco_m2) : null,
-    current_location: cleanLocation(ship.current_location),
+    // Buque existente: la locación solo cambia vía Movimientos de Estadía (preserva días históricos).
+    ...(ship.id ? {} : { current_location: cleanLocation(ship.current_location) }),
     notes: ship.notes || null,
     technical_specs: ship.technical_specs || {},
     info_request_status: ship.info_request_status || 'completo',

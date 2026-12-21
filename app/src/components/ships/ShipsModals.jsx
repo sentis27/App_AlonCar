@@ -593,7 +593,8 @@ export function ShipFormModal({
   setModalShip,
   owners = [],
   submitting,
-  handleSaveShip
+  handleSaveShip,
+  onOpenMovementModal
 }) {
   if (!modalShip.isOpen || !modalShip.ship) return null
 
@@ -652,9 +653,23 @@ export function ShipFormModal({
           </div>
           <div>
             <label className="text-[11px] font-semibold text-slate-400 block mb-1">Locación Actual</label>
-            <select value={cleanLocation(modalShip.ship.current_location)} onChange={(e) => setModalShip({ ...modalShip, ship: { ...modalShip.ship, current_location: cleanLocation(e.target.value) } })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-bold">
-              {STANDARD_LOCATIONS.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
-            </select>
+            {modalShip.ship.id ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-cyan-300">{cleanLocation(modalShip.ship.current_location) || 'SIN LOCACIÓN'}</span>
+                {onOpenMovementModal && (
+                  <button
+                    type="button"
+                    onClick={() => { const shipId = modalShip.ship.id; setModalShip({ isOpen: false, ship: null, isCustomVesselType: false, customVesselTypeVal: '' }); onOpenMovementModal(shipId) }}
+                    title="Cambiar locación registrando un Movimiento de Estadía (preserva los días históricos)"
+                    className="px-2 py-1.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-600/60 text-[10px] font-black text-cyan-200 cursor-pointer"
+                  >⚓ Mover (Estadía)</button>
+                )}
+              </div>
+            ) : (
+              <select value={cleanLocation(modalShip.ship.current_location)} onChange={(e) => setModalShip({ ...modalShip, ship: { ...modalShip.ship, current_location: cleanLocation(e.target.value) } })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-bold">
+                {STANDARD_LOCATIONS.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
+              </select>
+            )}
           </div>
         </div>
       </CanonicalStepperStep>
@@ -1185,7 +1200,8 @@ export function ShipsModalsContainer({
   loadInitialData,
   handleOpenEditShip,
   handleOpenNewStay,
-  handleDismissOrphanAlert
+  handleDismissOrphanAlert,
+  onOpenMovementModal
 }) {
   const [submitting, setSubmitting] = useState(false)
   const [uploadingDoc, setUploadingDoc] = useState(false)
@@ -1377,6 +1393,7 @@ export function ShipsModalsContainer({
         owners={owners}
         submitting={submitting}
         handleSaveShip={handleSaveShip}
+        onOpenMovementModal={onOpenMovementModal}
       />
 
       <StayFormModal

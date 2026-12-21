@@ -647,6 +647,8 @@ export function toUnicodeStrikethrough(text = '') {
  */
 export const CLOSED_WORK_ITEM_STATUSES = [
   'Finalizado',
+  'Pendiente remito',
+  'Remito realizado/Pdte firma',
   'Facturado',
   'Finalizado costo final de obra',
   'Desestimado'
