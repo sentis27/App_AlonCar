@@ -5,6 +5,7 @@
 
 import { auditService } from './auditService.js'
 import { resolveConsumablesDiscountPct } from './workCostRules.js'
+import { formatWorkerName, sanitizeDni } from './personalWorkerFormatRules.js'
 
 export function parseConsumablesDiscountInput(rawValue) {
   if (rawValue === null || rawValue === undefined || rawValue === '' || typeof rawValue === 'boolean') return null
@@ -167,7 +168,7 @@ export function buildWorkerSavePayload(formData, {
   return {
     finalGroup,
     payload: {
-      name: formData.name.trim(),
+      name: formatWorkerName(formData.name, formData.admin_center),
       work_group: finalGroup,
       trade: formData.trade.trim().toUpperCase(),
       admin_center: formData.admin_center,
@@ -181,7 +182,7 @@ export function buildWorkerSavePayload(formData, {
       hourly_rate_usd: usd,
       category: formData.category,
       phone: formData.phone?.trim() || null,
-      dni: formData.dni?.trim() || null,
+      dni: sanitizeDni(formData.dni) || null,
       dni_not_required: Boolean(formData.dni_not_required),
       can_withdraw_materials: Boolean(formData.can_withdraw_materials),
       can_impute_hours: Boolean(formData.can_impute_hours),

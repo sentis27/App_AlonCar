@@ -4,6 +4,7 @@
  */
 import { logCellChange, logRowAction } from '../lib/auditService.js'
 import { getTodayArIso } from '../lib/dateTimeCanonical.js'
+import { sanitizeDni } from '../lib/personalWorkerFormatRules.js'
 import {
   evaluateNewWorkerTriggers,
   evaluateMonthTransitionUnionRateAlert,
@@ -107,7 +108,7 @@ export async function discardWorkerDniAlertService({ worker, actor = 'María Jos
 }
 
 export async function updateWorkerDniService({ worker, dni, actor = 'María José' }) {
-  const cleanDni = String(dni || '').trim()
+  const cleanDni = sanitizeDni(dni)
   if (!cleanDni) throw new Error('Ingresá un DNI válido.')
   const res = await workersRepository.updateById(worker.id, { dni: cleanDni, dni_not_required: false }, { select: '*' })
   if (res.error) throw new Error(res.error)
