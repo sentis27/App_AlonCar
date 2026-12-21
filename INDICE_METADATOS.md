@@ -1,7 +1,7 @@
 # Índice de Metadatos — App_AlonCar
 
 > **schema-version:** 1.1
-> **Última actualización:** 2026-12-18
+> **Última actualización:** 2026-12-21
 > **Propósito:** Tabla máquina para consumo exclusivo del Agente IA. Para navegación humana, usar `INDICE_CENTRAL.md`.
 
 ## Vocabularios Controlados
@@ -162,7 +162,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | mcp-server/package.json | codigo | ninguno | ignorar | fase-1 | activo | 2026-06-10 | mcp-server/index.js |
 | app/src/pages/ResumenGerencial.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | docs/02_producto/01_decisiones/DEC-022-resumen-gerencial-gs004-comparador-y-remito-alfa.md |
 | app/src/hooks/useResumenGerencialState.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | app/src/lib/managerialSummaryService.js |
-| app/src/lib/managerialSummaryService.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | app/src/lib/drydockCatalogConstants.js \| app/src/lib/workCostRules.js |
+| app/src/lib/managerialSummaryService.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-21 | app/src/lib/drydockCatalogConstants.js \| app/src/lib/workCostRules.js |
 | app/src/lib/drydockCatalogConstants.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | docs/03_negocio/tarifario_puesta_en_seco_alfa.md |
 | app/src/components/panol/MaterialAutocompleteInput.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | app/src/lib/allocationEngine.js \| app/src/lib/panolConstants.js |
 | app/src/components/panol/GasDeliveryInlinePanel.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | app/src/lib/panolConstants.js |
@@ -190,7 +190,6 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/archivo/plan_desarrollo_aloncar_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
 | docs/archivo/revision_planillas_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
 | docs/archivo/spec_tabla_de_tablas_v7_HISTORICO.md | registro | ignorar-en-auditoria | ignorar | transversal | archivado | 2026-12-09 | ninguno |
-| app/test-results/core-smokeCatalog-sgai-cor-3d85d-ores-JS-consola-ni-HTTP-400/error-context.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-12 | ninguno |
 | docs/02_producto/06_planes/PLAN-001_multilinea_canonico.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-13 | ninguno |
 | docs/02_producto/06_planes/PLAN-002_skl020_y_red_flags.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-14 | ninguno |
 | .agents/skills/transversal/systematic-debugging/SKILL.md | skill | ninguno | primera-vez | transversal | activo | 2026-12-14 | .agents/skills/SKILLS_REGISTRY.md |
@@ -205,3 +204,4 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/06_planes/PLAN-007_plano_isometrico_barcos.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-16 | ninguno |
 | docs/02_producto/06_planes/PLAN-010_asistente_guia_y_acciones_admin.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-18 | ninguno |
 | docs/02_producto/06_planes/PLAN-008_vista_limpia_gestor_procesos.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-16 | ninguno |
+| docs/02_producto/06_planes/PLAN-009_validacion_y_unificacion_main.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-21 | ninguno |
