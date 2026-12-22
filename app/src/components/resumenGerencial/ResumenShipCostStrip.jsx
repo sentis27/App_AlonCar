@@ -8,11 +8,11 @@ import ResumenEquipmentButtonsRow from './ResumenEquipmentButtonsRow'
 
 function buildShipCostDisplayRows({ shipName = '', totals = {}, hoverShip = null } = {}) {
   return [
-    { key: 'MATERIALES', label: '1. MATERIALES', value: totals.materialesUsd, sheet: 'materiales', kpi: 'MATERIALES', hoverMode: 'MATERIALES', hoverTitle: `Materiales Directos — ${shipName}`, hoverSubtitle: 'Agrupado por material y unidad · Orden A-Z', hoverData: hoverShip?.materiales, anchor: 'top', isPending: false },
-    { key: 'CONSUMIBLES', label: '2. MAT. CONSUMIBLES', value: totals.consumiblesObraUsd, sheet: 'materiales', kpi: 'CONSUMIBLES', hoverMode: 'MATERIALES', hoverTitle: `Materiales Consumibles — ${shipName}`, hoverSubtitle: 'Agrupado por material y unidad · Orden A-Z', hoverData: hoverShip?.consumibles, anchor: 'top', isPending: false },
-    { key: 'TERCEROS', label: '3. TERCEROS', value: totals.tercerosUsd, sheet: 'terceros', kpi: 'ALL', hoverMode: 'TERCEROS', hoverTitle: `Servicios de Terceros — ${shipName}`, hoverSubtitle: 'Agrupado por taller (mayor a menor · $0 al final)', hoverData: hoverShip?.terceros, anchor: 'top', isPending: false },
-    { key: 'HORAS_APROB', label: '4. HORAS APROBADAS', value: totals.horasUsd, sheet: 'horas', kpi: 'APPROVED', hoverMode: 'HORAS', hoverTitle: `Horas Aprobadas — ${shipName}`, hoverSubtitle: 'Agrupado por contratista / ASTILLERO.RUBRO (físicas)', hoverData: hoverShip?.horasAprobadas, anchor: 'top', isPending: false },
-    { key: 'HORAS_PEND_R', label: '5. HORAS PEND. ("R")', value: totals.horasPendAprobarUsd, sheet: 'horas', kpi: 'PENDING_R', hoverMode: 'HORAS', hoverTitle: `Horas Pendientes ("R") — ${shipName}`, hoverSubtitle: 'Agrupado por contratista / ASTILLERO.RUBRO (físicas)', hoverData: hoverShip?.horasPendR, anchor: 'bottom', isPending: true }
+    { key: 'MATERIALES', label: '1. MATERIALES', value: totals.materialesUsd, sheet: 'materiales', kpi: 'MATERIALES', hoverMode: 'MATERIALES', hoverTitle: `Materiales Directos — ${shipName}`, hoverSubtitle: 'Ordenado por mayor costo US$', hoverData: hoverShip?.materiales, anchor: 'top', isPending: false },
+    { key: 'CONSUMIBLES', label: '2. MAT. CONSUMIBLES', value: totals.consumiblesObraUsd, sheet: 'materiales', kpi: 'CONSUMIBLES', hoverMode: 'MATERIALES', hoverTitle: `Materiales Consumibles — ${shipName}`, hoverSubtitle: 'Ordenado por mayor costo US$', hoverData: hoverShip?.consumibles, anchor: 'top', isPending: false },
+    { key: 'TERCEROS', label: '3. TERCEROS', value: totals.tercerosUsd, sheet: 'terceros', kpi: 'ALL', hoverMode: 'TERCEROS', hoverTitle: `Servicios de Terceros — ${shipName}`, hoverSubtitle: 'Agrupado por rubro (mayor a menor · $0 al final)', hoverData: hoverShip?.terceros, anchor: 'top', isPending: false },
+    { key: 'HORAS_APROB', label: '4. HORAS APROBADAS', value: totals.horasUsd, sheet: 'horas', kpi: 'APPROVED', hoverMode: 'HORAS', hoverTitle: `Horas Aprobadas — ${shipName}`, hoverSubtitle: 'Costo en US$ por rubro (6 rubros)', hoverData: hoverShip?.horasAprobadas, anchor: 'top', isPending: false },
+    { key: 'HORAS_PEND_R', label: '5. HORAS PEND. ("R")', value: totals.horasPendAprobarUsd, sheet: 'horas', kpi: 'PENDING_R', hoverMode: 'HORAS', hoverTitle: `Horas Pendientes ("R") — ${shipName}`, hoverSubtitle: 'Costo en US$ por rubro (6 rubros)', hoverData: hoverShip?.horasPendR, anchor: 'bottom', isPending: true }
   ]
 }
 
@@ -90,6 +90,7 @@ export default function ResumenShipCostStrip({
                           title={row.hoverTitle}
                           subtitle={row.hoverSubtitle}
                           summaryData={row.hoverData}
+                          onOpenSheet={() => onOpenCostSheet?.(row.sheet, 'GENERAL', row.kpi)}
                         />
                       </div>
                     )}

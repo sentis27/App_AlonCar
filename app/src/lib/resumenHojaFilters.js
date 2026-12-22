@@ -1,20 +1,23 @@
 /**
  * resumenHojaFilters.js
- * Motores puros de KPIs y filtrado para las 3 Hojas Solo Lectura de Resumen Gerencial (GS-004).
+ * Motores puros de KPIs (Pareto y métricas de negocio) y filtrado para las 3 Hojas Solo Lectura (GS-004).
  */
 
 import { matchesUniversalSearch } from './searchEngine.js'
-import { formatUsd, formatKg } from './drydockCatalogConstants.js'
+import { formatUsd } from './drydockCatalogConstants.js'
 import { matchesMaterialQuickType } from './filterThemeConstants.js'
 import { compareIsoDatesDesc } from './dateTimeCanonical.js'
 import { getModuleFilterConfig } from './moduleFilterConfigs.js'
-import { normalizeText } from './tradesCatalog.js'
+import { canonicalizeRubroLabel, normalizeText } from './tradesCatalog.js'
+export { computeMaterialesKpis } from './resumenMaterialMetrics.js'
 
 export const EQUIPMENT_KPI_LABELS = {
   GRUA_GRANDE: 'Grúa Grande',
   GRUA_CHICA: 'Grúa Chica',
   PALA: 'Pala'
 }
+
+const PARETO_THEMES = ['blue', 'cyan', 'emerald', 'purple', 'amber']
 
 export function resolveHorasShortcutBadge(kpiFilter = 'ALL') {
   const equip = EQUIPMENT_KPI_LABELS[kpiFilter]
@@ -23,93 +26,80 @@ export function resolveHorasShortcutBadge(kpiFilter = 'ALL') {
   return null
 }
 
-const RUBRO_KPI_PREDICATES = {
-  RUBRO_CALDERERIA: (norm) => norm.includes('CALDER'),
-  RUBRO_RASCHINAJE: (norm) => norm.includes('RASCHIN'),
-  RUBRO_MECANICA: (norm) => norm.includes('MECAN'),
-  RUBRO_TORNERIA: (norm) => norm.includes('TORN'),
-  RUBRO_PINTURA: (norm) => norm.includes('PINT'),
-  RUBRO_ELECTRICIDAD: (norm) => norm.includes('ELECTRIC')
-}
-
-const HORAS_RUBRO_KPIS = [
-  { id: 'RUBRO_CALDERERIA', label: 'Calderería', colorTheme: 'blue' },
-  { id: 'RUBRO_RASCHINAJE', label: 'Raschinaje', colorTheme: 'cyan' },
-  { id: 'RUBRO_MECANICA', label: 'Mecánica', colorTheme: 'emerald' }
-]
-
-const TERCEROS_RUBRO_KPIS = [
-  { id: 'RUBRO_TORNERIA', label: 'Tornería', colorTheme: 'blue' },
-  { id: 'RUBRO_PINTURA', label: 'Pintura', colorTheme: 'cyan' },
-  { id: 'RUBRO_ELECTRICIDAD', label: 'Electricidad', colorTheme: 'purple' }
-]
-
 /**
- * Compara el rubro normalizado de una fila contra una tarjeta KPI de rubro (`RUBRO_*`).
+ * Compara el rubro normalizado de una fila contra una tarjeta KPI Pareto (`RUBRO_DYN::*`).
  */
 export function matchesResumenRubroKpi(rubroValue = '', kpiId = '') {
-  const predicate = RUBRO_KPI_PREDICATES[kpiId]
-  if (!predicate) return false
-  const norm = normalizeText(rubroValue)
-  return Boolean(norm && predicate(norm))
+  if (!String(kpiId || '').startsWith('RUBRO_DYN::')) return false
+  const target = kpiId.slice('RUBRO_DYN::'.length)
+  const norm = normalizeText(canonicalizeRubroLabel(rubroValue || 'General'))
+  return Boolean(norm && norm === target)
 }
 
-function buildRubroKpiCards(rows, definitions, mapMetrics) {
-  return definitions.map(({ id, label, colorTheme }) => {
-    const matched = rows.filter((r) => matchesResumenRubroKpi(r.rubro, id))
-    return { id, label, colorTheme, ...mapMetrics(matched) }
-  })
+function buildParetoRubroKpis(rows, valueSelector, mapMetrics, { threshold = 0.8, maxCards = 5 } = {}) {
+  const groups = new Map()
+  let grandTotal = 0
+
+  for (const r of rows) {
+    const label = canonicalizeRubroLabel(r.rubro || 'General')
+    const key = normalizeText(label) || 'GENERAL'
+    const val = Number(valueSelector(r)) || 0
+    if (!groups.has(key)) groups.set(key, { key, label, totalVal: 0, rows: [] })
+    const g = groups.get(key)
+    g.totalVal += val
+    g.rows.push(r)
+    grandTotal += val
+  }
+
+  const sorted = Array.from(groups.values()).sort(
+    (a, b) => (b.totalVal - a.totalVal) || (b.rows.length - a.rows.length) || a.label.localeCompare(b.label, 'es')
+  )
+
+  const selected = []
+  let accum = 0
+  for (const g of sorted) {
+    if (selected.length >= maxCards) break
+    selected.push(g)
+    accum += g.totalVal
+    if (grandTotal > 0 && accum / grandTotal >= threshold) break
+  }
+
+  return selected.map((g, idx) => ({
+    id: `RUBRO_DYN::${g.key}`,
+    label: g.label,
+    colorTheme: PARETO_THEMES[idx % PARETO_THEMES.length],
+    ...mapMetrics(g.rows)
+  }))
 }
 
-/**
- * Comparador canónico por Orden de Trabajo (OT) para las 3 Hojas Solo Lectura (Zona 5):
- * 1. Filas con OT asignada primero; filas Sin OT al final.
- * 2. Orden natural por número de OT (`OT-1`, `OT-2`, ..., `OT-9`, `OT-10`).
- * 3. Agrupación continua por título / ID de OT.
- * 4. Desempate por fecha ISO real descendente (`FL-024`) e ID determinístico.
- */
 export function compareResumenRowsByWorkOrder(a = {}, b = {}) {
   const aHasOt = Boolean(a?.workOrderId)
   const bHasOt = Boolean(b?.workOrderId)
   if (aHasOt !== bHasOt) return aHasOt ? -1 : 1
 
   if (aHasOt && bHasOt) {
-    const aNum = String(a?.otNumber || '').trim()
-    const bNum = String(b?.otNumber || '').trim()
-    const numCmp = aNum.localeCompare(bNum, 'es', { numeric: true, sensitivity: 'base' })
+    const numCmp = String(a?.otNumber || '').trim().localeCompare(String(b?.otNumber || '').trim(), 'es', { numeric: true, sensitivity: 'base' })
     if (numCmp !== 0) return numCmp
-
     const titleCmp = String(a?.otTitle || '').localeCompare(String(b?.otTitle || ''), 'es', { sensitivity: 'base' })
     if (titleCmp !== 0) return titleCmp
-
     const idCmp = String(a?.workOrderId || '').localeCompare(String(b?.workOrderId || ''))
     if (idCmp !== 0) return idCmp
   }
 
   const dateCmp = compareIsoDatesDesc(a?.date, b?.date)
-  if (dateCmp !== 0) return dateCmp
-
-  return String(a?.id || '').localeCompare(String(b?.id || ''))
+  return dateCmp !== 0 ? dateCmp : String(a?.id || '').localeCompare(String(b?.id || ''))
 }
 
-/**
- * Resuelve los filtros limpios de lanzamiento cuando el usuario hace clic en un
- * botón-atajo del Resumen principal (`mode === 'SUMMARY_SHORTCUT'`).
- */
 export function buildCleanSheetShortcutFilters(moduleKey, kpi = 'ALL') {
   const { defaults = {} } = getModuleFilterConfig(moduleKey)
-  return {
-    ...defaults,
-    kpiFilter: kpi || 'ALL'
-  }
+  return { ...defaults, kpiFilter: kpi || 'ALL' }
 }
 
 export function scopeResumenRows(rows = [], { shipId = null, costScope = 'GENERAL', activeOtId = null } = {}) {
   return rows.filter((r) => {
     if (shipId && r.shipId !== shipId) return false
     if (costScope === 'OT' && activeOtId) {
-      if (activeOtId === 'SIN_OT') return !r.workOrderId
-      return r.workOrderId === activeOtId
+      return activeOtId === 'SIN_OT' ? !r.workOrderId : r.workOrderId === activeOtId
     }
     return true
   })
@@ -130,29 +120,6 @@ function matchesOtFilter(row, costScope, otFilter) {
   return String(row.workOrderId || '') === String(otFilter)
 }
 
-export function computeMaterialesKpis(scopedBaseRows = []) {
-  const matsDirect = scopedBaseRows.filter((r) => r.category === 'MATERIALES')
-  const directPurchases = scopedBaseRows.filter((r) => r.sourceType === 'COMPRA_DIRECTA')
-  const consumables = scopedBaseRows.filter((r) => r.category === 'CONSUMIBLES')
-  const eppRef = scopedBaseRows.filter((r) => r.isSafetyReference)
-  const withKg = scopedBaseRows.filter((r) => Number(r.weightKg) > 0)
-  const missingOt = scopedBaseRows.filter((r) => r.hasMissingOt)
-  const zeroPrice = scopedBaseRows.filter((r) => r.hasZeroPrice && !r.isDeletionRequested)
-
-  const sumUsd = (arr, key = 'shipDirectUsd') => arr.reduce((acc, item) => acc + (Number(item[key]) || 0), 0)
-  const sumKg = withKg.reduce((acc, item) => acc + (Number(item.weightKg) || 0), 0)
-
-  return [
-    { id: 'MATERIALES', label: 'Materiales de Obra', count: formatUsd(sumUsd(matsDirect), 0), subtext: `${matsDirect.length} movs. cargados`, colorTheme: 'blue' },
-    { id: 'COMPRA_DIRECTA', label: 'Compras Directas', count: formatUsd(sumUsd(directPurchases), 0), subtext: `${directPurchases.length} OC directas`, colorTheme: 'fuchsia' },
-    { id: 'CONSUMIBLES', label: 'Consumibles Obra', count: formatUsd(sumUsd(consumables), 0), subtext: `${consumables.length} consumibles imputados`, colorTheme: 'cyan' },
-    { id: 'EPP_REF', label: 'Elem. Seguridad (Ref.)', count: formatUsd(sumUsd(eppRef, 'referenceUsd'), 0), subtext: `${eppRef.length} retiros EPP · No suman`, colorTheme: 'amber' },
-    { id: 'PESO_KG', label: 'Peso Total Instalado', count: formatKg(sumKg, 1), subtext: `${withKg.length} ítems con pesaje`, colorTheme: 'purple' },
-    { id: 'SIN_OT', label: 'Sin Cargar OT', count: missingOt.length, subtext: 'Movimientos sin OT vinculada', colorTheme: 'rose' },
-    { id: 'PRECIO_0', label: 'Precio US$ = $0', count: zeroPrice.length, subtext: 'Alertas sin valorización', colorTheme: 'pink' }
-  ]
-}
-
 export function filterResumenMaterialRows(scopedBaseRows = [], filters = {}) {
   const {
     kpiFilter = 'ALL', costScope = 'GENERAL', otFilter = 'ALL', contractorFilter = 'ALL',
@@ -161,9 +128,8 @@ export function filterResumenMaterialRows(scopedBaseRows = [], filters = {}) {
   return scopedBaseRows.filter((row) => {
     if (kpiFilter === 'MATERIALES' && row.category !== 'MATERIALES') return false
     if (kpiFilter === 'COMPRA_DIRECTA' && row.sourceType !== 'COMPRA_DIRECTA') return false
-    if (kpiFilter === 'CONSUMIBLES' && row.category !== 'CONSUMIBLES') return false
-    if (kpiFilter === 'EPP_REF' && !row.isSafetyReference) return false
-    if (kpiFilter === 'PESO_KG' && Number(row.weightKg) <= 0) return false
+    if ((kpiFilter === 'CONSUMIBLES' || kpiFilter === 'CONSUMIBLES_HH') && row.category !== 'CONSUMIBLES') return false
+    if ((kpiFilter === 'PESO_KG' || kpiFilter === 'KG_HH') && Number(row.weightKg) <= 0) return false
     if (kpiFilter === 'SIN_OT' && !row.hasMissingOt) return false
     if (kpiFilter === 'PRECIO_0' && (!row.hasZeroPrice || row.isDeletionRequested)) return false
     if (!matchesOtFilter(row, costScope, otFilter)) return false
@@ -188,7 +154,7 @@ export function computeHorasKpis(scopedBaseRows = []) {
   const sumCost = (arr, field = 'costUsd') => arr.reduce((acc, r) => acc + (r[field] || 0), 0)
 
   return [
-    ...buildRubroKpiCards(validRows, HORAS_RUBRO_KPIS, (rows) => ({
+    ...buildParetoRubroKpis(validRows, (r) => r.hoursPhysical || 0, (rows) => ({
       count: `${sumHrs(rows).toFixed(1)} hs`,
       subtext: `${formatUsd(sumCost(rows, 'costUsd'), 0)} · ${rows.length} partes`
     })),
@@ -222,7 +188,7 @@ export function computeTercerosKpis(scopedBaseRows = []) {
   const sumUsd = (arr) => arr.reduce((acc, item) => acc + (item.amountUsd || 0), 0)
 
   return [
-    ...buildRubroKpiCards(scopedBaseRows, TERCEROS_RUBRO_KPIS, (rows) => ({
+    ...buildParetoRubroKpis(scopedBaseRows, (r) => r.amountUsd || 0, (rows) => ({
       count: formatUsd(sumUsd(rows), 0),
       subtext: `${rows.length} comprobantes`
     })),

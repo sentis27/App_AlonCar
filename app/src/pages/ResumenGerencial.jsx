@@ -155,6 +155,7 @@ export default function ResumenGerencial() {
               costScope={costSheetScope}
               launchIntent={costSheetLaunch}
               materialRows={state.shipSummary?.scopedMaterialRows ?? state.materialRows}
+              laborRows={state.shipSummary?.scopedLaborRows ?? state.laborRows}
               onSelectSheet={(nextSheet) => {
                 setCostSheetLaunch({ mode: 'TAB_SWITCH', kpi: null, seq: 0 })
                 setActiveCostSheet(nextSheet)

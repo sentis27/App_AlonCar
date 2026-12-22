@@ -86,7 +86,7 @@ export default function CostHoverMaterialsSection({ summaryData = null }) {
             }`}
           >
             <List className="w-3 h-3" />
-            A-Z
+            Mayor $
           </button>
           <button
             type="button"

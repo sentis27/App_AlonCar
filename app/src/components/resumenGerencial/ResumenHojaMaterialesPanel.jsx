@@ -23,20 +23,9 @@ import { exportPlateCutsReport } from '../../lib/plateCutsExport'
 import { formatFormulaNumericDisplay } from '../../lib/formulaEngine'
 import { matchesMaterialQuickType } from '../../lib/filterThemeConstants'
 import { Scissors } from 'lucide-react'
+import { computeMaterialBusinessMetrics, MATERIALES_SELECTION_COLUMNS } from '../../lib/resumenMaterialMetrics'
+import MaterialTallerAmbiguityBanner from './MaterialTallerAmbiguityBanner'
 import CanonicalOtBadge from '../canonical/CanonicalOtBadge'
-
-const MATERIALES_SELECTION_COLUMNS = [
-  { key: 'date', label: 'Fecha', isNumeric: false, getValue: (r) => formatDateAr(r.date, { fallback: '' }) },
-  { key: 'sourceLabel', label: 'Origen', isNumeric: false, getValue: (r) => (r.sourceType === 'COMPRA_DIRECTA' ? 'OC DIRECTA' : 'PAÑOL') },
-  { key: 'otLabel', label: 'O.T', isNumeric: false, getValue: (r) => r.otLabel || r.otNumber || '' },
-  { key: 'workerName', label: 'Solicitante', isNumeric: false, getValue: (r) => r.workerName || '' },
-  { key: 'materialName', label: 'Material / Insumo', isNumeric: false, getValue: (r) => r.materialName || '' },
-  { key: 'qty', label: 'Cant.', isNumeric: true, formatType: 'number', getValue: (r) => Number(r.qty) || 0 },
-  { key: 'weightKg', label: 'KG', isNumeric: true, formatType: 'kg', getValue: (r) => (Number(r.weightKg) > 0 ? Number(r.weightKg) : null) },
-  { key: 'unitUsd', label: 'P.Unit US$', isNumeric: true, formatType: 'usd', getValue: (r) => Number(r.unitUsd) || 0 },
-  { key: 'shipDirectUsd', label: 'Total Obra US$', isNumeric: true, formatType: 'usd', getValue: (r) => Number(r.shipDirectUsd) || 0 },
-  { key: 'notes', label: 'Comp. / Notas', isNumeric: false, getValue: (r) => r.voucherNumber || r.notes || '' }
-]
 
 /**
  * Hoja Solo Lectura: MATERIALES (MATERIALES GENERAL / MATERIALES POR O.T).
@@ -50,6 +39,7 @@ export default function ResumenHojaMaterialesPanel({
   launchIntent = null,
   initialKpiFilter = 'ALL',
   materialRows = [],
+  laborRows = [],
   onSelectSheet,
   onChangeCostScope,
   onBackToSummary
@@ -110,15 +100,11 @@ export default function ResumenHojaMaterialesPanel({
   }, [shipId, otRows, otFilter])
 
   const otRowMap = useMemo(() => new Map(otRows.map((o) => [o.id, o])), [otRows])
-  const scopedBaseRows = useMemo(
-    () => scopeResumenRows(materialRows, { shipId, costScope, activeOtId }),
-    [materialRows, shipId, costScope, activeOtId]
-  )
-  const contractorOptions = useMemo(
-    () => extractUniqueSortedOptions(scopedBaseRows, (r) => r.contractorLabel || r.workerName),
-    [scopedBaseRows]
-  )
-  const kpiCards = useMemo(() => computeMaterialesKpis(scopedBaseRows), [scopedBaseRows])
+  const scopedBaseRows = useMemo(() => scopeResumenRows(materialRows, { shipId, costScope, activeOtId }), [materialRows, shipId, costScope, activeOtId])
+  const scopedLaborRows = useMemo(() => scopeResumenRows(laborRows, { shipId, costScope, activeOtId }), [laborRows, shipId, costScope, activeOtId])
+  const contractorOptions = useMemo(() => extractUniqueSortedOptions(scopedBaseRows, (r) => r.contractorLabel || r.workerName), [scopedBaseRows])
+  const kpiCards = useMemo(() => computeMaterialesKpis(scopedBaseRows, scopedLaborRows), [scopedBaseRows, scopedLaborRows])
+  const tallerAmbiguities = useMemo(() => computeMaterialBusinessMetrics(scopedBaseRows, scopedLaborRows).ambiguousTallerOts, [scopedBaseRows, scopedLaborRows])
   const filteredRows = useMemo(
     () => filterResumenMaterialRows(scopedBaseRows, {
       kpiFilter, costScope, otFilter, contractorFilter, showMateriales, showConsumibles, materialQuick, onlyKgPositive, searchQuery
@@ -187,13 +173,19 @@ export default function ResumenHojaMaterialesPanel({
       {/* ZONA 2: RADAR DE KPIS */}
       <div className="alon-zone-kpis p-3 bg-slate-900/70">
         <KpiRadar
-          title="📊 RADAR DE MATERIALES, CONSUMIBLES Y EPP (SOLO LECTURA)"
+          title="📊 RADAR DE MATERIALES Y CONSUMIBLES (SOLO LECTURA)"
           subtitle="Clic en cualquier tarjeta para acotar la planilla"
           cards={kpiCards}
           activeFilterId={kpiFilter === 'ALL' ? null : kpiFilter}
           onCardClick={(id) => setKpiFilter((prev) => (prev === id ? 'ALL' : id))}
         />
       </div>
+
+      <MaterialTallerAmbiguityBanner
+        ambiguities={tallerAmbiguities}
+        costScope={costScope}
+        onFilterOt={(woId) => setOtFilter(woId)}
+      />
 
       {/* ZONA 3: CRAWLER SEARCH COMPACTO + FILTROS RÁPIDOS + LIMPIAR EN ESQUINA */}
       <ResumenHojaMaterialesToolbar
@@ -367,8 +359,11 @@ export default function ResumenHojaMaterialesPanel({
                       <td {...cpUnit.domProps} className={`px-2.5 py-1.5 text-right tabular-nums text-slate-300 ${cpUnit.className}`}>
                         {formatUsd(r.unitUsd)}
                       </td>
-                      <td {...cpTotal.domProps} className={`px-2.5 py-1.5 text-right tabular-nums font-bold text-emerald-300 ${cpTotal.className}`}>
-                        {formatUsd(r.shipDirectUsd)}
+                      <td {...cpTotal.domProps} className={`px-2.5 py-1.5 text-right tabular-nums font-bold text-emerald-300 ${cpTotal.className}`} title={r.deductUsd > 0 ? `100%: ${formatUsd(r.totalUsdRaw)} · Obra: ${formatUsd(r.shipDirectUsd)} · Desc. Contr.: ${formatUsd(r.deductUsd)}` : undefined}>
+                        <div>{formatUsd(r.shipDirectUsd)}</div>
+                        {r.deductUsd > 0 && r.totalUsdRaw > 0 && (
+                          <div className="text-[10px] font-bold text-amber-300 whitespace-nowrap">-{Math.round((r.deductUsd / r.totalUsdRaw) * 100)}% desc. contr.</div>
+                        )}
                       </td>
                       <td {...cpNotes.domProps} className={`px-2.5 py-1.5 text-slate-400 max-w-[180px] ${cpNotes.className}`}>
                         <CanonicalMultilineCellPreview text={notesText} emptyLabel="—" searchQuery={searchQuery} label="Comp. / Notas" />

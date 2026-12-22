@@ -97,6 +97,7 @@ export default function ResumenEquipmentButtonsRow({
                   title={btn.hoverTitle}
                   subtitle="Cada línea cargada · cantidad y observaciones"
                   summaryData={btn.hoverData}
+                  onOpenSheet={() => onOpenCostSheet?.('horas', scope, btn.key)}
                 />
               </div>
             )}

@@ -1,11 +1,12 @@
 /**
  * resumenCostHoverHelpers.js
- * Funciones puras (sin dependencias de React ni Supabase) para generar los resúmenes
- * emergentes al hover en Resumen Gerencial (GS-004):
- * - Horas físicas reales agrupadas por contratista / ASTILLERO.<RUBRO> y modalidad (PRC, HH, CTRL).
- * - Materiales y Consumibles agrupados por material + unidad, ordenados A-Z y con agrupación colapsable por Rubro.
- * - Terceros agrupados por taller, ordenados de mayor a menor costo y con los sin valor ($0) al final.
+ * Funciones puras para generar los resúmenes emergentes al hover en Resumen Gerencial (GS-004):
+ * - Horas: 6 rubros fijos (Calderería, Raschinaje, Mecánica, Electricidad, Maniobra, Pintura) en US$.
+ * - Materiales y Consumibles: ordenados por mayor costo US$ descendente + agrupación por Rubro.
+ * - Terceros: agrupados por Rubro de mayor a menor costo US$ ($0 al final).
  */
+
+import { canonicalizeRubroLabel, normalizeText } from './tradesCatalog.js'
 
 function normKey(v) {
   return String(v || '').trim().toUpperCase()
@@ -16,33 +17,24 @@ function round2(n) {
 }
 
 const COMPACT_UNIT_MAP = {
-  M2: 'm2',
-  'M²': 'm2',
-  ML: 'ml',
-  KG: 'kg',
-  KGS: 'kg',
-  KILO: 'kg',
-  KILOS: 'kg',
-  LT: 'lt',
-  LTS: 'lt',
-  LITRO: 'lt',
-  LITROS: 'lt',
-  MT: 'm',
-  MTS: 'm',
-  METRO: 'm',
-  METROS: 'm',
-  M: 'm',
-  UN: 'un',
-  'UN.': 'un',
-  UNIDAD: 'un',
-  UNIDADES: 'un'
+  M2: 'm2', 'M²': 'm2', ML: 'ml', KG: 'kg', KGS: 'kg', KILO: 'kg', KILOS: 'kg',
+  LT: 'lt', LTS: 'lt', LITRO: 'lt', LITROS: 'lt', MT: 'm', MTS: 'm', METRO: 'm', METROS: 'm', M: 'm',
+  UN: 'un', 'UN.': 'un', UNIDAD: 'un', UNIDADES: 'un'
 }
+
+export const HOURS_HOVER_RUBROS = [
+  { key: 'CALDERERIA', label: 'Calderería', match: (n) => n.includes('CALDER') },
+  { key: 'RASCHINAJE', label: 'Raschinaje', match: (n) => n.includes('RASCHIN') },
+  { key: 'MECANICA', label: 'Mecánica', match: (n) => n.includes('MECAN') },
+  { key: 'ELECTRICIDAD', label: 'Electricidad', match: (n) => n.includes('ELECTRIC') },
+  { key: 'MANIOBRA', label: 'Maniobra', match: (n) => n.includes('MANIOBR') || n.includes('VARAD') },
+  { key: 'PINTURA', label: 'Pintura', match: (n) => n.includes('PINT') }
+]
 
 export function formatCompactUnit(unitMeasure = 'un') {
   const raw = String(unitMeasure || '').trim()
   if (!raw) return 'un'
-  const mapped = COMPACT_UNIT_MAP[raw.toUpperCase()]
-  return mapped || raw.toLowerCase()
+  return COMPACT_UNIT_MAP[raw.toUpperCase()] || raw.toLowerCase()
 }
 
 export function formatQtyWithUnit(qty, unitMeasure) {
@@ -52,8 +44,7 @@ export function formatQtyWithUnit(qty, unitMeasure) {
     maximumFractionDigits: 2
   })
   const unit = formatCompactUnit(unitMeasure)
-  const attachTight = ['m2', 'ml', 'kg', 'lt', 'm'].includes(unit)
-  return attachTight ? `${qtyStr}${unit}` : `${qtyStr} ${unit}`
+  return ['m2', 'ml', 'kg', 'lt', 'm'].includes(unit) ? `${qtyStr}${unit}` : `${qtyStr} ${unit}`
 }
 
 export function mapWorkTypeToHoverCode(workTypeRaw) {
@@ -64,76 +55,47 @@ export function mapWorkTypeToHoverCode(workTypeRaw) {
 }
 
 /**
- * Resume horas físicas reales para tooltip emergente de Horas Aprobadas, Pendientes ("R") u OT.
- * Regla: agrupa por contratista (o ASTILLERO.<RUBRO> si es propio) + modalidad (HH / PRC),
- * excluyendo por completo la modalidad CONTROL y ordenando alfabéticamente por actor/contratista.
- * Incluye horas PRC como dato informativo ($0, porque su costo ingresa en Terceros).
+ * Resume costos en US$ por los 6 rubros fijos de Horas (Aprobadas, Pendientes "R" u OT).
  */
 export function buildHoursHoverSummary(laborRows = [], { filterMode = 'ALL' } = {}) {
-  const map = new Map()
+  const buckets = new Map(
+    HOURS_HOVER_RUBROS.map((r) => [r.key, { key: r.key, label: r.label, hours: 0, costUsd: 0 }])
+  )
   let totalHours = 0
   let totalCostUsd = 0
 
   for (const row of laborRows) {
     if (!row) continue
     if (row.isControl || normKey(row.workType) === 'CONTROL' || normKey(row.workTypeCode) === 'CTRL') continue
-    if (filterMode === 'APPROVED' && row.isPendingR) continue
-    if (filterMode === 'PENDING_R' && (!row.isPendingR || row.isPresupuesto)) continue
+    if (filterMode === 'APPROVED' && (row.isPendingR || row.isPresupuesto)) continue
+    if (filterMode === 'PENDING_R' && (!row.isPendingR || row.isCorrectedRR || row.isPresupuesto)) continue
 
     const hrs = Number(row.hoursPhysical) || 0
-    if (hrs <= 0) continue
-
-    const isAstillero = row.workerType === 'Astillero'
-    const rubroClean = normKey(row.rubro || 'GENERAL')
-    const actorLabel = isAstillero
-      ? `ASTILLERO.${rubroClean}`
-      : normKey(row.contractorGroup || row.workerName || 'CONTRATISTA')
-
-    const workTypeCode = row.workTypeCode || mapWorkTypeToHoverCode(row.workType)
-    const key = `${actorLabel}__${workTypeCode}`
     const rowCost =
       filterMode === 'APPROVED'
         ? Number(row.approvedUsd) || 0
         : filterMode === 'PENDING_R'
           ? Number(row.pendingRUsd) || 0
           : Number(row.costUsd) || 0
+    if (hrs <= 0 && rowCost <= 0) continue
 
-    if (!map.has(key)) {
-      map.set(key, {
-        key,
-        actorLabel,
-        workTypeCode,
-        isAstillero,
-        hours: 0,
-        costUsd: 0
-      })
+    const normRubro = normalizeText(row.rubro || '')
+    const def = HOURS_HOVER_RUBROS.find((r) => r.match(normRubro))
+    if (def) {
+      const bucket = buckets.get(def.key)
+      bucket.hours = round2(bucket.hours + hrs)
+      bucket.costUsd = round2(bucket.costUsd + rowCost)
     }
-
-    const bucket = map.get(key)
-    bucket.hours = round2(bucket.hours + hrs)
-    bucket.costUsd = round2(bucket.costUsd + rowCost)
     totalHours = round2(totalHours + hrs)
     totalCostUsd = round2(totalCostUsd + rowCost)
   }
 
-  const items = Array.from(map.values()).sort((a, b) => {
-    const cmpActor = a.actorLabel.localeCompare(b.actorLabel, 'es')
-    if (cmpActor !== 0) return cmpActor
-    return a.workTypeCode.localeCompare(b.workTypeCode, 'es')
-  })
-
-  return {
-    items,
-    totalHours,
-    totalCostUsd
-  }
+  const items = Array.from(buckets.values()).sort((a, b) => b.costUsd - a.costUsd)
+  return { items, totalHours, totalCostUsd }
 }
 
 /**
- * Resume Materiales o Consumibles para tooltip emergente:
- * - Agrupado por material + unidad, sumando cantidad y costo total USD.
- * - Ordenado A-Z por nombre de material.
- * - Genera además vista alternativa colapsable por Rubro (con ítems A-Z adentro).
+ * Resume Materiales o Consumibles ordenados de mayor a menor costo US$.
  */
 export function buildMaterialsHoverSummary(materialRows = [], { category = 'MATERIALES' } = {}) {
   const itemMap = new Map()
@@ -153,14 +115,8 @@ export function buildMaterialsHoverSummary(materialRows = [], { category = 'MATE
 
     if (!itemMap.has(key)) {
       itemMap.set(key, {
-        key,
-        materialName: rawName.toUpperCase(),
-        unitMeasure: compactUnit,
-        rubro,
-        qty: 0,
-        costUsd: 0,
-        weightKg: 0,
-        cuts: []
+        key, materialName: rawName.toUpperCase(), unitMeasure: compactUnit, rubro,
+        qty: 0, costUsd: 0, weightKg: 0, cuts: []
       })
     }
 
@@ -171,30 +127,20 @@ export function buildMaterialsHoverSummary(materialRows = [], { category = 'MATE
     if (row.cutDimensionsLabel || row.qtyFormula) {
       bucket.cuts.push({
         dimensionsLabel: row.cutDimensionsLabel || row.qtyFormula,
-        qty,
-        date: row.date || '',
-        notes: row.notes || ''
+        qty, date: row.date || '', notes: row.notes || ''
       })
     }
     totalUsd = round2(totalUsd + costUsd)
   }
 
   const items = Array.from(itemMap.values())
-    .map((item) => ({
-      ...item,
-      qtyUnitLabel: formatQtyWithUnit(item.qty, item.unitMeasure)
-    }))
-    .sort((a, b) => a.materialName.localeCompare(b.materialName, 'es'))
+    .map((item) => ({ ...item, qtyUnitLabel: formatQtyWithUnit(item.qty, item.unitMeasure) }))
+    .sort((a, b) => (b.costUsd - a.costUsd) || a.materialName.localeCompare(b.materialName, 'es'))
 
   const rubroMap = new Map()
   for (const item of items) {
     if (!rubroMap.has(item.rubro)) {
-      rubroMap.set(item.rubro, {
-        rubro: item.rubro,
-        totalUsd: 0,
-        itemsCount: 0,
-        items: []
-      })
+      rubroMap.set(item.rubro, { rubro: item.rubro, totalUsd: 0, itemsCount: 0, items: [] })
     }
     const rGroup = rubroMap.get(item.rubro)
     rGroup.items.push(item)
@@ -202,22 +148,15 @@ export function buildMaterialsHoverSummary(materialRows = [], { category = 'MATE
     rGroup.totalUsd = round2(rGroup.totalUsd + item.costUsd)
   }
 
-  const byRubro = Array.from(rubroMap.values()).sort((a, b) =>
-    a.rubro.localeCompare(b.rubro, 'es')
+  const byRubro = Array.from(rubroMap.values()).sort(
+    (a, b) => (b.totalUsd - a.totalUsd) || a.rubro.localeCompare(b.rubro, 'es')
   )
 
-  return {
-    items,
-    byRubro,
-    totalUsd,
-    totalItems: items.length
-  }
+  return { items, byRubro, totalUsd, totalItems: items.length }
 }
 
 /**
- * Resume Servicios de Terceros por taller/contratista:
- * - Ordena de mayor a menor según el costo total USD.
- * - Ubica los talleres sin valor ($0) siempre al final.
+ * Resume Servicios de Terceros agrupados por Rubro (mayor a menor US$, $0 al final).
  */
 export function buildThirdPartyHoverSummary(thirdPartyRows = []) {
   const map = new Map()
@@ -225,53 +164,33 @@ export function buildThirdPartyHoverSummary(thirdPartyRows = []) {
 
   for (const row of thirdPartyRows) {
     if (!row) continue
-    const contractorName = normKey(row.contractorName || 'CONTRATISTA')
+    const rubro = canonicalizeRubroLabel(row.rubro || 'General').toUpperCase()
     const usd = Number(row.amountUsd) || 0
 
-    if (!map.has(contractorName)) {
-      map.set(contractorName, {
-        contractorName,
-        totalUsd: 0,
-        count: 0,
-        zeroLinesCount: 0
-      })
+    if (!map.has(rubro)) {
+      map.set(rubro, { rubro, totalUsd: 0, count: 0, zeroLinesCount: 0 })
     }
 
-    const bucket = map.get(contractorName)
+    const bucket = map.get(rubro)
     bucket.totalUsd = round2(bucket.totalUsd + usd)
     bucket.count += 1
-    if (row.hasZeroCost || usd <= 0) {
-      bucket.zeroLinesCount += 1
-    }
+    if (row.hasZeroCost || usd <= 0) bucket.zeroLinesCount += 1
     totalUsd = round2(totalUsd + usd)
   }
 
   const items = Array.from(map.values())
-    .map((entry) => ({
-      ...entry,
-      isZeroCost: entry.totalUsd <= 0
-    }))
+    .map((entry) => ({ ...entry, isZeroCost: entry.totalUsd <= 0 }))
     .sort((a, b) => {
-      if (a.isZeroCost !== b.isZeroCost) {
-        return a.isZeroCost ? 1 : -1
-      }
-      if (!a.isZeroCost && b.totalUsd !== a.totalUsd) {
-        return b.totalUsd - a.totalUsd
-      }
-      return a.contractorName.localeCompare(b.contractorName, 'es')
+      if (a.isZeroCost !== b.isZeroCost) return a.isZeroCost ? 1 : -1
+      if (!a.isZeroCost && b.totalUsd !== a.totalUsd) return b.totalUsd - a.totalUsd
+      return a.rubro.localeCompare(b.rubro, 'es')
     })
 
-  const zeroCount = items.filter((i) => i.isZeroCost).length
-
-  return {
-    items,
-    totalUsd,
-    zeroCount
-  }
+  return { items, totalUsd, zeroCount: items.filter((i) => i.isZeroCost).length }
 }
 
 /**
- * Resume cada línea cargada de Grúa Grande o Grúa Chica (`[cantidad hs] [comentario / observaciones]`).
+ * Resume cada línea cargada de Grúa Grande o Grúa Chica.
  */
 export function buildEquipmentHoverSummary(laborRows = [], equipmentType = 'GRUA_GRANDE') {
   const rows = (laborRows || [])
@@ -291,9 +210,5 @@ export function buildEquipmentHoverSummary(laborRows = [], equipmentType = 'GRUA
     }
   })
 
-  return {
-    items,
-    totalHours,
-    totalCount: items.length
-  }
+  return { items, totalHours, totalCount: items.length }
 }

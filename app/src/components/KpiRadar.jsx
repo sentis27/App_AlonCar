@@ -97,7 +97,7 @@ export default function KpiRadar({
       </div>
 
       {/* Grid de Tarjetas de KPI */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
+      <div className={`grid gap-2 ${cards.length === 7 ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7' : 'grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8'}`}>
         {cards.map((card) => {
           const theme = KPI_COLOR_THEMES[card.colorTheme || 'blue'] || KPI_COLOR_THEMES.blue
           const isSelected = card.isActive !== undefined ? card.isActive : (activeFilterId === card.id)
@@ -128,13 +128,24 @@ export default function KpiRadar({
                 <span className="text-[10px] uppercase font-bold text-slate-400 block truncate group-hover:text-slate-200">
                   {card.label}
                 </span>
-                <span className={`text-lg font-black font-mono leading-tight block mt-0.5 ${theme.countColor}`}>
-                  {card.count ?? 0}
-                </span>
+                {Array.isArray(card.splitRows) ? (
+                  <div className="text-xs font-mono font-bold space-y-0.5 mt-1">
+                    {card.splitRows.map((sr) => (
+                      <div key={sr.label} className="flex items-center justify-between gap-2">
+                        <span className="text-slate-400 font-semibold">{sr.label}</span>
+                        <span className={`font-black tabular-nums whitespace-nowrap ${theme.countColor}`}>{sr.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <span className={`text-lg font-black font-mono leading-tight block mt-0.5 ${theme.countColor}`}>
+                    {card.count ?? 0}
+                  </span>
+                )}
               </div>
 
               {card.subtext && (
-                <span className="pl-1 text-[9px] text-slate-500 truncate mt-1 block">
+                <span className="pl-1 text-[10.5px] font-bold text-slate-300 truncate mt-1 block">
                   {card.subtext}
                 </span>
               )}

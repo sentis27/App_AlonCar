@@ -1,5 +1,5 @@
 import React from 'react'
-import { Clock, Package, Wrench } from 'lucide-react'
+import { ArrowUpRight, Clock, Package, Wrench } from 'lucide-react'
 import { formatUsd } from '../../lib/drydockCatalogConstants'
 import CostHoverMaterialsSection from './CostHoverMaterialsSection'
 
@@ -11,15 +11,8 @@ function formatHoursClean(val) {
   })
 }
 
-const WORK_TYPE_BADGE = {
-  PRC: 'bg-purple-950/90 text-purple-200 border-purple-500/60',
-  HH: 'bg-cyan-950/90 text-cyan-200 border-cyan-500/60'
-}
-
 /**
- * Tarjeta flotante de previsualización resumida al acercar el mouse a las filas de costo
- * en Resumen Gerencial (GS-004), siguiendo la línea estética de `WorkOrderScopeHoverCard`
- * y `ZeroCostAlertHoverCard`.
+ * Tarjeta flotante unificada de previsualización en Resumen Gerencial (GS-004).
  */
 export default function CostCategoryHoverCard({
   mode = 'MATERIALES',
@@ -27,6 +20,7 @@ export default function CostCategoryHoverCard({
   title,
   subtitle = '',
   summaryData = null,
+  onOpenSheet = null,
   className = ''
 }) {
   const isOt = scope === 'OT'
@@ -34,12 +28,15 @@ export default function CostCategoryHoverCard({
   const badgeStyle = isOt
     ? 'bg-violet-950 text-violet-300 border-violet-700'
     : 'bg-cyan-950 text-cyan-300 border-cyan-700'
+  const ctaStyle = isOt
+    ? 'bg-violet-600 hover:bg-violet-500 text-white border-violet-400/70 shadow-violet-950/60'
+    : 'bg-cyan-600 hover:bg-cyan-500 text-white border-cyan-400/70 shadow-cyan-950/60'
 
   const Icon = mode === 'HORAS' || mode === 'EQUIPO' ? Clock : mode === 'TERCEROS' ? Wrench : Package
 
   return (
     <div
-      className={`p-3 bg-slate-950/95 rounded-xl border-2 ${accentBorder} text-xs text-slate-200 space-y-2.5 shadow-2xl shadow-black/80 backdrop-blur-md ${className}`}
+      className={`p-3 bg-slate-950/95 rounded-xl border-2 ${accentBorder} text-xs text-slate-200 space-y-2.5 shadow-2xl shadow-black/85 backdrop-blur-md ${className}`}
     >
       <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -51,44 +48,54 @@ export default function CostCategoryHoverCard({
             {subtitle && <div className="text-[11px] text-slate-400 truncate">{subtitle}</div>}
           </div>
         </div>
-        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 shrink-0">
-          Clic abre hoja ↗
-        </span>
+        {onOpenSheet ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onOpenSheet()
+            }}
+            className={`inline-flex items-center gap-1 text-[10.5px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-lg border shadow-md transition-all cursor-pointer shrink-0 ${ctaStyle}`}
+          >
+            <span>Abrir Hoja</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        ) : (
+          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 shrink-0">
+            Clic abre hoja ↗
+          </span>
+        )}
       </div>
 
       {mode === 'HORAS' && (() => {
         const items = summaryData?.items || []
         const totalHours = summaryData?.totalHours || 0
-        if (items.length === 0) {
+        const totalCostUsd = summaryData?.totalCostUsd || 0
+        if (items.length === 0 || (totalHours <= 0 && totalCostUsd <= 0)) {
           return <div className="py-3 text-center text-slate-500">Sin horas cargadas en este estado.</div>
         }
         return (
           <>
-            <div className="max-h-[48vh] overflow-y-auto pr-1 divide-y divide-slate-800/70">
+            <div className="grid grid-cols-2 gap-1.5">
               {items.map((row) => (
                 <div
                   key={row.key}
-                  className="grid grid-cols-[54px_54px_1fr] items-center gap-2 py-1.5 px-1.5 hover:bg-slate-900/70 rounded"
+                  className="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg border border-slate-800/80 bg-slate-900/65"
                 >
-                  <span className="font-mono text-sm font-black text-white text-right tabular-nums">
-                    {formatHoursClean(row.hours)}
+                  <span className="font-bold text-slate-200 truncate" title={row.label}>
+                    {row.label}
                   </span>
-                  <span
-                    className={`text-center font-mono text-[10.5px] font-black px-1.5 py-0.5 rounded border ${
-                      WORK_TYPE_BADGE[row.workTypeCode] || WORK_TYPE_BADGE.HH
-                    }`}
-                  >
-                    {row.workTypeCode}
-                  </span>
-                  <span className="font-bold text-slate-100 truncate tracking-wide" title={row.actorLabel}>
-                    {row.actorLabel}
+                  <span className="font-mono text-xs font-extrabold text-cyan-200 tabular-nums shrink-0">
+                    {formatUsd(row.costUsd)}
                   </span>
                 </div>
               ))}
             </div>
             <div className="pt-1.5 border-t border-slate-800 flex items-center justify-between text-[11px]">
-              <span className="text-slate-400">{items.length} {items.length === 1 ? 'grupo' : 'grupos'} · PRC = Presupuesto ($0 · en Terceros)</span>
-              <span className="font-mono font-black text-cyan-300 tabular-nums">Total: {formatHoursClean(totalHours)} hs</span>
+              <span className="text-slate-400">6 rubros · {formatHoursClean(totalHours)} hs</span>
+              <span className="font-mono font-black text-emerald-300 tabular-nums">
+                Total: {formatUsd(totalCostUsd)}
+              </span>
             </div>
           </>
         )
@@ -144,11 +151,11 @@ export default function CostCategoryHoverCard({
             <div className="max-h-[48vh] overflow-y-auto pr-1 divide-y divide-slate-800/70">
               {items.map((row) => (
                 <div
-                  key={row.contractorName}
+                  key={row.rubro}
                   className="grid grid-cols-[1fr_118px] items-center gap-2 py-1.5 px-1.5 hover:bg-slate-900/70 rounded"
                 >
                   <div className="min-w-0 flex items-center gap-1.5">
-                    <span className="font-bold text-slate-100 truncate" title={row.contractorName}>{row.contractorName}</span>
+                    <span className="font-bold text-slate-100 truncate" title={row.rubro}>{row.rubro}</span>
                     {row.count > 1 && <span className="text-[10px] font-mono text-slate-400 shrink-0">({row.count})</span>}
                   </div>
                   {row.isZeroCost ? (
@@ -165,7 +172,7 @@ export default function CostCategoryHoverCard({
             </div>
             <div className="pt-1.5 border-t border-slate-800 flex items-center justify-between text-[11px]">
               <span className="text-slate-400">
-                {items.length} {items.length === 1 ? 'taller' : 'talleres'}
+                {items.length} {items.length === 1 ? 'rubro' : 'rubros'}
                 {zeroCount > 0 ? ` · ${zeroCount} sin valor al final` : ''}
               </span>
               <span className="font-mono font-black text-emerald-300 tabular-nums">Total: {formatUsd(totalUsd)}</span>

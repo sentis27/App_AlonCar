@@ -160,7 +160,7 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | .agents/skills/transversal/piezas-replicables-solucion/SKILL.md | skill | auditar-reglas | primera-vez | transversal | activo | 2026-11-20 | GEMINI.md \| .agents/skills/SKILLS_REGISTRY.md \| docs/02_producto/estandares/08_FEATURES_LOCK.md |
 | mcp-server/index.js | codigo | ninguno | ignorar | fase-1 | activo | 2026-06-14 | docs/01_infraestructura/04_arquitectura_mcp.md |
 | mcp-server/package.json | codigo | ninguno | ignorar | fase-1 | activo | 2026-06-10 | mcp-server/index.js |
-| app/src/pages/ResumenGerencial.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-06 | docs/02_producto/01_decisiones/DEC-022-resumen-gerencial-gs004-comparador-y-remito-alfa.md |
+| app/src/pages/ResumenGerencial.jsx | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-21 | docs/02_producto/01_decisiones/DEC-022-resumen-gerencial-gs004-comparador-y-remito-alfa.md |
 | app/src/hooks/useResumenGerencialState.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | app/src/lib/managerialSummaryService.js |
 | app/src/lib/managerialSummaryService.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-12-21 | app/src/lib/drydockCatalogConstants.js \| app/src/lib/workCostRules.js |
 | app/src/lib/drydockCatalogConstants.js | codigo | ninguno | ignorar | fase-2+ | activo | 2026-11-13 | docs/03_negocio/tarifario_puesta_en_seco_alfa.md |
@@ -205,3 +205,4 @@ Rutas relativas al root, separadas por `|`. Usar `ninguno` si no tiene dependenc
 | docs/02_producto/06_planes/PLAN-010_asistente_guia_y_acciones_admin.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-18 | ninguno |
 | docs/02_producto/06_planes/PLAN-008_vista_limpia_gestor_procesos.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-16 | ninguno |
 | docs/02_producto/06_planes/PLAN-009_validacion_y_unificacion_main.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-21 | ninguno |
+| docs/02_producto/06_planes/PLAN-011_tema_claro_global.md | documentacion-tecnica | ninguno | cambios | transversal | activo | 2026-12-21 | ninguno |

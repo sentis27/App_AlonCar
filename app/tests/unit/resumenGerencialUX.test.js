@@ -161,27 +161,48 @@ describe('T8 — Deduplicación de allEligibleNames en allocationEngine', () => 
 })
 
 describe('T9 — KPIs Zona Radar Resumen Gerencial (General y Por O.T.)', () => {
-  it('Materiales: renombra Materiales de Obra y agrega Compras Directas para OC DIRECTA en GENERAL y OT', () => {
+  it('Materiales: tarjeta 3 en 1 (Total + Directa + Pañol), elimina EPP y suma Cons/Hs y Kg/HH con alerta Taller', () => {
     const rows = [
-      { id: 'm1', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', sourceType: 'PANOL_TX', category: 'MATERIALES', shipDirectUsd: 500, weightKg: 10 },
-      { id: 'm2', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', sourceType: 'COMPRA_DIRECTA', category: 'MATERIALES', shipDirectUsd: 1000, weightKg: 20 },
-      { id: 'm3', shipId: 's1', workOrderId: 'wo-2', otNumber: 'OT-2', sourceType: 'COMPRA_DIRECTA', category: 'CONSUMIBLES', shipDirectUsd: 500, weightKg: 0 },
-      { id: 'm4', shipId: 's2', workOrderId: 'wo-9', otNumber: 'OT-9', sourceType: 'COMPRA_DIRECTA', category: 'MATERIALES', shipDirectUsd: 9999, weightKg: 0 }
+      { id: 'm1', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', sourceType: 'PANOL_TX', category: 'MATERIALES', adminCenter: 'ASTILLERO', shipDirectUsd: 500, totalUsdRaw: 500, weightKg: 100 },
+      { id: 'm2', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', sourceType: 'COMPRA_DIRECTA', category: 'MATERIALES', adminCenter: 'CONTRATISTA', shipDirectUsd: 1000, totalUsdRaw: 1000, weightKg: 200 },
+      { id: 'm3', shipId: 's1', workOrderId: 'wo-2', otNumber: 'OT-2', sourceType: 'COMPRA_DIRECTA', category: 'CONSUMIBLES', adminCenter: 'TALLER', shipDirectUsd: 500, totalUsdRaw: 500, weightKg: 50 },
+      { id: 'm4', shipId: 's2', workOrderId: 'wo-9', otNumber: 'OT-9', sourceType: 'COMPRA_DIRECTA', category: 'MATERIALES', adminCenter: 'ASTILLERO', shipDirectUsd: 9999, totalUsdRaw: 9999, weightKg: 0 }
+    ]
+    const labor = [
+      { id: 'l1', shipId: 's1', workOrderId: 'wo-1', workerType: 'Astillero', workType: 'HORA', hoursPhysical: 10 },
+      { id: 'l2', shipId: 's1', workOrderId: 'wo-1', workerType: 'Contratista', workType: 'HORA', hoursPhysical: 20 },
+      { id: 'l3', shipId: 's1', workOrderId: 'wo-2', workerType: 'Astillero', workType: 'HORA', hoursPhysical: 5 },
+      { id: 'l4', shipId: 's1', workOrderId: 'wo-2', workerType: 'Contratista', workType: 'HORA', hoursPhysical: 5 }
     ]
 
     const generalRows = scopeResumenRows(rows, { shipId: 's1', costScope: 'GENERAL' })
-    const kpisGeneral = computeMaterialesKpis(generalRows)
-    expect(kpisGeneral.find((k) => k.id === 'MATERIALES')).toMatchObject({ label: 'Materiales de Obra', count: 'US$ 1.500' })
-    expect(kpisGeneral.find((k) => k.id === 'COMPRA_DIRECTA')).toMatchObject({ label: 'Compras Directas', count: 'US$ 1.500', subtext: '2 OC directas' })
+    const generalLabor = scopeResumenRows(labor, { shipId: 's1', costScope: 'GENERAL' })
+    const kpisGeneral = computeMaterialesKpis(generalRows, generalLabor)
+    expect(kpisGeneral.find((k) => k.id === 'EPP_REF')).toBeUndefined()
+    expect(kpisGeneral.find((k) => k.id === 'COMPRA_DIRECTA')).toBeUndefined()
+    expect(kpisGeneral.find((k) => k.id === 'MATERIALES')).toMatchObject({
+      label: 'Materiales de Obra',
+      count: 'US$ 1.500',
+      subtext: 'Directa: US$ 1.000 · Pañol: US$ 500'
+    })
+    expect(kpisGeneral.find((k) => k.id === 'CONSUMIBLES_HH')).toBeTruthy()
+    expect(kpisGeneral.find((k) => k.id === 'KG_HH')).toMatchObject({
+      colorTheme: 'amber',
+      subtext: '⚠ 1 OT Taller mixta'
+    })
     expect(filterResumenMaterialRows(generalRows, { kpiFilter: 'COMPRA_DIRECTA' }).map((r) => r.id)).toEqual(['m2', 'm3'])
 
     const otRows = scopeResumenRows(rows, { shipId: 's1', costScope: 'OT', activeOtId: 'wo-1' })
-    const kpisOt = computeMaterialesKpis(otRows)
-    expect(kpisOt.find((k) => k.id === 'COMPRA_DIRECTA')).toMatchObject({ count: 'US$ 1.000', subtext: '1 OC directas' })
-    expect(filterResumenMaterialRows(otRows, { kpiFilter: 'COMPRA_DIRECTA' }).map((r) => r.id)).toEqual(['m2'])
+    const otLabor = scopeResumenRows(labor, { shipId: 's1', costScope: 'OT', activeOtId: 'wo-1' })
+    const kpisOt = computeMaterialesKpis(otRows, otLabor)
+    expect(kpisOt.find((k) => k.id === 'MATERIALES')).toMatchObject({
+      count: 'US$ 1.500',
+      subtext: 'Directa: US$ 1.000 · Pañol: US$ 500'
+    })
+    expect(kpisOt.find((k) => k.id === 'KG_HH')).toMatchObject({ colorTheme: 'emerald' })
   })
 
-  it('Horas: elimina APPROVED/CORRECTED_RR, agrega Calderería/Raschinaje/Mecánica (HH + costo) en GENERAL y OT y mantiene atajo APPROVED', () => {
+  it('Horas: aplica Pareto por rubro dinámico en GENERAL y OT y mantiene atajo APPROVED', () => {
     const rows = [
       { id: 'h1', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', rubro: 'Calderería', workType: 'HORA', hoursPhysical: 8, costUsd: 120, approvedUsd: 120, isPendingR: false, isPresupuesto: false },
       { id: 'h2', shipId: 's1', workOrderId: 'wo-2', otNumber: 'OT-2', rubro: 'CALDERERIA', workType: 'HORA', hoursPhysical: 4, costUsd: 80, approvedUsd: 0, pendingRUsd: 80, isPendingR: true, isPresupuesto: false },
@@ -195,47 +216,39 @@ describe('T9 — KPIs Zona Radar Resumen Gerencial (General y Por O.T.)', () => 
 
     const generalRows = scopeResumenRows(rows, { shipId: 's1', costScope: 'GENERAL' })
     const kpisGeneral = computeHorasKpis(generalRows)
-    expect(kpisGeneral.map((k) => k.id)).toEqual(['RUBRO_CALDERERIA', 'RUBRO_RASCHINAJE', 'RUBRO_MECANICA', 'PENDING_R', 'SIN_OT', 'DEC_013'])
-    expect(kpisGeneral.find((k) => k.id === 'RUBRO_CALDERERIA')).toMatchObject({ label: 'Calderería', count: '12.0 hs', subtext: 'US$ 200 · 2 partes' })
-    expect(kpisGeneral.find((k) => k.id === 'RUBRO_RASCHINAJE')).toMatchObject({ label: 'Raschinaje', count: '9.0 hs', subtext: 'US$ 90 · 2 partes' })
-    expect(kpisGeneral.find((k) => k.id === 'RUBRO_MECANICA')).toMatchObject({ label: 'Mecánica', count: '7.5 hs', subtext: 'US$ 150 · 2 partes' })
-    expect(filterResumenLaborRows(generalRows, { kpiFilter: 'RUBRO_RASCHINAJE' }).map((r) => r.id)).toEqual(['h3', 'h4'])
+    expect(kpisGeneral.map((k) => k.id)).toEqual(['RUBRO_DYN::CALDERERIA', 'RUBRO_DYN::RASCHINEAR', 'RUBRO_DYN::MECANICA', 'PENDING_R', 'SIN_OT', 'DEC_013'])
+    expect(kpisGeneral.find((k) => k.id === 'RUBRO_DYN::CALDERERIA')).toMatchObject({ label: 'Calderería', count: '12.0 hs', subtext: 'US$ 200 · 2 partes' })
+    expect(filterResumenLaborRows(generalRows, { kpiFilter: 'RUBRO_DYN::RASCHINEAR' }).map((r) => r.id)).toEqual(['h3', 'h4'])
     expect(filterResumenLaborRows(generalRows, { kpiFilter: 'APPROVED' }).map((r) => r.id)).toEqual(['h1', 'h3', 'h5', 'h4', 'h6'])
     expect(resolveHorasShortcutBadge('APPROVED')).toMatchObject({ label: 'Estado: Horas Aprobadas', tone: 'emerald' })
     expect(resolveHorasShortcutBadge('GRUA_GRANDE')).toMatchObject({ label: 'Maquinaria: Grúa Grande', tone: 'amber' })
 
     const otRows = scopeResumenRows(rows, { shipId: 's1', costScope: 'OT', activeOtId: 'wo-1' })
     const kpisOt = computeHorasKpis(otRows)
-    expect(kpisOt.find((k) => k.id === 'RUBRO_CALDERERIA')).toMatchObject({ count: '8.0 hs', subtext: 'US$ 120 · 1 partes' })
-    expect(filterResumenLaborRows(otRows, { kpiFilter: 'RUBRO_MECANICA' }).map((r) => r.id)).toEqual(['h5'])
+    expect(kpisOt.find((k) => k.id === 'RUBRO_DYN::CALDERERIA')).toMatchObject({ count: '8.0 hs', subtext: 'US$ 120 · 1 partes' })
+    expect(filterResumenLaborRows(otRows, { kpiFilter: 'RUBRO_DYN::MECANICA' }).map((r) => r.id)).toEqual(['h5'])
   })
 
-  it('Terceros: deja solo Falta Cargar OT y Sin Costo + Tornería/Pintura/Electricidad (excluyendo ELECTRONICA) en GENERAL y OT', () => {
+  it('Terceros: aplica Pareto por rubro dinámico + Falta Cargar OT y Sin Costo en GENERAL y OT', () => {
     const rows = [
       { id: 't1', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', rubro: 'TORNERIA', amountUsd: 400, voucherType: 'FCR' },
       { id: 't2', shipId: 's1', workOrderId: 'wo-2', otNumber: 'OT-2', rubro: 'Pintura', amountUsd: 350, voucherType: 'PRC' },
       { id: 't3', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', rubro: 'ELECTRICIDAD', amountUsd: 250, voucherType: 'RPF' },
       { id: 't4', shipId: 's1', workOrderId: 'wo-2', otNumber: 'OT-2', rubro: 'ENSAYOS ELECTRICOS', amountUsd: 100, voucherType: 'FCR' },
-      { id: 't5', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', rubro: 'ELECTRONICA', amountUsd: 900, voucherType: 'FCR' },
-      { id: 't6', shipId: 's1', workOrderId: 'wo-1', otNumber: 'OT-1', rubro: 'ELECTROEROSION', amountUsd: 700, voucherType: 'FCR' },
       { id: 't7', shipId: 's1', workOrderId: null, otNumber: 'Sin OT', rubro: 'CALDERERIA', amountUsd: 0, voucherType: 'PRC', hasMissingOt: true, hasZeroCost: true }
     ]
 
-    expect(matchesResumenRubroKpi('ELECTRONICA', 'RUBRO_ELECTRICIDAD')).toBe(false)
-    expect(matchesResumenRubroKpi('ELECTROEROSION', 'RUBRO_ELECTRICIDAD')).toBe(false)
-    expect(matchesResumenRubroKpi('ENSAYOS ELECTRICOS', 'RUBRO_ELECTRICIDAD')).toBe(true)
+    expect(matchesResumenRubroKpi('ELECTRICIDAD', 'RUBRO_DYN::ELECTRICIDAD')).toBe(true)
+    expect(matchesResumenRubroKpi('PINTURA', 'RUBRO_DYN::ELECTRICIDAD')).toBe(false)
 
     const generalRows = scopeResumenRows(rows, { shipId: 's1', costScope: 'GENERAL' })
     const kpisGeneral = computeTercerosKpis(generalRows)
-    expect(kpisGeneral.map((k) => k.id)).toEqual(['RUBRO_TORNERIA', 'RUBRO_PINTURA', 'RUBRO_ELECTRICIDAD', 'SIN_OT', 'SIN_COSTO'])
-    expect(kpisGeneral.find((k) => k.id === 'RUBRO_TORNERIA')).toMatchObject({ label: 'Tornería', count: 'US$ 400', subtext: '1 comprobantes' })
-    expect(kpisGeneral.find((k) => k.id === 'RUBRO_PINTURA')).toMatchObject({ label: 'Pintura', count: 'US$ 350', subtext: '1 comprobantes' })
-    expect(kpisGeneral.find((k) => k.id === 'RUBRO_ELECTRICIDAD')).toMatchObject({ label: 'Electricidad', count: 'US$ 350', subtext: '2 comprobantes' })
-    expect(filterResumenThirdPartyRows(generalRows, { kpiFilter: 'RUBRO_ELECTRICIDAD' }).map((r) => r.id)).toEqual(['t3', 't4'])
+    expect(kpisGeneral.map((k) => k.id)).toEqual(['RUBRO_DYN::TORNERIA', 'RUBRO_DYN::ELECTRICIDAD', 'RUBRO_DYN::PINTURA', 'SIN_OT', 'SIN_COSTO'])
+    expect(filterResumenThirdPartyRows(generalRows, { kpiFilter: 'RUBRO_DYN::ELECTRICIDAD' }).map((r) => r.id)).toEqual(['t3', 't4'])
 
     const otRows = scopeResumenRows(rows, { shipId: 's1', costScope: 'OT', activeOtId: 'wo-1' })
     const kpisOt = computeTercerosKpis(otRows)
-    expect(kpisOt.find((k) => k.id === 'RUBRO_ELECTRICIDAD')).toMatchObject({ count: 'US$ 250', subtext: '1 comprobantes' })
-    expect(filterResumenThirdPartyRows(otRows, { kpiFilter: 'RUBRO_TORNERIA' }).map((r) => r.id)).toEqual(['t1'])
+    expect(kpisOt.find((k) => k.id === 'RUBRO_DYN::TORNERIA')).toMatchObject({ count: 'US$ 400', subtext: '1 comprobantes' })
+    expect(filterResumenThirdPartyRows(otRows, { kpiFilter: 'RUBRO_DYN::TORNERIA' }).map((r) => r.id)).toEqual(['t1'])
   })
 })

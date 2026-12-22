@@ -68,6 +68,7 @@ export default function ResumenOtDetailStrip({
               title={hoverTitle}
               subtitle={hoverSubtitle}
               summaryData={hoverData}
+              onOpenSheet={() => onOpenCostSheet?.(sheet, 'OT', kpi)}
             />
           </div>
         )}
@@ -121,7 +122,7 @@ export default function ResumenOtDetailStrip({
                     kpi: 'MATERIALES',
                     hoverMode: 'MATERIALES',
                     hoverTitle: `Materiales — ${activeOtLabel}`,
-                    hoverSubtitle: 'Agrupado por material y unidad · Orden A-Z',
+                    hoverSubtitle: 'Ordenado por mayor costo US$',
                     hoverData: hoverOt?.materiales
                   })}
                   {renderInteractiveRow({
@@ -132,7 +133,7 @@ export default function ResumenOtDetailStrip({
                     kpi: 'CONSUMIBLES',
                     hoverMode: 'MATERIALES',
                     hoverTitle: `Consumibles — ${activeOtLabel}`,
-                    hoverSubtitle: 'Agrupado por material y unidad · Orden A-Z',
+                    hoverSubtitle: 'Ordenado por mayor costo US$',
                     hoverData: hoverOt?.consumibles
                   })}
                 </div>
@@ -155,7 +156,7 @@ export default function ResumenOtDetailStrip({
                     kpi: 'ALL',
                     hoverMode: 'TERCEROS',
                     hoverTitle: `Terceros — ${activeOtLabel}`,
-                    hoverSubtitle: 'Agrupado por taller (mayor a menor · $0 al final)',
+                    hoverSubtitle: 'Agrupado por rubro (mayor a menor · $0 al final)',
                     hoverData: hoverOt?.terceros
                   })}
                   {renderInteractiveRow({
@@ -166,7 +167,7 @@ export default function ResumenOtDetailStrip({
                     kpi: 'ALL',
                     hoverMode: 'HORAS',
                     hoverTitle: `Horas — ${activeOtLabel}`,
-                    hoverSubtitle: 'Agrupado por contratista / ASTILLERO.RUBRO (físicas)',
+                    hoverSubtitle: 'Costo en US$ por rubro (6 rubros)',
                     hoverData: hoverOt?.horasTotal
                   })}
                 </div>

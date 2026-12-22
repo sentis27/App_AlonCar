@@ -353,9 +353,9 @@ export function enrichMaterialMovements({
       shipDirectUsd: round2(classification.shipDirectUsd),
       referenceUsd: round2(classification.referenceUsd),
       deductUsd: round2(classification.deductUsd),
-      contractorLabel:
-        worker?.work_group || tx.contractor_name || tx.worker_name || worker?.name || 'ASTILLERO',
+      contractorLabel: worker?.work_group || tx.contractor_name || tx.worker_name || worker?.name || 'ASTILLERO',
       workerName: worker?.name || tx.worker_name || tx.contractor_name || 'Sin asignar',
+      adminCenter: normKey(worker?.admin_center) || (classification.deductUsd > 0 ? 'CONTRATISTA' : 'ASTILLERO'),
       costCenterLabel: classification.referenceOnly
         ? 'ASTILLERO (ZONA GRIS REF.)'
         : classification.deductUsd > 0 && classification.shipDirectUsd === 0
@@ -417,12 +417,7 @@ export function enrichMaterialMovements({
       otNumber: resolvedWo?.ot_number || 'Sin OT',
       otTitle: resolvedWo?.title || '',
       otDescription: resolvedWo?.description || '',
-      otLabel: formatOtAnalysisLabel({
-        id: po.work_order_id || 'SIN_OT',
-        otNumber: resolvedWo?.ot_number || 'Sin OT',
-        title: resolvedWo?.title || '',
-        description: resolvedWo?.description || ''
-      }),
+      otLabel: formatOtAnalysisLabel({ id: po.work_order_id || 'SIN_OT', otNumber: resolvedWo?.ot_number || 'Sin OT', title: resolvedWo?.title || '', description: resolvedWo?.description || '' }),
       materialId: po.material_id || null,
       materialName: mat?.name || po.material_name_raw || 'Compra Directa',
       rubro: normKey(mat?.rubro) || 'COMPRAS DIRECTAS',
@@ -441,6 +436,7 @@ export function enrichMaterialMovements({
       deductUsd: 0,
       contractorLabel: po.requested_by_name || 'Compra Directa',
       workerName: po.requested_by_name || 'Compras',
+      adminCenter: normKey((po.requested_by && workerMap.get(po.requested_by)?.admin_center) || 'ASTILLERO'),
       costCenterLabel: 'COMPRA DIRECTA OBRA',
       voucherNumber: po.remito_number || po.invoice_number || '',
       notes: po.observations || `OC Directa (${po.status})`,
