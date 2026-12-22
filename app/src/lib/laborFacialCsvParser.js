@@ -5,6 +5,11 @@
 
 import { normalizeText, parseWorkerTrades } from './tradesCatalog.js'
 import { TALLERES_FRECUENTES } from './laborConstants.js'
+import {
+  isHikCentralTransactionsCsv,
+  parseHikCentralCsv,
+  processHikCentralAttendance,
+} from './hikcentralProcessor.js'
 
 const HEADER_ALIASES = {
   name: ['nombre', 'operario', 'empleado', 'persona', 'worker', 'name', 'apellido'],
@@ -101,19 +106,54 @@ function resolveWorkerMetadata(rawName, rawGroup, dbWorkers = []) {
     group_name: resolvedGroup,
     default_rubro: tradesInfo.primaryLabel,
     estimated_hours: workerType === 'Astillero' ? 9 : 8,
-    matched_in_db: Boolean(matched)
+    matched_in_db: Boolean(matched),
+    is_inactive: Boolean(matched && String(matched.status || '').toUpperCase() === 'INACTIVO'),
+    cannot_impute: Boolean(matched && matched.can_impute_hours === false),
   }
 }
 
 /**
- * Parsea un .csv/.txt del lector facial con detección automática de delimitador y encabezados.
+ * Parsea un .csv/.txt del lector facial (soporta HikCentral "Transacciones" y formato genérico).
  */
-export function parseFacialClockCsv(rawText = '', dbWorkers = []) {
+export function parseFacialClockCsv(rawText = '', dbWorkers = [], rulesConfig = {}, targetDateIso = '') {
   const cleanText = String(rawText || '').replace(/^\uFEFF/, '').trim()
   if (!cleanText) return { rows: [], detectedColumns: [] }
 
+  if (isHikCentralTransactionsCsv(cleanText)) {
+    const { records } = parseHikCentralCsv(cleanText)
+    let processed = processHikCentralAttendance(records, rulesConfig, targetDateIso)
+    if (processed.length === 0 && targetDateIso) {
+      processed = processHikCentralAttendance(records, rulesConfig, '')
+    }
+    const rows = processed.map((item) => {
+      const rawGroup = item.regimen === 'ASTILLERO' ? 'ASTILLERO' : item.grupo
+      const meta = resolveWorkerMetadata(item.nombre, rawGroup, dbWorkers)
+      return {
+        ...meta,
+        worker_type: item.regimen === 'CONTRATISTA' ? 'Contratista' : meta.worker_type,
+        group_name: item.regimen === 'CONTRATISTA' ? item.grupo.toUpperCase() : meta.group_name,
+        clock_in: item.clock_in,
+        clock_out: item.clock_out,
+        actual_hours: item.actual_hours,
+        late_arrival_minutes: item.minutosTardanza,
+        tardiness_status: item.estadoEntrada,
+        incomplete_punch: item.esIncompleta,
+        extra_hours: item.horasExtra,
+        work_date: item.fechaIso,
+      }
+    })
+    return {
+      rows,
+      detectedColumns: ['Nombre', 'Departamento', 'Semana', 'Fecha', 'Hora (HikCentral)'],
+      format: 'hikcentral',
+    }
+  }
+
   const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
   if (lines.length === 0) return { rows: [], detectedColumns: [] }
+  if (lines.slice(0, 4).some((l) => /^transacciones\b|^hora de exportaci/i.test(l))) {
+    throw new Error('Archivo HikCentral con cabecera no reconocida. Verificá que incluya columnas Nombre, Departamento, Semana, Fecha y Hora.')
+  }
 
   const delimiter = detectDelimiter(lines[0])
   const firstCells = splitCsvLine(lines[0], delimiter)

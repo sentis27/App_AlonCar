@@ -147,7 +147,7 @@ export function buildProjectedMorningEntryRecords({
       raw_clock_name: row.worker_name, entry_time: row.clock_in || '08:00', exit_time: row.clock_out || null,
       projected_hours: projectedHours, actual_normal_hours: null, actual_extra_50_hours: 0, actual_extra_100_hours: 0,
       distributed_hours: distributed, early_arrival_flagged: entryEval.earlyArrivalFlagged, early_arrival_discarded: false,
-      late_arrival_minutes: entryEval.lateArrivalMinutes, is_absent: false, discrepancy_hours: 0,
+      late_arrival_minutes: row.late_arrival_minutes ?? entryEval.lateArrivalMinutes, is_absent: false, discrepancy_hours: 0,
       discrepancy_resolved: false, status: distributed >= projectedHours ? 'DISTRIBUIDO' : 'PENDIENTE_DISTRIBUCION',
     }
   })

@@ -1,17 +1,24 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
-import { Watch, X, Upload, FolderOpen, AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react'
+import { Watch, X, Upload, FolderOpen, AlertTriangle, CheckCircle2, Sparkles, Settings, Loader2 } from 'lucide-react'
 import {
   parseFacialClockCsv,
   buildSampleClockCsvFromWorkers,
   classifyShipsByStayLocation,
-  buildFacialClockDashboardState
+  buildFacialClockDashboardState,
+  mapClockRecordToAttendee
 } from '../../lib/laborFacialClockHelpers.js'
+import { DEFAULT_HIKCENTRAL_RULES } from '../../lib/hikcentralProcessor.js'
 import { LABOR_CLOCK_BOARD_STEP_HELP } from '../../lib/businessHelpRegistry.js'
 import { CanonicalStepperStep } from '../canonical/CanonicalStepperModal.jsx'
 import LaborFacialClockWorkspace from './LaborFacialClockWorkspace.jsx'
 import LaborClockAssignSheet from './LaborClockAssignSheet.jsx'
+import LaborClockSettingsPanel from './LaborClockSettingsPanel.jsx'
+import LaborClockImportSummaryBanner from './LaborClockImportSummaryBanner.jsx'
 import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
+import { getPreviousWorkdayIso } from '../../lib/facialClockRules.js'
+import { linkAndPickCsvForDate, pickLinkedCsvForDate } from '../../lib/facialClockFolderHelper.js'
 import { importFacialClockCsvService, loadFacialClockDayStateService } from '../../services/facialClockService.js'
+import { loadHikCentralRulesService } from '../../services/facialClockSettingsService.js'
 
 const FOLDER_PATH_KEY = 'aloncar_facial_clock_folder_label'
 
@@ -37,7 +44,11 @@ export default function LaborFacialClockModal({
   const [expandedGroups, setExpandedGroups] = useState(() => new Set())
   const [assignContext, setAssignContext] = useState(null)
   const [showFormatNote, setShowFormatNote] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [hikcentralRules, setHikcentralRules] = useState(() => ({ ...DEFAULT_HIKCENTRAL_RULES }))
   const [showReconciliation, setShowReconciliation] = useState(false)
+  const [isImporting, setIsImporting] = useState(false)
+  const [importSummary, setImportSummary] = useState(null)
   const [modalAlert, setModalAlert] = useState(null)
   const entryInputRef = useRef(null)
   const closingInputRef = useRef(null)
@@ -45,28 +56,11 @@ export default function LaborFacialClockModal({
   useEffect(() => {
     if (!isOpen) return
     let active = true
+    loadHikCentralRulesService().then((r) => { if (active && r?.rules) setHikcentralRules(r.rules) }).catch(() => {})
     loadFacialClockDayStateService({ workDate: dateLogged, existingLogs: recentLogs })
       .then((res) => {
         if (!active) return
-        const recs = res.records || []
-        const mappedA = recs.map((r) => ({
-          id: r.id,
-          worker_name: r.worker_name,
-          worker_type: Math.round(r.projected_hours || 9) === 8 ? 'Contratista' : 'Astillero',
-          group_name: r.worker_name,
-          estimated_hours: r.projected_hours ?? 9,
-          clock_in: r.entry_time,
-          clock_out: r.exit_time,
-          early_arrival_flagged: r.early_arrival_flagged,
-          early_arrival_discarded: r.early_arrival_discarded,
-          work_date: r.work_date,
-          entry_time: r.entry_time,
-          exit_time: r.exit_time,
-          projected_hours: r.projected_hours,
-          actual_hours: r.actual_normal_hours != null
-            ? Number(r.actual_normal_hours) + Number(r.actual_extra_50_hours || 0) + Number(r.actual_extra_100_hours || 0)
-            : null,
-        }))
+        const mappedA = (res.records || []).map(mapClockRecordToAttendee)
         setAttendees(mappedA)
         setClosingRecords(mappedA.filter((r) => r.actual_hours !== null))
       })
@@ -90,40 +84,36 @@ export default function LaborFacialClockModal({
   if (!isOpen) return null
 
   const applyCsvText = async (rawText, mode, fileName = 'reloj.csv') => {
-    const { rows } = parseFacialClockCsv(rawText, dbWorkers)
-    if (rows.length === 0) { setModalAlert({ type: 'error', text: 'No se reconocieron filas válidas en el archivo CSV.' }); return }
-    const uploadType = mode === 'ingreso' ? 'ENTRADA_DIA' : 'CIERRE_AYER'
+    setIsImporting(true)
     try {
+      const { rows } = parseFacialClockCsv(rawText, dbWorkers, hikcentralRules, dateLogged)
+      if (rows.length === 0) { setModalAlert({ type: 'error', text: 'No se reconocieron filas válidas en el archivo CSV.' }); return }
+      const uploadType = mode === 'ingreso' ? 'ENTRADA_DIA' : 'CIERRE_AYER'
       const res = await importFacialClockCsvService({
-        uploadDate: dateLogged,
-        uploadType,
-        fileName,
-        rawCsv: rawText,
-        parsedRows: rows,
-        workers: dbWorkers,
-        existingLogs: recentLogs,
-        actor: user?.email || 'Sabrina',
+        uploadDate: dateLogged, uploadType, fileName, rawCsv: rawText,
+        parsedRows: rows, workers: dbWorkers, existingLogs: recentLogs, actor: user?.email || 'Sabrina',
+      })
+      setImportSummary({
+        fileName, total: rows.length,
+        inactiveWorkers: rows.filter((r) => r.is_inactive),
+        unmatchedWorkers: rows.filter((r) => !r.matched_in_db),
+        incompleteWorkers: rows.filter((r) => r.incomplete_punch),
+        lateWorkers: res.lateWorkers || rows.filter((r) => (r.late_arrival_minutes || 0) > 0),
+        absentWorkers: res.absentWorkers || [],
+        discrepancies: res.discrepancies || [],
       })
       if (mode === 'ingreso') {
         setAttendees(rows)
         setExpandedGroups(new Set(rows.slice(0, 3).map(r => r.group_name)))
-        setModalAlert({
-          type: 'success',
-          text: `✔ Entrada guardada en Supabase: ${rows.length} pers. (${res.absentWorkers?.length || 0} ausencias, ${res.lateWorkers?.length || 0} tardanzas).`,
-        })
+        setModalAlert({ type: 'success', text: `✔ Entrada guardada: ${rows.length} pers. (${res.absentWorkers?.length || 0} ausencias, ${res.lateWorkers?.length || 0} tardanzas).` })
       } else {
         setAttendees((prev) => (prev.length > 0 ? prev : rows))
         setClosingRecords(rows)
         setShowReconciliation(true)
-        setModalAlert({
-          type: 'success',
-          text: `✔ Cierre guardado en Supabase: ${rows.length} reg., ${res.discrepancies?.length || 0} diferencia(s).`,
-        })
+        setModalAlert({ type: 'success', text: `✔ Cierre guardado: ${rows.length} reg., ${res.discrepancies?.length || 0} diferencia(s).` })
       }
       fetchData?.({ silent: true })
-    } catch (err) {
-      setModalAlert({ type: 'error', text: err.message })
-    }
+    } catch (err) { setModalAlert({ type: 'error', text: err.message }) } finally { setIsImporting(false) }
   }
 
   const handleFilePick = (e, mode) => {
@@ -131,47 +121,41 @@ export default function LaborFacialClockModal({
     if (!file) return
     const reader = new FileReader()
     reader.onload = () => applyCsvText(String(reader.result || ''), mode, file.name)
-    reader.readAsText(file)
-    e.target.value = ''
+    reader.readAsText(file); e.target.value = ''
   }
 
   const handleImportFromFolder = async () => {
     if (!window.showDirectoryPicker) { entryInputRef.current?.click(); return }
+    setIsImporting(true)
     try {
-      const dirHandle = await window.showDirectoryPicker()
-      localStorage.setItem(FOLDER_PATH_KEY, dirHandle.name)
-      setFolderLabel(dirHandle.name)
-      const csvFiles = []
-      for await (const entry of dirHandle.values()) {
-        if (entry.kind === 'file' && /\.(csv|txt)$/i.test(entry.name)) csvFiles.push(await entry.getFile())
-      }
-      if (csvFiles.length === 0) { setModalAlert({ type: 'error', text: `La carpeta "${dirHandle.name}" no contiene archivos .csv/.txt.` }); return }
-      csvFiles.sort((a, b) => b.lastModified - a.lastModified)
-      applyCsvText(await csvFiles[0].text(), attendees.length === 0 ? 'ingreso' : 'cierre')
-    } catch (err) {
-      if (err?.name !== 'AbortError') setModalAlert({ type: 'error', text: err.message })
-    }
+      const mode = attendees.length === 0 ? 'ingreso' : 'cierre'
+      const targetIso = mode === 'ingreso' ? dateLogged : getPreviousWorkdayIso(dateLogged)
+      const { dirName, file } = await linkAndPickCsvForDate(targetIso)
+      localStorage.setItem(FOLDER_PATH_KEY, dirName); setFolderLabel(dirName)
+      if (!file) { setModalAlert({ type: 'success', text: `✔ Carpeta "${dirName}" vinculada. No hay CSV para ${targetIso}; podés elegir manualmente.` }); return }
+      await applyCsvText(await file.text(), mode, file.name)
+    } catch (err) { if (err?.name !== 'AbortError') setModalAlert({ type: 'error', text: err.message }) } finally { setIsImporting(false) }
+  }
+
+  const handleSmartPick = async (mode) => {
+    const fallbackRef = mode === 'ingreso' ? entryInputRef : closingInputRef
+    setIsImporting(true)
+    try {
+      const targetIso = mode === 'ingreso' ? dateLogged : getPreviousWorkdayIso(dateLogged)
+      const file = await pickLinkedCsvForDate(targetIso)
+      if (!file) { setIsImporting(false); fallbackRef.current?.click(); return }
+      await applyCsvText(await file.text(), mode, file.name)
+    } catch { setIsImporting(false); fallbackRef.current?.click() }
   }
 
   const handleSimulate = (mode) => {
     const csv = buildSampleClockCsvFromWorkers(dbWorkers, mode)
-    if (!csv) { setModalAlert({ type: 'error', text: 'No hay personal activo en Padrón para simular.' }); return }
-    applyCsvText(csv, mode)
+    if (!csv) setModalAlert({ type: 'error', text: 'No hay personal activo en Padrón para simular.' })
+    else applyCsvText(csv, mode)
   }
 
-  const openAssignment = (ship, workers, label) => {
-    if (!ship) { setModalAlert({ type: 'error', text: 'Seleccioná un barco de destino primero.' }); return }
-    setAssignContext({ ship, workers, label })
-  }
-
-  const toggleGroupExpand = (gName) => {
-    setExpandedGroups(prev => {
-      const n = new Set(prev)
-      if (n.has(gName)) n.delete(gName)
-      else n.add(gName)
-      return n
-    })
-  }
+  const openAssignment = (ship, workers, label) => ship ? setAssignContext({ ship, workers, label }) : setModalAlert({ type: 'error', text: 'Seleccioná un barco de destino primero.' })
+  const toggleGroupExpand = (gName) => setExpandedGroups((prev) => { const n = new Set(prev); n.has(gName) ? n.delete(gName) : n.add(gName); return n })
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
@@ -198,14 +182,17 @@ export default function LaborFacialClockModal({
             <button type="button" tabIndex={-1} onClick={handleImportFromFolder} className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer" title={`Carpeta configurada: ${folderLabel}`}>
               <FolderOpen className="w-3.5 h-3.5 text-cyan-400" /><span className="hidden md:inline">Carpeta: {folderLabel}</span><span className="md:hidden">Carpeta</span>
             </button>
-            <button type="button" tabIndex={-1} onClick={() => entryInputRef.current?.click()} className="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 text-cyan-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+            <button type="button" tabIndex={-1} onClick={() => handleSmartPick('ingreso')} className="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 text-cyan-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
               <Upload className="w-3.5 h-3.5" /> CSV Entrada Hoy (9h)
             </button>
-            <button type="button" tabIndex={-1} onClick={() => closingInputRef.current?.click()} className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+            <button type="button" tabIndex={-1} onClick={() => handleSmartPick('cierre')} className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
               <Upload className="w-3.5 h-3.5" /> CSV Cierre Ayer (Arqueo)
             </button>
             <button type="button" tabIndex={-1} onClick={() => handleSimulate(attendees.length === 0 ? 'ingreso' : 'cierre')} className="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer" title="Simular desde Padrón mientras queda pendiente el formato exacto del reloj">
               <Sparkles className="w-3.5 h-3.5" /> {attendees.length === 0 ? 'Simular Ingreso' : 'Simular Cierre'}
+            </button>
+            <button type="button" tabIndex={-1} onClick={() => setShowSettings(p => !p)} className={`px-2 py-1.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer ${showSettings ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}`} title="Editar horarios, tolerancias y extras">
+              <Settings className="w-3.5 h-3.5" /> Parámetros
             </button>
             <button type="button" tabIndex={-1} onClick={() => setShowFormatNote(p => !p)} className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-white text-[10px] font-bold cursor-pointer">Formato CSV</button>
             <button type="button" tabIndex={-1} onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"><X className="w-4 h-4" /></button>
@@ -215,6 +202,19 @@ export default function LaborFacialClockModal({
         </div>
 
         <div className="p-4 flex flex-col gap-3 flex-1 min-h-0 overflow-visible">
+          {showSettings && (
+            <LaborClockSettingsPanel
+              rules={hikcentralRules}
+              actor={user?.email || 'Sistema'}
+              onClose={() => setShowSettings(false)}
+              onError={(msg) => setModalAlert({ type: 'error', text: msg })}
+              onSaved={(nextRules) => {
+                setHikcentralRules(nextRules)
+                setShowSettings(false)
+                setModalAlert({ type: 'success', text: '✔ Parámetros del reloj guardados en system_settings.' })
+              }}
+            />
+          )}
           {showFormatNote && (
             <div className="alon-chunk-indigo text-[11px] text-indigo-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
               <span><strong>Formato CSV pendiente de hardware:</strong> acepta cualquier <code>.csv</code>/<code>.txt</code> (<code>,</code>/<code>;</code>/Tab) con columnas como <code>nombre;grupo;entrada;salida;horas</code> o solo nombres.</span>
@@ -222,6 +222,12 @@ export default function LaborFacialClockModal({
             </div>
           )}
 
+          {isImporting && (
+            <div className="px-3 py-2 rounded-xl border border-cyan-500/50 bg-cyan-950/60 text-cyan-200 text-xs font-bold flex items-center gap-2 shrink-0">
+              <Loader2 className="w-4 h-4 animate-spin text-cyan-300" /> Buscando archivo y procesando fichadas...
+            </div>
+          )}
+          <LaborClockImportSummaryBanner summary={importSummary} onClose={() => setImportSummary(null)} />
           {modalAlert && (
             <div className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-between shrink-0 ${modalAlert.type === 'error' ? 'bg-rose-950/70 border-rose-500/60 text-rose-200' : 'bg-emerald-950/70 border-emerald-500/60 text-emerald-200'}`}>
               <span>{modalAlert.text}</span>

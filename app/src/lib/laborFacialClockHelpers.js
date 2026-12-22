@@ -7,6 +7,21 @@ import { normalizeText } from './tradesCatalog.js'
 import { cleanShipName, cleanLocation } from './shipsConstants.js'
 export { parseFacialClockCsv, buildSampleClockCsvFromWorkers } from './laborFacialCsvParser.js'
 
+export function mapClockRecordToAttendee(r) {
+  const actual = r.actual_normal_hours != null
+    ? Number(r.actual_normal_hours) + Number(r.actual_extra_50_hours || 0) + Number(r.actual_extra_100_hours || 0)
+    : null
+  return {
+    id: r.id, worker_name: r.worker_name,
+    worker_type: Math.round(r.projected_hours || 9) === 8 ? 'Contratista' : 'Astillero',
+    group_name: r.worker_name, estimated_hours: r.projected_hours ?? 9,
+    clock_in: r.entry_time, clock_out: r.exit_time,
+    early_arrival_flagged: r.early_arrival_flagged, early_arrival_discarded: r.early_arrival_discarded,
+    work_date: r.work_date, entry_time: r.entry_time, exit_time: r.exit_time,
+    projected_hours: r.projected_hours, actual_hours: actual,
+  }
+}
+
 /**
  * Clasifica barcos en ASTILLERO (Varadero / Muelle) vs PUERTO usando ship_stays activa o ships.current_location.
  */
