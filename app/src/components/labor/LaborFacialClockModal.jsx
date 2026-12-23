@@ -16,7 +16,7 @@ import LaborClockSettingsPanel from './LaborClockSettingsPanel.jsx'
 import LaborClockImportSummaryBanner from './LaborClockImportSummaryBanner.jsx'
 import { getTodayArIso } from '../../lib/dateTimeCanonical.js'
 import { getPreviousWorkdayIso } from '../../lib/facialClockRules.js'
-import { linkAndPickCsvForDate, pickLinkedCsvForDate } from '../../lib/facialClockFolderHelper.js'
+import { linkAndPickCsvForDate, pickLinkedCsvForDate, readClockFileText } from '../../lib/facialClockFolderHelper.js'
 import { importFacialClockCsvService, loadFacialClockDayStateService } from '../../services/facialClockService.js'
 import { loadHikCentralRulesService } from '../../services/facialClockSettingsService.js'
 
@@ -116,12 +116,11 @@ export default function LaborFacialClockModal({
     } catch (err) { setModalAlert({ type: 'error', text: err.message }) } finally { setIsImporting(false) }
   }
 
-  const handleFilePick = (e, mode) => {
+  const handleFilePick = async (e, mode) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => applyCsvText(String(reader.result || ''), mode, file.name)
-    reader.readAsText(file); e.target.value = ''
+    await applyCsvText(await readClockFileText(file), mode, file.name)
   }
 
   const handleImportFromFolder = async () => {
@@ -133,7 +132,7 @@ export default function LaborFacialClockModal({
       const { dirName, file } = await linkAndPickCsvForDate(targetIso)
       localStorage.setItem(FOLDER_PATH_KEY, dirName); setFolderLabel(dirName)
       if (!file) { setModalAlert({ type: 'success', text: `✔ Carpeta "${dirName}" vinculada. No hay CSV para ${targetIso}; podés elegir manualmente.` }); return }
-      await applyCsvText(await file.text(), mode, file.name)
+      await applyCsvText(await readClockFileText(file), mode, file.name)
     } catch (err) { if (err?.name !== 'AbortError') setModalAlert({ type: 'error', text: err.message }) } finally { setIsImporting(false) }
   }
 
@@ -144,7 +143,7 @@ export default function LaborFacialClockModal({
       const targetIso = mode === 'ingreso' ? dateLogged : getPreviousWorkdayIso(dateLogged)
       const file = await pickLinkedCsvForDate(targetIso)
       if (!file) { setIsImporting(false); fallbackRef.current?.click(); return }
-      await applyCsvText(await file.text(), mode, file.name)
+      await applyCsvText(await readClockFileText(file), mode, file.name)
     } catch { setIsImporting(false); fallbackRef.current?.click() }
   }
 

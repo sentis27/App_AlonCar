@@ -74,9 +74,14 @@ function computeActualClockHours(rawHours, clockIn, clockOut) {
   return null
 }
 
+const toNameTokens = (str = '') =>
+  normalizeText(str).replace(/[,;.]+/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ')
+
 function resolveWorkerMetadata(rawName, rawGroup, dbWorkers = []) {
-  const normRaw = normalizeText(rawName)
-  const matched = dbWorkers.find(w => normalizeText(w.name) === normRaw)
+  const normRaw = normalizeText(rawName).replace(/[,;.]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const rawTokens = toNameTokens(rawName)
+  const matched = dbWorkers.find(w => normalizeText(w.name).replace(/[,;.]+/g, ' ').replace(/\s+/g, ' ').trim() === normRaw)
+    || (rawTokens ? dbWorkers.find(w => toNameTokens(w.name) === rawTokens) : null)
     || (normRaw.length >= 3
       ? dbWorkers.find(w => normalizeText(w.name).includes(normRaw) || normRaw.includes(normalizeText(w.name)))
       : null)

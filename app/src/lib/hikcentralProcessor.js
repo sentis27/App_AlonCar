@@ -86,7 +86,7 @@ function splitHikLine(line) {
 
 function isHikHeaderRow(line) {
   const cols = splitHikLine(line).map((c) => normalizeText(c))
-  return cols.length >= 4 && cols[0] === 'nombre' && cols[1].startsWith('departamento')
+  return cols.length >= 4 && cols[0] === 'NOMBRE' && cols[1].startsWith('DEPARTAMENTO')
 }
 
 export function isHikCentralTransactionsCsv(rawText = '') {

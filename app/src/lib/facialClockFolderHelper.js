@@ -128,3 +128,12 @@ export async function linkAndPickCsvForDate(targetDateIso) {
   const file = await findClockCsvInDirectory(dirHandle, targetDateIso)
   return { dirName: dirHandle.name, file }
 }
+
+export async function readClockFileText(file) {
+  const buf = await file.arrayBuffer()
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf)
+  } catch {
+    return new TextDecoder('windows-1252').decode(buf)
+  }
+}
